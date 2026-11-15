@@ -73,46 +73,46 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
   - Tests (`mechanics-` payloads and a toy parser): fresh hit; live success writes the cache; live fail with stale only; live fail with bundled newer than stale; bundled payload that fails `parse` is skipped with a `schema` attempt; ghost only gives `HISTORICAL_GHOST` with event metadata; everything fails gives `unavailable` with the attempts listed; `initiator: 'user'` skips a fresh entry; `initiator: 'floor'` serves it; `initiator: 'user'` with `preferLive: false` serves it; a snapshot for a different query is never returned; an exception thrown inside `fetchLive` becomes an error result; cached `capturedAt` is kept, not replaced by the read time.
   - _Requirements: 4.1 to 4.11, 2.1, 2.2, 2.3, 2.4, 1.3, 1.4, 1.5_
 
-- [ ] P0-10. ASN normalizer
+- [x] P0-10. ASN normalizer
   - `src/adapters/normalize/asn.ts`: `normalizeAsn()` per design 9.1 with reason codes `empty`, `format`, `zero`, `out-of-range`.
   - Table-driven tests: `13335`, `as13335`, `AS13335`, `As13335`, padded whitespace, `AS0013335`; rejects `0`, `AS`, `4294967296`, `1.10`, `AS 13335`, `13335x`, empty.
   - _Requirements: 8.1 to 8.7_
 
-- [ ] P0-11. CIDR parser, IPv4
+- [x] P0-11. CIDR parser, IPv4
   - `src/adapters/normalize/cidr.ts`: `parseCidr()` for IPv4 only at first, returning the `ParsedCidr` shape in design 9.2 (`bigint` address and network, `hostBitsSet`, `implicitHost`).
   - Tests: `1.1.1.0/24`, `1.1.1.1/24` (host bits set, canonical `1.1.1.0/24`), `1.1.1.1` (implicit `/32`), `0.0.0.0/0`, `01.1.1.0/24` rejected, octet 256 rejected, `/33` rejected, `/-1`, `/ 24`, `1.1.1/24`.
   - _Requirements: 9.1, 9.2, 9.5, 9.6, 9.7_
 
-- [ ] P0-12. CIDR parser, IPv6 and formatter
+- [x] P0-12. CIDR parser, IPv6 and formatter
   - Extend `cidr.ts` with the IPv6 grammar (full, `::`, embedded IPv4 tail, no zone ids, no second `::`, groups of 1 to 4 hex digits, at most 8 groups) and `formatCidr()` with RFC 5952 output.
   - Tests: `2606:4700::/32`, `2001:db8::1/128`, `::/0`, `::1`, `::ffff:192.0.2.1/128` (canonical is pure hex), `fe80::1%eth0` rejected, `1::2::3` rejected, `12345::/16` rejected, `/129` rejected, single zero group not compressed (`2001:db8:0:1:1:1:1:1`), tie between zero runs compresses the first.
   - _Requirements: 9.3, 9.4, 9.5, 9.6, 9.7_
 
-- [ ] P0-13. Routable address helper
+- [x] P0-13. Routable address helper
   - `src/adapters/normalize/ip.ts`: `isGloballyRoutable(ip)` using the range list in design 9.3.
   - Tests: first address, last address and one address just outside each listed range.
   - _Requirements: 10.8_
 
-- [ ] P0-14. Domain normalizer and target classifier
+- [x] P0-14. Domain normalizer and target classifier
   - `src/adapters/normalize/domain.ts` and `target.ts`: `normalizeDomain()` and `classifyTarget()`.
   - Tests: `https://Example.COM:8443/path?x#y` gives `example.com`; `bücher.de` gives its punycode form; trailing dot removed; `1.2.3.4` is an IPv4 host prefix and not a domain; `13335` is an ASN; `localhost`, `a..b`, `-a.com`, a 64-character label and a 254-character name are rejected; every function returns a result for arbitrary strings.
   - _Requirements: 10.1 to 10.7_
 
-- [ ] P0-15. T568B validator
+- [x] P0-15. T568B validator
   - `src/engine/t568b.ts` (pure, no DOM, Three.js or network imports): `T568B_ORDER`, `T568B_PAIRS`, `GIGABIT_1000BASE_T_PAIRS_USED`, `WireColor`, `T568BProblem`, `validateT568B()` per design 9.4.
   - Pin order must read exactly: 1 White/Orange, 2 Orange, 3 White/Green, 4 Blue, 5 White/Blue, 6 Green, 7 White/Brown, 8 Brown.
   - Tests: canonical order valid; the T568A order (white-green, green, white-orange, blue, white-blue, orange, white-brown, brown) invalid with mismatches at pins 1, 2, 3 and 6; empty array, 7 items, 9 items, a duplicate and an unknown color each return their problem code.
   - _Requirements: 18.1 to 18.7_
 
-- [ ] P0-16. Property tests: ASN
+- [x] P0-16. Property tests: ASN
   - Create `src/adapters/__tests__/telemetry.pbt.test.ts` with the ASN properties from design 9.5: round trip over `fc.integer` with random case, prefix and whitespace; never throws on `fc.string()` and `fc.string({ unit: 'binary' })`; accepted results are in range and idempotent; out-of-range and non-digit strings rejected. `numRuns: 200`.
   - _Requirements: 19.1, 19.2, 19.5_
 
-- [ ] P0-17. Property tests: CIDR
+- [x] P0-17. Property tests: CIDR
   - Add CIDR properties: never throws; generated IPv4 and IPv6 prefixes (random zero runs, random `::` placement, mixed case, embedded IPv4 tail) parse; `canonical` idempotent with `hostBitsSet === false`; host bits of `canonical` are zero; format then parse round trips; out-of-range length rejected; IPv4 leading zero and octet above 255 rejected.
   - _Requirements: 19.3, 9.7, 9.8, 9.9_
 
-- [ ] P0-18. Property tests: IPv6 oracle
+- [x] P0-18. Property tests: IPv6 oracle
   - Add the oracle: `net.isIPv6` must agree with `parseCidr(text + '/64').ok` on generated text, and the `canonical` address must equal an RFC 5952 reference formatter written inside the test file (independent code, not imported from `src/`).
   - If the oracle and the parser disagree, stop and ask which one is right before changing either.
   - _Requirements: 19.3_
