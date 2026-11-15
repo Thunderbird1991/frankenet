@@ -82,7 +82,7 @@ Paths: `/v2/outages/events`, `/v2/outages/summary`, `/v2/outages/alerts`, `/v2/s
 - **Summary response** (live): `data: [{ scores: { overall, "gtr.sarima": n }, event_cnt, entity: { code, name, subnames, type, attrs: { fqid } } }]`. Query `orderBy=score/desc` worked.
 - **Signals response** (live): `{ type: "signals", metadata, requestParameters, error, perf, data: [[ series, ... ]] }`. `data` is an array of arrays. A series is `{ entityType, entityCode, entityName, entityFqid, datasource, subtype, from, until, step, nativeStep, values }`. `values` for `bgp` and `ping-slash24` are numbers (AS13335 over 6 h: `bgp` about 5760, `ping-slash24` about 3560 per step). `maxPoints` controls `step` (3600 s with `maxPoints=6` over 6 h; `nativeStep` is 300 s for `bgp` and 600 s for `ping-slash24`). Other datasources nest objects inside `values` (for example `gtr-sarima`). The adapter only parses `bgp` and `ping-slash24`.
 - **CORS** (live): a request carrying `Origin: https://example.com` got `Access-Control-Allow-Origin: https://example.com`, so direct browser calls work today. We still proxy (kickoff correction 6) because the bible records flaky headers on errors and heavy queries stall for seconds, and the proxy gives a 60 s edge cache.
-- **Empty result warning** (live): `outages/events` for `entityType=asn&entityCode=32934` between 1633340000 and 1633400000 (Oct 4, 2021) returned `data: []`. IODA may not have an event for Facebook in that window. See open question 4.
+- **Empty result warning** (live): `outages/events` for `entityType=asn&entityCode=32934` between 1633340000 and 1633400000 (Oct 4, 2021) returned `data: []`. IODA may not have an event for Facebook in that window. That is why the ghost is built from RIPEstat, and why task P1-18 captures the raw `bgp` and `ping-slash24` signals for `asn/32934` and reports what they show. The `signals/raw` call for that old window has not been tried yet.
 
 ### 2.5 RIPE RIS Live (verified live with a Node WebSocket; the manual URL returned a 404 page in this session, so the manual itself was **not** read)
 
@@ -93,16 +93,16 @@ Paths: `/v2/outages/events`, `/v2/outages/summary`, `/v2/outages/alerts`, `/v2/s
   `{"type":"ris_message","data":{"timestamp":1794747237.26,"peer":"198.58.198.252","peer_asn":"1403","id":"198.58.198.252-01a1df45838c0001","host":"rrc00.ripe.net","type":"UPDATE","path":[1403,577,1299,24785,198692],"community":[[1403,142]],"origin":"IGP","announcements":[{"next_hop":"198.58.198.252","prefixes":["91.238.154.0/23"]}],"withdrawals":[]}}`
 - Withdrawal-only update (live): `"path":[]`, `"announcements":[]`, `"withdrawals":["185.130.103.0/24"]`, no `origin` field.
 - Gotchas: `peer_asn` is a **string**. `origin` is the BGP ORIGIN attribute (`IGP`), **not** the origin ASN. The origin ASN is the last element of `path`. The filter value is `rrc00` but messages report `host: "rrc00.ripe.net"`. `timestamp` is float seconds. In one 6 s sample, only the ack had been counted when the counter was printed, so the connect timeout keys on `ris_subscribe_ok`, not on the first update.
-- Not verified live: `ris_error` and `pong` frames, and AS_SET entries (nested arrays) in `path`. The parser handles nested arrays defensively. Task 9.5 must add a real capture that shows or rules out an AS_SET before the test claims coverage.
+- Not verified live: `ris_error` and `pong` frames, and AS_SET entries (nested arrays) in `path`. The parser handles nested arrays defensively. Task P1-11 must add a real capture that shows or rules out an AS_SET before the test claims coverage.
 
 ### 2.6 Cloudflare Radar (verified from official docs; **not verified live** because it needs a token)
 
 - Base: `https://api.cloudflare.com/client/v4`. Auth: `Authorization: Bearer <token>`. An unauthenticated call returned HTTP 400 `{"success":false,"errors":[{"code":9106,"message":"Missing X-Auth-Key, X-Auth-Email or Authorization headers"}],...}`. No browser CORS use, token stays server side.
 - `GET /radar/bgp/hijacks/events`. Query: `dateRange` (`7d`, up to `364d`), `dateStart`, `dateEnd`, `eventId`, `format`, `hijackerAsn`, `involvedAsn`, `involvedCountry`, `maxConfidence`, `minConfidence` (1-4 low, 5-7 mid, 8+ high), `page`, `per_page`, `prefix`, `sortBy` (`ID`, `TIME`, `CONFIDENCE`), `sortOrder`, `victimAsn`.
 - Hijack response: `{ result: { asn_info: [{ asn, country_code, org_name }], events: [{ id, confidence_score, duration, event_type, hijack_msgs_count, hijacker_asn, hijacker_country, is_stale, max_hijack_ts, max_msg_ts, min_hijack_ts, on_going_count, peer_asns, peer_ip_count, prefixes, tags: [{ name, score }], victim_asns, victim_countries }], total_monitors }, result_info: { count, page, per_page, total_count }, success }`.
-- `GET /radar/bgp/leaks/events`. Query: `dateRange`, `dateStart`, `dateEnd`, `eventId`, `format`, `involvedAsn`, `involvedCountry`, `leakAsn`, `page`, `per_page`, `sortBy` (`ID`, `LEAKS`, `PEERS`, `PREFIXES`, `ORIGINS`, `TIME`), `sortOrder`.
-- Leak response: `{ result: { asn_info, events: [{ id, countries, detected_ts, finished, leak_asn, leak_count, leak_seg, leak_type, max_ts, min_ts, origin_count, peer_count, prefix_count }] }, result_info, success }`.
-- The doc page lists the accepted token permissions as `User Details Read` or `User Details Write`. That looks odd for Radar. Confirm the exact token scope when creating the token (task 8.4).
+- Route leaks (`/radar/bgp/leaks/events`) are out of scope by decision. No leak types, proxy route or adapter exist in this spec.
+- The doc page lists the accepted token permissions as `User Details Read` or `User Details Write`. That looks odd for Radar. Confirm the exact token scope when creating the token (task P2-1).
+- Status: P2. Nothing in this section is built until the token exists.
 
 ## 3. Architecture
 
@@ -118,7 +118,7 @@ flowchart LR
     A -->|direct| RS[RIPEstat]
     A -->|wss| RIS[RIS Live]
     A -->|/api/ioda| P1[Netlify fn: ioda]
-    A -->|/api/radar-hijacks| P2[Netlify fn: radar]
+    A -.->|P2: /api/radar-hijacks| P2[Netlify fn: radar]
   end
   P1 --> IODA[IODA v2]
   P2 -->|Bearer env token| CF[Cloudflare Radar]
@@ -155,7 +155,7 @@ src/adapters/
   ripestatNetworkInfo.ts    lookupAsnForIp()
   globalping.ts             getTraceroute(), prefetchTraceroute()
   ioda.ts                   getOutageEvents(), getOutageSummary(), getSignals(), getOutageSignalPair()
-  radar.ts                  getHijackEvents(), getLeakEvents()
+  radar.ts                  getHijackEvents()  (P2, after the token exists)
   risLive.ts                createRisLiveStream()
   context.ts                AdapterContext, createDefaultContext()
   __tests__/
@@ -167,14 +167,14 @@ src/engine/
   t568b.ts                  pure T568B validator
 netlify/functions/
   ioda.ts                   /api/ioda/*
-  radar.ts                  /api/radar-hijacks (and /api/radar-leaks if approved)
+  radar.ts                  /api/radar-hijacks only (P2)
 data/cache/                 snapshots (see 6.2)
 scripts/
-  capture-fixtures.mjs      writes real fixtures for tests
-  capture-ghosts.mjs        existing; extended for ghost events (task 10)
+  capture-fixtures.mjs      writes real fixtures for tests (RPKI cases in P0, the rest in P1)
+  capture-ghosts.mjs        existing; extended for ghost events (task P1-17)
 ```
 
-The T568B validator lives in `src/engine/` because it is game logic, not network code. Its property tests live in `src/adapters/__tests__/telemetry.pbt.test.ts` so the existing `test-adapters-on-save` hook and the bible's file path both work. See open question 6.
+The T568B validator lives in `src/engine/` because it is game logic, not network code (decision confirmed). Its property tests live in `src/adapters/__tests__/telemetry.pbt.test.ts` so the existing `test-adapters-on-save` hook and the bible's file path both work.
 
 ## 5. Core types
 
@@ -214,6 +214,18 @@ export interface AdapterError {
   readonly aborted?: boolean;
 }
 
+/** Who asked. 'user' means a person typed or clicked (possessed-utility-mode, Finale live search). */
+export type Initiator = 'user' | 'floor';
+
+/** Options every adapter function accepts. */
+export interface CommonOptions {
+  readonly initiator?: Initiator;      // default 'floor'
+  readonly preferLive?: boolean;       // default: true when initiator === 'user', else false
+  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
+  readonly ghostEvent?: string;
+}
+
 export type AttemptStep = 'fresh-cache' | 'live' | 'stale-cache' | 'bundled' | 'ghost';
 export interface Attempt {
   readonly step: AttemptStep;
@@ -251,7 +263,13 @@ export type Result<T, E = { code: string; message: string }> =
 | `radar` | 5 min | Matches the proxy edge cache. |
 | `globalping` | 15 min | Protects the 250 tests/hour limit. |
 
-A fresh hit is served as `CACHED_SNAPSHOT` with the original `capturedAt`. The badge stays honest even when the network was up. `preferLive: true` skips it. Open question 7 asks whether the Seal Altar should default to `preferLive`.
+A fresh hit is served as `CACHED_SNAPSHOT` with the original `capturedAt`. The badge stays honest even when the network was up.
+
+**Who skips the fresh cache (decision confirmed):**
+
+- `initiator: 'user'` (possessed-utility-mode checks, the Finale live search) implies `preferLive: true`. The caller can still pass `preferLive: false` explicitly.
+- `initiator: 'floor'` (the default) uses the fresh TTL above. Globalping on floors therefore keeps its 15 minute cache, and the Prologue prefetch plus Floor 1 entry make one measurement.
+- A user-initiated Globalping call costs one of the 250 unauthenticated measurements per hour. The result exposes `rateLimitRemaining` so the UI can warn before it runs out. When the live call fails or is rate limited, the chain continues as normal and the badge shows what the user actually got.
 
 ### 6.2 Bundled snapshots (`data/cache/`)
 
@@ -266,8 +284,12 @@ data/cache/
     nightly/                       (existing script output, CACHED_SNAPSHOT)
     facebook-2021-10-04/
       manifest.json                { id, title, occurredAt, snapshots: [name, ...] }
-      ...__ghost-facebook-2021-10-04-routing-history-AS32934.json
+      ...__ghost-facebook-2021-10-04-ripestat-routing-history-AS32934.json   (RIPEstat, required)
+      ...__ghost-facebook-2021-10-04-ioda-signals-asn-32934-bgp.json         (IODA, only if non-empty)
+      ...__ghost-facebook-2021-10-04-ioda-signals-asn-32934-ping-slash24.json (IODA, only if non-empty)
 ```
+
+The exact RIPEstat data calls are chosen in task P1-16 after looking at what the API returns (the `routing-history` call returned a large payload on 2026-11-15, and the `bgp-updates` probe I tried returned almost nothing). The IODA signals use `from=1633348800` and `until=1633402800` (2021-10-04T12:00:00Z to 2021-10-05T03:00:00Z). The manifest describes the event. It does not say which floor uses it.
 
 Snapshot file:
 
@@ -297,7 +319,7 @@ export interface BundledLoader {
 }
 ```
 
-- `bundled.vite.ts` uses `import.meta.glob('../../../data/cache/**/*.json')` (lazy, one chunk per file) and picks files by name. Vite 8 supports `import.meta.glob`; confirm in task 5.4.
+- `bundled.vite.ts` uses `import.meta.glob('../../../data/cache/**/*.json')` (lazy, one chunk per file) and picks files by name. Vite 8 supports `import.meta.glob`; confirm in task P0-7.
 - `bundled.node.ts` walks `data/cache` with `node:fs/promises`.
 - Both parse with `parseSnapshotFile` and return `null` on any problem.
 
@@ -314,6 +336,7 @@ export interface ResolveSpec<T> {
   fetchLive(signal: AbortSignal): Promise<Result<{ raw: unknown; receivedAt: string }, AdapterError>>;
   parse(raw: unknown): Result<T, AdapterError>;
   timeoutMs: number;
+  initiator?: Initiator;                        // 'user' implies preferLive unless preferLive === false
   preferLive?: boolean;
 }
 export function resolveTelemetry<T>(spec: ResolveSpec<T>, ctx: AdapterContext): Promise<TelemetryResult<T>>;
@@ -345,7 +368,7 @@ export interface AdapterContext {
 export function createDefaultContext(): AdapterContext;
 ```
 
-Tests build a context with a fake `fetch`, a fixed clock, a memory cache and an in-memory `BundledLoader`. The fake `fetch` serves **real fixtures** (section 9.3).
+Tests build a context with a fake `fetch`, a fixed clock, a memory cache and an in-memory `BundledLoader`. The fake `fetch` serves **real fixtures** for adapter tests (section 9.5). Mechanics tests use opaque payloads (requirement 20.7).
 
 ## 7. Adapters
 
@@ -394,10 +417,12 @@ export interface RpkiValidation {
 }
 export function getRpkiValidation(
   input: { asn: string | number; prefix: string },
-  opts?: { preferLive?: boolean; timeoutMs?: number; signal?: AbortSignal; ghostEvent?: string },
+  opts?: CommonOptions,
   ctx?: AdapterContext,
 ): Promise<TelemetryResult<RpkiValidation>>;
 ```
+
+`getRpkiValidation` is the only function in the data layer that returns an `RpkiState`. Nothing else (Radar included) may emit Valid, Invalid or NotFound.
 
 Status mapping table (one place, one test):
 
@@ -418,7 +443,7 @@ Query key: `AS<digits>|<canonical prefix>`. Snapshot name: `ripestat-rpki-AS<dig
 
 ### 7.3 Hop ASN lookup
 
-`lookupAsnForIp(ip)` calls `network-info` through `resolveTelemetry` (adapter id `ripestat-network-info`, TTL 24 h) and returns `{ asns: number[], prefix: string | null }`. `getTraceroute` runs a small pool of 4 workers over the distinct, globally routable hop addresses. Each hop gets `asn`, `asns`, `asnStatus` (`resolved`, `private`, `unresolved`) and `asnProvenance`.
+`lookupAsnForIp(ip)` calls `network-info` through `resolveTelemetry` (adapter id `ripestat-network-info`, TTL 24 h) and returns `{ asns: number[], prefix: string | null }`. `getTraceroute` collects the distinct, globally routable hop addresses across **all** probe results of the measurement (probes in the same region share many transit hops, so this saves calls), and runs a pool of 4 workers over them. Each hop gets `asn`, `asns`, `asnStatus` (`resolved`, `private`, `unresolved`) and `asnProvenance`.
 
 ### 7.4 Globalping
 
@@ -437,17 +462,49 @@ export interface TraceHop {
   readonly asnStatus: 'resolved' | 'private' | 'unresolved';
   readonly asnProvenance?: Provenance;
 }
-export interface TraceResult {
-  readonly measurementId: string;
-  readonly target: string;
-  readonly probe: { country: string; city: string; asn: number; network: string; latitude: number; longitude: number };
+export interface ProbeInfo {
+  readonly continent: string;
+  readonly country: string;
+  readonly state: string | null;
+  readonly city: string;
+  readonly asn: number;                     // the PROBE's ASN, not a hop's
+  readonly network: string;
+  readonly latitude: number;
+  readonly longitude: number;
+  readonly tags: readonly string[];
+}
+/** One probe's traceroute. Floor 1 renders one corridor per ProbeTrace. */
+export interface ProbeTrace {
+  readonly probe: ProbeInfo;
   readonly status: 'finished' | 'failed' | 'offline' | 'in-progress';
   readonly resolvedAddress: string | null;
-  readonly hops: readonly TraceHop[];
+  readonly hops: readonly TraceHop[];       // empty when status is not 'finished'
   readonly rawOutput: string;
+}
+export interface TracerouteMeasurement {
+  readonly measurementId: string;
+  readonly target: string;
+  readonly status: 'finished' | 'in-progress';
+  readonly probesCount: number;
+  readonly createdAt: string;
+  readonly results: readonly ProbeTrace[];  // ALL probes, in the API's order
   readonly rateLimitRemaining: number | null;
 }
+export interface TracerouteQuery {
+  readonly target: string;                  // domain or IP, via classifyTarget
+  readonly locations?: readonly { country?: string; asn?: number; city?: string; magic?: string }[];
+  readonly limit?: number;                  // probes, 1..50 unauthenticated
+  readonly protocol?: 'ICMP' | 'TCP' | 'UDP';
+  readonly ipVersion?: 4 | 6;
+}
+export function getTraceroute(q: TracerouteQuery, opts?: CommonOptions, ctx?: AdapterContext):
+  Promise<TelemetryResult<TracerouteMeasurement>>;
+export function prefetchTraceroute(q: TracerouteQuery, opts?: CommonOptions, ctx?: AdapterContext): void;
 ```
+
+The query key is `target|protocol|ipVersion|limit|<locations sorted and JSON-encoded>`, so a prefetch with the same query is joined and a different probe set is not.
+
+Every entry of the API's `results[]` becomes a `ProbeTrace`. A probe that failed or is offline stays in `results[]` with its status, an empty `hops` array and its `rawOutput`. The adapter returns an `ok` result as long as the measurement itself is well formed, because the other probes still have usable corridors. A `finished` measurement with an empty `results[]` is a `schema` error.
 
 Flow inside `fetchLive`:
 
@@ -456,11 +513,11 @@ Flow inside `fetchLive`:
 3. Loop: `GET /v1/measurements/{id}`; if `status === 'in-progress'`, `await sleep(500)` **after** the response, repeat; otherwise stop. Total time is bounded by the Globalping total timeout through the same `AbortSignal`.
 4. Return the final measurement body as `raw`.
 
-`parse(raw)` extracts the first result. Hop mapping: `timings.length === 0` implies `timedOut: true` and null RTTs. Otherwise `rttAvgMs` is the mean of the timings rounded to 0.1 ms, and min and max are exact. The mean is a display summary, and `rttMs[]` keeps every packet.
+`parse(raw)` maps **every** entry of `results[]` to a `ProbeTrace` (the earlier draft read only the first). Hop mapping: `timings.length === 0` implies `timedOut: true` and null RTTs. Otherwise `rttAvgMs` is the mean of the timings rounded to 0.1 ms, and min and max are exact. The mean is a display summary, and `rttMs[]` keeps every packet.
 
 For the cached form, `raw` is the final measurement body, so enrichment is **not** part of `raw`. Enrichment runs after `resolveTelemetry` returns, on every path (live, cached, bundled, ghost), and the enrichment result has its own provenance. This keeps snapshots equal to what the API returned.
 
-`prefetchTraceroute(query)` stores the in-flight promise in a module-level `Map<queryKey, Promise<TelemetryResult<TraceResult>>>`. A later `getTraceroute` with the same query returns the same promise. The entry is deleted when it settles with failure, so a retry is possible.
+`prefetchTraceroute(query)` stores the in-flight promise in a module-level `Map<queryKey, Promise<TelemetryResult<TracerouteMeasurement>>>`. A later `getTraceroute` with the same query returns the same promise. The entry is deleted when it settles with failure, so a retry is possible.
 
 Default target for the Floor 1 prefetch is chosen by the Floor 1 spec. The data layer takes the target as input.
 
@@ -525,6 +582,7 @@ export interface RisLiveStream {
   close(): void;
 }
 export function createRisLiveStream(opts?: { ghostEvent?: string; capacity?: number }, ctx?: AdapterContext): RisLiveStream;
+// A stream is not a one-shot query, so 'initiator' and the fresh cache do not apply to it.
 ```
 
 State machine:
@@ -569,26 +627,19 @@ export interface RadarHijackEvent {
   readonly isStale: boolean;
   readonly tags: readonly { name: string; score: number }[];
 }
-export interface RadarLeakEvent {
-  readonly id: number;
-  readonly countries: readonly string[];
-  readonly detectedTs: string;
-  readonly finished: boolean;
-  readonly leakAsn: number;
-  readonly leakCount: number;
-  readonly leakSeg: readonly number[];
-  readonly leakType: number;
-  readonly minTs: string;
-  readonly maxTs: string;
-  readonly originCount: number;
-  readonly peerCount: number;
-  readonly prefixCount: number;
+export interface RadarAsnInfo { readonly asn: number; readonly countryCode: string; readonly orgName: string }
+export interface RadarHijackResult {
+  readonly detectionLabel: 'Cloudflare hijack detection';   // constant, shown to the player
+  readonly events: readonly RadarHijackEvent[];             // each event also has detectionLabel
+  readonly asnInfo: readonly RadarAsnInfo[];
 }
 ```
 
-Calls go to the proxy, so there is no token in client code. A proxy response of 503 `{error:'not-configured'}` becomes an `AdapterError` of kind `not-configured`. The result is a hijack list (`getHijackEvents`) or a leak list (`getLeakEvents`). They are separate functions and separate types (steering rule 5 on terminology).
+Each `RadarHijackEvent` also carries `readonly detectionLabel: 'Cloudflare hijack detection'`.
 
-A Radar hijack event is a Cloudflare detection of a suspicious origin or path. It is not an RFC 6811 verdict, and the types and doc comments say so. See open question 3.
+Calls go to the proxy, so there is no token in client code. A proxy response of 503 `{error:'not-configured'}` becomes an `AdapterError` of kind `not-configured`. There is one function, `getHijackEvents`. Route leaks are out of scope (decision).
+
+**Radar and Doctor rule 3 (decision confirmed).** Only a RIPEstat Invalid counts as an RFC 6811 Invalid. A Radar hijack event is a Cloudflare detection of a suspicious origin or path. It never satisfies Doctor rule 3 on its own, and the Radar types contain no field named `state`, `rpki`, `valid` or `invalid`, so a rules engine cannot mistake one for an RPKI state. `getRpkiValidation` is the only producer of `RpkiState`. The Floor 2 spec applies rule 3.
 
 ## 8. Netlify proxies
 
@@ -604,12 +655,14 @@ A Radar hijack event is a Cloudflare detection of a suspicious origin or path. I
   from = "/api/radar-hijacks"
   to = "/.netlify/functions/radar"
   status = 200
-  # /api/radar-leaks added only if open question 2 is approved
+  # P2 only, added after the Cloudflare token exists. There is no radar-leaks route.
 ```
+
+The IODA redirect is P1. The Radar redirect is P2.
 
 **`netlify/functions/ioda.ts`**: reads the splat path and query string, checks the path against an allowlist regex (`^/v2/(outages/(events|summary)|signals/raw/[a-z]+/[A-Za-z0-9,_-]+)$`), calls `https://api.ioda.inetintel.cc.gatech.edu` with `fetch` and an 11 s abort, returns upstream status and body with `Content-Type: application/json` and `Cache-Control: public, max-age=60` on 2xx. A path outside the allowlist returns 404. Upstream timeout returns 504 `{error:'upstream-timeout'}`.
 
-**`netlify/functions/radar.ts`**: reads `process.env.CLOUDFLARE_API_TOKEN`. Missing token returns 503 `{error:'not-configured'}` before any upstream call. Otherwise it builds the upstream URL from an allowlist of query parameters (Requirement 15.6), sends `Authorization: Bearer ...` and returns the upstream status and JSON with `Cache-Control: public, max-age=300` on 2xx. It never logs headers or the token, and error bodies from Cloudflare are passed through only as `{error:'upstream-error', status}`.
+**`netlify/functions/radar.ts`**: reads `process.env.CLOUDFLARE_API_TOKEN`. Missing token returns 503 `{error:'not-configured'}` before any upstream call. Otherwise it builds the upstream URL for `/radar/bgp/hijacks/events` from an allowlist of query parameters (Requirement 15.6), sends `Authorization: Bearer ...` and returns the upstream status and JSON with `Cache-Control: public, max-age=300` on 2xx. It never logs headers or the token, and error bodies from Cloudflare are passed through only as `{error:'upstream-error', status}`.
 
 **Local dev**: `vite.config.ts` gets `server.proxy` for `/api/ioda` to `https://api.ioda.inetintel.cc.gatech.edu` (path rewritten to strip `/api/ioda`). Radar needs the token, so it is exercised with `netlify dev`. Without it, the adapter gets 404 from Vite and continues down the fallback chain, which is the behavior we want a judge to see.
 
@@ -697,16 +750,18 @@ The result is a union so a caller sees either a mismatch list (a real 8-wire per
 **Unit tests** with real fixtures:
 
 - `ripestatRpki`: four fixtures (valid, invalid_asn, invalid_length, unknown) map as in the table. A 400 fixture gives an `http` error. A mutated fixture with `status: "bogus"` gives a `schema` error (test title says "mutated").
-- `globalping`: the live traceroute fixture parses 11 hops, hop 5 is `timedOut`, RTT summary matches by hand calculation on one hop, polling waits 500 ms after each response (fake timers), 429 yields `rate-limited` and falls through to a bundled snapshot.
+- `globalping` (all probes): the real fixture is a measurement whose `results[]` has 1 probe, because that call used `limit: 1`. P1-3 captures a second real fixture with `limit: 3` from three countries so the multi-probe path has a real fixture too. Tests: `results.length` equals the fixture's `probesCount`; every probe becomes a `ProbeTrace` in the API's order; for the `limit: 1` fixture the probe has 11 hops and hop 5 is `timedOut` with null RTTs; for the multi-probe fixture, each probe's hop count equals the number of hop entries in that probe's `result.hops`; a mutated fixture where probe 2 has `status: "failed"` (title says "mutated") keeps probe 1 and probe 3 intact and gives probe 2 an empty `hops`; a mutated fixture with `results: []` gives a `schema` error; RTT summary matches a hand calculation on one hop; polling waits 500 ms after each response (fake timers); 429 yields `rate-limited` and falls through to a bundled snapshot; hop enrichment collects distinct addresses across probes and calls `network-info` once per distinct routable address.
+- `initiator`: `initiator: 'user'` skips a fresh cache entry and goes live; `initiator: 'floor'` serves the fresh entry; `preferLive: false` with `initiator: 'user'` serves the fresh entry. Covered for RPKI in P0 and for Globalping in P1.
 - `ioda`: events, summary and signals fixtures parse. An empty `data: []` is an empty list.
-- `radar`: a fixture is required from a real call. Until the token exists, the Radar parser test is marked `todo` and the task is not complete (task 8.4).
+- `radar` (P2): a fixture is required from a real call, so no Radar code or test is written before the token exists. Tests then check that every event has `detectionLabel: 'Cloudflare hijack detection'`, that no event or result has a `state`, `rpki`, `valid` or `invalid` field, and that a 503 `not-configured` falls through to the chain.
+- `mechanics`: the cache, loader and `resolveTelemetry` tests use opaque payloads with snapshot names starting `mechanics-` (Requirement 20.7). Adapter tests never do.
 - `risLive`: a fake socket plays real captured frames. Checks: ack moves state to `live`, `readPulse` never returns more than 4 pulses in a simulated second, origin ASN comes from the last path element, a withdrawal-only message has `originAsn: null`, `close()` clears timers, three failed connects switch to replay with the correct badge.
 - `resolve`: the chain order and attempts for each combination (fresh hit, live ok, live fail with stale, live fail with bundled newer than stale, nothing available, ghost only), plus "parse failure in cache is skipped".
 - `localCache`: quota eviction, corrupt entry, storage unavailable.
 - `boundaries.test.ts`: scans `src/adapters/**` for `Math.random`, and `src/floors/**` and `src/ui/**` for `fetch(`, `new WebSocket(`, `XMLHttpRequest`.
 - Proxies: allowlist, missing token (503, upstream not called), token not in any response, cache headers.
 
-**Fixtures**: `scripts/capture-fixtures.mjs` calls each API and writes `src/adapters/__fixtures__/<name>.json` as `{ source, capturedAt, httpStatus, raw }`. Fixtures are committed. A fixture is never edited by hand. For a case the real API cannot produce on demand, the test mutates a loaded fixture in code and says so in its title.
+**Fixtures**: `scripts/capture-fixtures.mjs` starts in P0 with only the RIPEstat RPKI cases (the P0 RPKI adapter needs real fixtures) and grows in P1 with `network-info`, Globalping, IODA and RIS Live. It calls each API and writes `src/adapters/__fixtures__/<name>.json` as `{ source, capturedAt, httpStatus, raw }`. Fixtures are committed. A fixture is never edited by hand. For a case the real API cannot produce on demand, the test mutates a loaded fixture in code and says so in its title.
 
 ## 10. Error handling summary
 
@@ -733,17 +788,26 @@ The result is a union so a caller sees either a mismatch list (a real 8-wire per
 5. RIS Live pulses read the newest message, not the oldest, and parse lazily.
 6. Hop ASN enrichment is separate from the Globalping snapshot, with its own provenance.
 
-**Open questions (please answer or confirm)**
+**Review answers (all confirmed by the maintainer)**
 
-1. **Hop ASN source.** Globalping hops carry no ASN, but the Floor 1 spec says each archway shows ASN, IP and RTT. I proposed RIPEstat `network-info` per hop (up to about 10 extra calls per traceroute, cached 24 h, concurrency 4). Alternatives are showing the hostname only, or a different IP-to-ASN source. Do you approve `network-info`?
-2. **Radar leaks route.** Kickoff correction 6 names only `/api/radar-hijacks`. The product context also lists route leaks. I propose one function serving both `/api/radar-hijacks` and `/api/radar-leaks`. Approve, or hijacks only?
-3. **Doctor rule 3 and Radar.** The steering rule says "an RFC 6811 Invalid origin reported by RIPEstat or Radar". Radar's hijack events are Cloudflare detections, not RFC 6811 verdicts, and the Radar docs I read for this spec do not describe an RPKI field on them. This spec exposes Radar hijack events as hijack events and RIPEstat as the RFC 6811 source. Should Floor 2/3 treat a Radar hijack event as satisfying rule 3, or only a RIPEstat Invalid? (Radar may expose RPKI validation on its prefix-to-origin endpoint, which I did not verify.)
-4. **Oct 4, 2021 ghost content.** IODA `outages/events` for AS32934 in that window returned an empty list, so IODA may not carry that event. RIPEstat `routing-history` for AS32934 returned a large payload, and `bgp-updates` for `129.134.30.0/23` (a prefix I picked as a probe, not verified as a Facebook DNS prefix) returned almost nothing. Task 10 captures candidates and checks that the withdrawal is visible in the payload. If it is not, I will stop and ask before committing a ghost. Do you want the ghost built from RIPEstat only, if IODA has nothing?
-5. **IODA CORS.** IODA currently reflects the request `Origin`, so the proxy is not strictly required today. I kept the proxy because correction 6 requires it and it gives the 60 s cache. Confirm.
-6. **T568B location.** I put the validator in `src/engine/t568b.ts` and its property tests in `src/adapters/__tests__/` so the existing save hook and the bible's test path stay valid. Alternative: `src/adapters/t568b.ts`, which is simpler but puts non-network code in the adapter folder.
-7. **`preferLive` default for the Seal Altar.** With a 10 minute fresh TTL, a judge who re-runs a check sees `CACHED_SNAPSHOT` instead of `LIVE_STREAM`. Do you want user-initiated checks to default to `preferLive: true` (more API calls, always live badge)?
-8. **Node version.** The RIS Live capture script uses the global `WebSocket`, which exists in Node 22 and later. `package.json` says `>=20`. I propose raising `engines.node` to `>=22` in the task that adds the script.
-9. **Toolchain versions.** `package.json` lists `typescript ^7.0.2`, `vite ^8.3.8` and `vitest ^5.1.0`. I did not check these against the installed packages. Task 1 runs `npm ls` and `npm run typecheck` first, and the design assumes `import.meta.glob` and `AbortSignal.any` or an equivalent are available.
+1. **Hop ASN source:** RIPEstat `network-info`, approved. Enrichment looks up distinct routable addresses across all probes (section 7.3).
+2. **Radar leaks:** dropped. Hijacks only. No leak types, no `/api/radar-leaks` route (sections 2.6, 7.7, 8).
+3. **Doctor rule 3 and Radar:** only a RIPEstat Invalid is an RFC 6811 Invalid. A Radar event is labeled "Cloudflare hijack detection" and never satisfies rule 3 on its own (section 7.7).
+4. **Facebook ghost:** built from RIPEstat. IODA `signals/raw/asn/32934` for `bgp` and `ping-slash24` over 2021-10-04T12:00Z to 2021-10-05T03:00Z is also captured and reported. The data layer does not choose which floor uses the ghost (section 6.2, requirement 7.6 to 7.8).
+5. **IODA proxy:** kept.
+6. **T568B:** stays in `src/engine/t568b.ts`.
+7. **`preferLive`:** user-initiated checks default to live through the new `initiator: 'user'` option. Floors keep the fresh cache, including the 15 minute Globalping cache (section 6.1).
+8. **Node:** `engines.node` becomes `>=22` (task P0-1).
+9. **Toolchain check:** approved, task P0-1.
+
+**Change requested during review:** Globalping parsing returns all probe results (section 7.4, requirement 11.5).
+
+**Remaining items to confirm during build (not blocking the spec)**
+
+- **Radar token scope.** The doc page lists `User Details Read` or `User Details Write`. Task P2-1 confirms the right scope in the Cloudflare dashboard before the token is created.
+- **RIPEstat calls for the ghost.** Task P1-16 picks the exact RIPEstat data calls after inspecting what each returns for AS32934 on 2021-10-04. If no RIPEstat response shows the withdrawal, the task stops and asks.
+- **AS_SET in RIS Live paths.** Task P1-11 captures a longer real sample and reports whether any nested path array or `ris_error` or `pong` frame appears.
+- **Fixture script sequencing.** The kickoff puts the `capture-fixtures` script in P1, but the P0 RPKI adapter needs real fixtures. Task P0-20 therefore creates the script with the RPKI cases only, and P1 extends it. Say if you would rather move the RPKI adapter to P1.
 
 ## 12. Requirement traceability
 
@@ -752,10 +816,10 @@ The result is a union so a caller sees either a mismatch list (a real 8-wire per
 | 1 Provenance | 5, 6.3 |
 | 2 Never throw | 5, 6.3, 10 |
 | 3 Timeout | 7.1 |
-| 4 Fallback chain | 6.3 |
+| 4 Fallback chain (incl. `initiator`) | 5, 6.1, 6.3 |
 | 5 localStorage | 6.1 |
 | 6 Bundled snapshots | 6.2 |
-| 7 Ghosts | 6.2, open question 4 |
+| 7 Ghosts | 6.2, 11 |
 | 8 ASN | 9.1 |
 | 9 CIDR | 9.2 |
 | 10 Domain and classifier | 9.3 |

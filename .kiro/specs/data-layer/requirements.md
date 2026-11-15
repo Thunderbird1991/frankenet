@@ -73,6 +73,10 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 5. Where the caller sets `preferLive: true`, the data layer shall skip the fresh-cache step.
 6. When a cached, bundled or ghost payload fails the adapter's parser, the data layer shall skip it, record the `schema` error in `attempts` and continue down the chain.
 7. The data layer shall never return a snapshot for a different query than the one requested (for example a different ASN or prefix).
+8. Every adapter function shall accept an `initiator` option with the values `'user'` and `'floor'`, defaulting to `'floor'`.
+9. Where `initiator` is `'user'` (user-initiated checks such as `possessed-utility-mode` and the Finale live search), the data layer shall behave as if `preferLive: true`, unless the caller passes `preferLive: false` explicitly.
+10. Where `initiator` is `'floor'`, the data layer shall apply the adapter's fresh TTL, so a floor that re-requests the same Globalping traceroute within 15 minutes is served from cache and does not spend the unauthenticated limit.
+11. When the live fetch fails for a user-initiated call, the data layer shall continue down the chain exactly as for a floor call and shall show the resulting badge, so a user never sees a cached value labelled live.
 
 ### Requirement 5: localStorage cache
 
@@ -108,11 +112,14 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 
 #### Acceptance criteria
 
-1. The repository shall ship a ghost event `facebook-2021-10-04` captured from real APIs, covering the Oct 4, 2021 withdrawal of AS32934 routes.
+1. The repository shall ship a ghost event `facebook-2021-10-04` built from RIPEstat data calls, covering the Oct 4, 2021 withdrawal of AS32934 routes.
 2. Each ghost event shall have a manifest with `id`, `title`, `occurredAt` (ISO 8601 UTC) and the list of snapshot `name`s it contains.
 3. When a ghost is returned, the adapter shall return the ghost event metadata together with the value.
 4. The ghost loader shall expose `listGhostEvents()` so the "Ghosts of Outages Past" mode can enumerate events without knowing file names.
-5. If the real API does not return data that shows the event (for example an empty result), then the capture task shall stop and report to the maintainer, and no file shall be committed for that API.
+5. If a RIPEstat response does not show the event (for example an empty result), then the capture task shall stop and report to the maintainer, and no file shall be committed for that response.
+6. The capture task shall also capture IODA `GET /v2/signals/raw/asn/32934` for the datasources `bgp` and `ping-slash24` for the window 2021-10-04T12:00:00Z to 2021-10-05T03:00:00Z (Unix `from=1633348800`, `until=1633402800`), and shall report what each series shows (values, nulls, and any visible drop) without interpreting it as a verdict.
+7. The IODA signals snapshots shall be committed only if the response is non-empty. If one is empty, the capture task shall report that and shall not commit it.
+8. The data layer shall not decide which floor or mode uses a ghost event. The manifest describes the event and the floor specs choose.
 
 ### Requirement 8: ASN normalizer
 
@@ -169,14 +176,16 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 2. When the API returns HTTP 202, the adapter shall read `id` and `probesCount` from the body and poll `GET /v1/measurements/{id}`.
 3. The adapter shall wait 500 ms after each poll response before the next poll, and shall stop when `status` is not `in-progress`.
 4. The adapter shall bound total polling by the Globalping total timeout (Requirement 3.5).
-5. The adapter shall map each result to `{ probe, status, target, resolvedAddress, hops[] }`, where each hop has the 1-based `index`, `address`, `hostname`, `rttMs[]`, `rttAvgMs`, `rttMinMs`, `rttMaxMs` and `timedOut`.
+5. The adapter shall return a measurement `{ measurementId, target, status, probesCount, createdAt, results[], rateLimitRemaining }` whose `results[]` holds one `ProbeTrace` for every entry of the API's `results[]`, in the API's order, so Floor 1 can show one corridor per probe. A `ProbeTrace` is `{ probe, status, resolvedAddress, hops[], rawOutput }`, and each hop has the 1-based `index`, `address`, `hostname`, `rttMs[]`, `rttAvgMs`, `rttMinMs`, `rttMaxMs` and `timedOut`.
 6. When a hop has `resolvedAddress: null` and an empty `timings` array, the adapter shall set `timedOut: true` and all RTT fields to `null` (a `* * *` hop).
 7. The adapter shall not reorder, smooth or repair RTT values. RTT is reported as measured, even when a later hop is faster than an earlier one.
-8. When a probe result has status `failed` or `offline`, the adapter shall return that result with its status and `rawOutput` and an empty `hops` array.
+8. When one probe result has status `failed` or `offline`, the adapter shall keep that probe in `results[]` with its status, `rawOutput` and an empty `hops` array, and shall still return the other probes' results. The adapter shall not drop a probe because another probe failed.
 9. When the API returns HTTP 429, the adapter shall return a `rate-limited` error with the `X-RateLimit-Reset` value and continue down the fallback chain.
 10. When the API returns HTTP 400, 403 or 422, the adapter shall return an `http` error that includes the API error message.
 11. The adapter shall expose the `X-RateLimit-Remaining` header value in the result so the Prologue prefetch can avoid wasting the unauthenticated limit (250 measurements per hour).
 12. The adapter shall provide `prefetchTraceroute` that starts a measurement without blocking the caller and lets a later call join the same in-flight promise for the same query.
+13. If the measurement is `finished` but `results[]` is empty, then the adapter shall return a `schema` error and shall not return an empty success.
+14. The adapter shall accept `locations` and `limit` so a caller can request several probes, and shall build the query key from the target, the protocol, the `locations` and the `limit`.
 
 ### Requirement 12: Hop ASN enrichment
 
@@ -188,9 +197,10 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 2. When the hop address is not globally routable (Requirement 10.8), the adapter shall set `asn: null` and `asnStatus: 'private'` without calling the API.
 3. When `data.asns` is empty or the call fails, the adapter shall set `asn: null` and `asnStatus: 'unresolved'`.
 4. When `data.asns` has more than one entry, the adapter shall keep all of them in `asns[]` and set `asn` to the first entry.
-5. The adapter shall limit concurrent `network-info` calls to 4 and cache each IP result for 24 hours.
+5. The adapter shall collect the distinct routable hop addresses across all probe results of a measurement, look each one up once, limit concurrent `network-info` calls to 4, and cache each IP result for 24 hours.
 6. The enrichment shall carry its own provenance per hop, because it comes from a different API than the traceroute.
 7. If enrichment fails for every hop, then the traceroute result shall still be returned.
+8. Where the caller sets `initiator: 'user'`, the enrichment calls shall also bypass the fresh cache (Requirement 4.9). Where `initiator` is `'floor'`, the 24 hour cache applies.
 
 ### Requirement 13: RIPEstat RPKI validation adapter
 
@@ -206,6 +216,8 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 6. When the response envelope `status` is `error` or HTTP status is 400, the adapter shall return an `http` error with the first `messages` entry.
 7. The adapter shall validate its inputs with the ASN normalizer and CIDR parser and return `invalid-input` without a network call when either fails.
 8. The adapter shall never describe router configuration as creating a ROA. Types and comments shall use "ROA at the RIR portal" and "ROV on the router".
+9. The RIPEstat adapter shall be the only module in the data layer that produces an `RpkiState` (Valid, Invalid, NotFound). No other adapter shall emit or infer an RFC 6811 state.
+10. Where the caller sets `initiator: 'user'`, the adapter shall query live first (Requirement 4.9).
 
 ### Requirement 14: IODA adapter
 
@@ -233,26 +245,29 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 2. The IODA proxy shall set `Cache-Control: public, max-age=60` on successful responses.
 3. If the requested path is not on the allowlist, then the IODA proxy shall return HTTP 404 without contacting the upstream.
 4. The repository shall provide a Netlify Function behind `/api/radar-hijacks` that calls `GET https://api.cloudflare.com/client/v4/radar/bgp/hijacks/events` with the header `Authorization: Bearer <token>`, where the token is read from the environment variable `CLOUDFLARE_API_TOKEN`.
-5. Where the maintainer approves it (see design, open question 2), the repository shall provide `/api/radar-leaks` for `GET /client/v4/radar/bgp/leaks/events` using the same function code.
-6. The Radar proxy shall forward only these query parameters: `dateRange`, `dateStart`, `dateEnd`, `per_page`, `page`, `involvedAsn`, `involvedCountry`, `hijackerAsn`, `victimAsn`, `leakAsn`, `minConfidence`, `maxConfidence`, `sortBy`, `sortOrder`, `eventId`, and shall not forward `format`.
+5. The repository shall not provide a route-leaks proxy. Only `/api/radar-hijacks` exists.
+6. The Radar proxy shall forward only these query parameters: `dateRange`, `dateStart`, `dateEnd`, `per_page`, `page`, `involvedAsn`, `involvedCountry`, `hijackerAsn`, `victimAsn`, `minConfidence`, `maxConfidence`, `sortBy`, `sortOrder`, `eventId`, and shall not forward `format`.
 7. The Radar proxy shall set `Cache-Control: public, max-age=300` on successful responses.
 8. If `CLOUDFLARE_API_TOKEN` is not set, then the Radar proxy shall return HTTP 503 with `{ "error": "not-configured" }` and shall not call the upstream.
 9. The Radar proxy shall never include the token in a response body, response header or log line.
 10. The token shall not appear in any file under `src/`, `data/` or `.kiro/`, in `netlify.toml`, or in the git history.
 11. During `vite dev`, the IODA calls shall work through a Vite dev server proxy. Radar calls shall work through `netlify dev` or fall back to the ghost chain.
+12. The Radar proxy and the Radar adapter shall be built only after the maintainer has created the Cloudflare API token (priority P2). Until then, the data layer shall work without them.
 
 ### Requirement 16: Cloudflare Radar adapter
 
-**User story:** As the Finale, I want recent BGP hijack and route leak events, so that an RPKI-invalid possession can be seeded from real data.
+**User story:** As the Finale, I want recent Cloudflare hijack detections, so that a possession can be seeded from real data and shown with an honest label.
 
 #### Acceptance criteria
 
 1. The adapter shall call `/api/radar-hijacks` and parse `result.events[]` into `{ id, confidenceScore, durationSec, hijackerAsn, hijackerCountry, victimAsns, victimCountries, prefixes, minHijackTs, maxHijackTs, isStale, tags }`.
 2. The adapter shall parse `result.asn_info[]` into `{ asn, countryCode, orgName }` and attach it to the result.
-3. Where `/api/radar-leaks` exists, the adapter shall parse `result.events[]` into `{ id, countries, detectedTs, finished, leakAsn, leakCount, leakSeg, leakType, minTs, maxTs, originCount, peerCount, prefixCount }`.
-4. The adapter shall use the terms "BGP hijack" and "BGP route leak" as separate types and shall not merge them into one event type.
+3. The adapter shall set `detectionLabel: 'Cloudflare hijack detection'` on every event and on the result, and any UI string built from it shall use that label.
+4. The data layer shall not define a type for BGP route leaks and shall not call `/radar/bgp/leaks/events`.
 5. If the proxy returns HTTP 503 `not-configured`, then the adapter shall return a `not-configured` error and continue down the fallback chain to cached and ghost data.
-6. The adapter shall describe a Radar hijack event as a Cloudflare hijack detection. It shall not label it as an RFC 6811 state.
+6. The adapter shall not label a Radar event as Valid, Invalid or NotFound, and shall not expose a field that a rules engine could mistake for an RFC 6811 state.
+7. The adapter documentation shall state that a Radar hijack event never satisfies Doctor rule 3 on its own. Only a RIPEstat Invalid (Requirement 13.9) counts as an RFC 6811 Invalid, and the Doctor's rules engine (Floor 2 spec) is responsible for applying rule 3.
+8. The Radar adapter shall be built only after the Cloudflare token exists (Requirement 15.12).
 
 ### Requirement 17: RIPE RIS Live adapter
 
@@ -314,6 +329,16 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 4. A test shall scan `src/floors/` and `src/ui/` and fail if it finds `fetch(`, `new WebSocket(` or `XMLHttpRequest`, so that all network calls go through `src/adapters/`.
 5. The public barrel `src/adapters/index.ts` shall export the adapters, the types, the normalizers and the ghost loader, and nothing else.
 6. When an adapter or a cached payload returns a value of unexpected shape, the parser shall return a `schema` error that names the field path.
+7. Where a test exercises generic mechanics only (the local cache, the bundled loader, `resolveTelemetry`), it may use an opaque payload that is not telemetry (for example `{ "payload": "opaque" }`), provided the snapshot `name` starts with `mechanics-` and the payload never passes through an adapter parser. Any test of an adapter shall use a real fixture (criterion 2).
+8. The `engines.node` field in `package.json` shall be `>=22`, because the capture scripts use the global `WebSocket`.
+
+## Priorities
+
+The tasks are grouped so that the data layer is useful early and the token-dependent work comes last.
+
+- **P0** (build first): types, timeout and `fetchJson`, local cache, bundled loader, `resolveTelemetry`, ASN, CIDR and domain normalizers, T568B validator, property tests, RIPEstat RPKI adapter, boundaries test. Covers Requirements 1 to 10, 13, 18, 19, 20.
+- **P1**: Globalping with hop ASN enrichment, IODA adapter and proxy, RIS Live stream and replay, the `capture-fixtures` script, the Facebook ghost capture. Covers Requirements 7, 11, 12, 14, 15.1 to 15.3, 15.11, 17.
+- **P2** (only after a Cloudflare token exists): Radar proxy and adapter. Covers Requirements 15.4 to 15.10, 15.12, 16.
 
 ## Out of scope
 
@@ -322,3 +347,6 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 - Rendering of badges (HUD specs). This spec defines the data and the badge value only.
 - Announced-prefix discovery for an ASN-only query (`possessed-utility-mode` will decide whether it needs RIPEstat `announced-prefixes`).
 - Exorcism Scroll output (`possessed-utility-mode`).
+- BGP route leak data. The Radar leaks endpoint and any leak types are dropped from this spec. If route leaks return later, they need their own requirement.
+- Choosing which floor or mode uses the Facebook ghost (Floor 2 and Floor 3 specs decide).
+- Applying Doctor rule 3 (Floor 2 spec). The data layer only guarantees that Radar data cannot be mistaken for an RFC 6811 state.
