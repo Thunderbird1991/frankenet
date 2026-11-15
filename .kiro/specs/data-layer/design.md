@@ -585,7 +585,8 @@ export interface RisLiveStream {
   start(): void;
   readPulse(nowMs: number): RisPulse | null;   // at most one per 250 ms
   status(): RisStatus;
-  stats(): { received: number; dropped: number; replayed: number; reconnects: number };
+  lastError(): string | null;                  // ris_error message, why replay has no data, or a ghost fallback notice
+  stats(): { received: number; dropped: number; replayed: number; reconnects: number; malformed: number; slowPathParses: number };
   close(): void;
 }
 export function createRisLiveStream(opts?: { ghostEvent?: string; capacity?: number }, ctx?: AdapterContext): RisLiveStream;
@@ -599,19 +600,24 @@ stateDiagram-v2
   [*] --> idle
   idle --> connecting: start()
   connecting --> live: ris_subscribe_ok
-  connecting --> connecting: timeout or close (backoff, max 3)
-  connecting --> replay: 3 failures
-  live --> connecting: unexpected close (backoff)
+  connecting --> replay: first failure (close, error or 8 s without an ack)
+  live --> replay: unexpected close or stall (10 s without an update)
+  replay --> live: ris_subscribe_ok on a background reconnect
+  replay --> replay: reconnect attempt fails (backoff 1, 2, 4, 8 s, then every 15 s)
   live --> error: ris_error
-  error --> replay: after error
+  connecting --> error: ris_error
+  error --> replay: next tick, no reconnect
+  connecting --> closed: close()
   live --> closed: close()
   replay --> closed: close()
-  connecting --> closed: close()
 ```
+
+**Failover.** The first failed connect, an unexpected close, or a stall starts replay immediately. Pulses are then `CACHED_SNAPSHOT` (or `HISTORICAL_GHOST`) with the snapshot's `capturedAt`. While in replay the stream keeps reconnecting in the background with exponential backoff (1 s, 2 s, 4 s, 8 s, then every 15 s, with no attempt limit). The status stays `replay` during an attempt. When a background attempt receives `ris_subscribe_ok`, the status becomes `live` and pulses switch to `LIVE_STREAM`. A later outage starts replay again from the beginning of the sample. A `ris_error` is a rejection, so it falls back to replay without reconnecting. With no WebSocket in the environment the stream goes to replay and does not retry.
 
 - **Ring buffer**: fixed-capacity array of raw message strings (default 256), head/tail indexes, overwrite oldest, `dropped++`. Parsing is lazy in `readPulse`, so a 1000 msg/s firehose costs one string store per message and at most 4 parses per second. Malformed frames are skipped and counted, not thrown.
 - **Throttle**: `readPulse(nowMs)` returns `null` if `nowMs - lastPulseMs < 250`. When it returns a pulse it takes the **newest** buffered message, not the oldest, so the chest follows the present instead of lagging behind a backlog, and it clears the older entries it skipped (counted as `dropped`).
-- **Replay**: the adapter loads the newest bundled `ris-live` snapshot (or the ghost event's) whose `raw` is an array of captured `ris_message` frames with their relative offsets, and emits them on the same 250 ms throttle using their recorded relative timing. The badge is `CACHED_SNAPSHOT` (or `HISTORICAL_GHOST`).
+- **Replay**: the adapter loads the newest bundled `ris-live` snapshot (or the ghost event's) whose `raw` is an array of captured `ris_message` frames with their relative offsets, and emits them on the same 250 ms throttle using their recorded relative timing. The badge is `CACHED_SNAPSHOT` (or `HISTORICAL_GHOST`, only with a manifest). A sampled replay carries `provenance.note` saying so. Replay loops, and the replay data is loaded once and kept until `close()`. No RIS Live ghost file is shipped: RIS Live only streams the present, so a ghost would have to be converted from a real archive by a script that is not part of this spec. The ghost lookup stays in the code (snapshot name `ghost-<eventId>-ris-live`) and is tested with a snapshot constructed inside the test files only.
+- **Stall watchdog**: no update for 10 s while `live` counts as a dead connection and starts replay.
 - **Connect timeout** is 8 s measured to `ris_subscribe_ok`, not to socket open.
 - **Close**: removes handlers, closes the socket, clears timers, nulls the buffer. Calling `close()` twice is safe. The Finale must call it on unmount (steering `threejs-conventions` rule 5).
 - **Provenance of a live pulse**: `LIVE_STREAM`, `source: 'wss://ris-live.ripe.net/v1/ws/'`, `capturedAt` from the message timestamp converted to ISO UTC.
@@ -762,7 +768,7 @@ The result is a union so a caller sees either a mismatch list (a real 8-wire per
 - `ioda`: events, summary and signals fixtures parse. An empty `data: []` is an empty list.
 - `radar` (P2): a fixture is required from a real call, so no Radar code or test is written before the token exists. Tests then check that every event has `detectionLabel: 'Cloudflare hijack detection'`, that no event or result has a `state`, `rpki`, `valid` or `invalid` field, and that a 503 `not-configured` falls through to the chain.
 - `mechanics`: the cache, loader and `resolveTelemetry` tests use opaque payloads with snapshot names starting `mechanics-` (Requirement 20.7). Adapter tests never do.
-- `risLive`: a fake socket plays real captured frames. Checks: ack moves state to `live`, `readPulse` never returns more than 4 pulses in a simulated second, origin ASN comes from the last path element, a withdrawal-only message has `originAsn: null`, `close()` clears timers, three failed connects switch to replay with the correct badge.
+- `risLive`: a fake socket plays real captured frames. Checks: ack moves state to `live`, `readPulse` never returns more than 4 pulses in a simulated second, origin ASN comes from the last path element, a withdrawal-only message has `originAsn: null`, `close()` clears timers, the first failed connect or stall starts replay at once with the `CACHED_SNAPSHOT` badge, background reconnects follow the backoff, and an ack switches pulses to `LIVE_STREAM`.
 - `resolve`: the chain order and attempts for each combination (fresh hit, live ok, live fail with stale, live fail with bundled newer than stale, nothing available, ghost only), plus "parse failure in cache is skipped".
 - `localCache`: quota eviction, corrupt entry, storage unavailable.
 - `boundaries.test.ts`: scans `src/adapters/**` for `Math.random`, and `src/floors/**` and `src/ui/**` for `fetch(`, `new WebSocket(`, `XMLHttpRequest`.

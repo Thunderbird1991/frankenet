@@ -226,17 +226,12 @@ export const RIS_SUBSCRIBE_MESSAGE = JSON.stringify({
 
 /** At most one pulse per 250 ms, so a consumer reads at most 4 per second. */
 export const PULSE_INTERVAL_MS = 250;
-/** Reconnect attempts after a failed or dropped connection, before switching to replay. */
-export const MAX_RECONNECTS = 3;
 /** No update for this long while 'live' means the connection is dead. rrc00 sends hundreds a second. */
 export const STALL_TIMEOUT_MS = 10_000;
 const BACKOFF_BASE_MS = 1_000;
 const BACKOFF_CAP_MS = 15_000;
 
-/**
- * Delay before reconnect attempt `n` (1-based): 1 s, 2 s, 4 s, 8 s, then 15 s.
- * With MAX_RECONNECTS = 3 only the first three (1 s, 2 s, 4 s) are reached today.
- */
+/** Delay before reconnect attempt `n` (1-based): 1 s, 2 s, 4 s, 8 s, then 15 s for every later attempt. */
 export function reconnectDelayMs(n: number): number {
   const step = Number.isFinite(n) ? Math.trunc(n) : 1;
   const exp = Math.max(0, Math.min(step - 1, 30));
@@ -249,8 +244,12 @@ export const RIS_SAMPLE_SNAPSHOT_NAME = 'ris-live-rrc00-sample';
 export const risGhostSnapshotName = (eventId: string): string => `ghost-${eventId}-ris-live`;
 
 /**
- * 'replay' means the live feed is not available. It does not promise data: when no replay snapshot
- * could be loaded, `readPulse` returns null and `lastError()` says why.
+ * 'connecting': the first connection attempt, before anything has failed. No pulses yet.
+ * 'live': subscribed (`ris_subscribe_ok` received). Pulses are LIVE_STREAM.
+ * 'replay': the live feed is not available, so pulses come from a snapshot. The stream keeps
+ *   reconnecting in the background and returns to 'live' on the next ack. Replay does not promise
+ *   data: when no snapshot could be loaded, `readPulse` returns null and `lastError()` says why.
+ *   After a `ris_error` there is no background reconnect.
  */
 export type RisStatus = 'idle' | 'connecting' | 'live' | 'error' | 'replay' | 'closed';
 
@@ -444,6 +443,7 @@ export function createRisLiveStream(opts: RisLiveOptions = {}, ctx?: AdapterCont
   let replayStartMs: number | null = null;
   let replayLastKey = -1; // cycle * frames + index of the last frame emitted
   let replayed = 0;
+  let replayLoading = false;
 
   const clearTimers = (): void => {
     if (connectTimer !== null) clearTimeout(connectTimer);
@@ -482,37 +482,41 @@ export function createRisLiveStream(opts: RisLiveOptions = {}, ctx?: AdapterCont
     }
   };
 
-  const enterReplay = (): void => {
-    if (status === 'closed') return;
-    clearTimers();
-    dropSocket();
-    buffer.clear();
+  /** Starts serving replay pulses. The replay data is loaded once and kept for later outages. */
+  const startReplay = (): void => {
+    if (status === 'replay' || status === 'closed') return;
     status = 'replay';
-    void loadReplay(context, opts.ghostEvent).then((r) => {
-      if (status !== 'replay') return; // closed while loading
-      if (r.ok) {
-        replay = r.value;
-        if (r.value.notice !== null) lastErrorMessage = r.value.notice;
-      } else {
-        lastErrorMessage = r.error.message;
-      }
-    });
+    replayStartMs = null; // each outage replays from the start of the sample
+    replayLastKey = -1;
+    if (replay === null && !replayLoading) {
+      replayLoading = true;
+      void loadReplay(context, opts.ghostEvent).then((r) => {
+        replayLoading = false;
+        if (status === 'closed') return; // closed while loading
+        if (r.ok) {
+          replay = r.value;
+          if (r.value.notice !== null) lastErrorMessage = r.value.notice;
+        } else {
+          lastErrorMessage = r.error.message;
+        }
+      });
+    }
   };
 
+  // A failed connect, a stall or a drop starts replay at once and keeps trying to reconnect in the
+  // background with exponential backoff (1 s, 2 s, 4 s, 8 s, then every 15 s). The ack switches
+  // the stream back to live.
   const onConnectionFailed = (): void => {
     if (status === 'closed') return;
     if (connectTimer !== null) clearTimeout(connectTimer);
     if (watchdogTimer !== null) clearTimeout(watchdogTimer);
-    connectTimer = watchdogTimer = null;
+    if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+    connectTimer = watchdogTimer = reconnectTimer = null;
     failCurrent = null;
     dropSocket();
     buffer.clear(); // frames from a dead connection must not be read as live pulses
     failures++;
-    if (failures > MAX_RECONNECTS) {
-      enterReplay();
-      return;
-    }
-    status = 'connecting';
+    startReplay();
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       reconnects++;
@@ -522,10 +526,15 @@ export function createRisLiveStream(opts: RisLiveOptions = {}, ctx?: AdapterCont
 
   const connect = (): void => {
     if (status === 'closed') return;
-    status = 'connecting';
+    if (status === 'idle') status = 'connecting'; // during an outage the status stays 'replay'
+    if (context.webSocket === undefined) {
+      // Retrying cannot help when this environment has no WebSocket.
+      lastErrorMessage = 'No WebSocket is available in this environment';
+      startReplay();
+      return;
+    }
     let ws: WebSocketLike;
     try {
-      if (context.webSocket === undefined) throw new Error('no WebSocket available');
       ws = context.webSocket(RIS_LIVE_URL);
     } catch {
       onConnectionFailed();
@@ -568,7 +577,8 @@ export function createRisLiveStream(opts: RisLiveOptions = {}, ctx?: AdapterCont
       } else if (c.type === 'ris_subscribe_ok') {
         if (connectTimer !== null) clearTimeout(connectTimer);
         connectTimer = null;
-        status = 'live';
+        status = 'live'; // from replay too: pulses switch to LIVE_STREAM
+        lastErrorMessage = null;
         armWatchdog();
       } else if (c.type === 'ris_error') {
         settled = true;
@@ -580,10 +590,11 @@ export function createRisLiveStream(opts: RisLiveOptions = {}, ctx?: AdapterCont
         failCurrent = null;
         dropSocket();
         buffer.clear();
-        // 'error' stays visible for one tick, then the stream falls back to replay.
+        // A ris_error is a rejection (for example of the subscription), so retrying would repeat it.
+        // 'error' stays visible for one tick, then the stream falls back to replay without reconnecting.
         errorTimer = setTimeout(() => {
           errorTimer = null;
-          enterReplay();
+          startReplay();
         }, 0);
       }
       // pong and unknown control frames need no action

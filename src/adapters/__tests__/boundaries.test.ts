@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -65,6 +66,57 @@ describe('module boundaries', () => {
 
   it('actually scans files (the scan is not vacuously empty)', () => {
     expect(filesUnder(join(SRC, 'adapters')).length).toBeGreaterThan(10);
+  });
+});
+
+// Test data that is built by hand carries the word "constructed" (a constructed ghost snapshot, a
+// constructed ris_error frame). Such data must stay inside test files. Nothing shipped in
+// data/cache may carry the marker, because everything there is a real capture.
+const DATA_CACHE = fileURLToPath(new URL('../../../data/cache/', import.meta.url));
+const CONSTRUCTED = /constructed/i;
+
+function allFilesUnder(dir: string): string[] {
+  try {
+    return readdirSync(dir, { recursive: true, encoding: 'utf8', withFileTypes: false }).map((n) => join(dir, n));
+  } catch {
+    return [];
+  }
+}
+
+function filesWithMarker(dir: string, marker: RegExp): string[] {
+  const bad: string[] = [];
+  for (const path of allFilesUnder(dir)) {
+    let text: string;
+    try {
+      text = readFileSync(path, 'utf8'); // a directory throws here and is skipped
+    } catch {
+      continue;
+    }
+    if (marker.test(text) || marker.test(path)) bad.push(relative(dir, path).replaceAll('\\', '/'));
+  }
+  return bad;
+}
+
+describe('data/cache holds only real captures', () => {
+  it('no file under data/cache has a "constructed" marker', () => {
+    expect(filesWithMarker(DATA_CACHE, CONSTRUCTED)).toEqual([]);
+  });
+
+  it('actually scans the shipped snapshots', () => {
+    const files = allFilesUnder(DATA_CACHE).filter((p) => p.endsWith('.json'));
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  it('the scan finds a marked file, in the text or in the file name', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'frankenet-marker-'));
+    try {
+      writeFileSync(join(dir, 'a.json'), JSON.stringify({ source: 'constructed: test-only' }));
+      writeFileSync(join(dir, 'Constructed-b.json'), '{}');
+      writeFileSync(join(dir, 'clean.json'), '{"source":"https://stat.ripe.net"}');
+      expect(filesWithMarker(dir, CONSTRUCTED).sort()).toEqual(['Constructed-b.json', 'a.json']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

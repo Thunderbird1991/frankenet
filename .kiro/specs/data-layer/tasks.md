@@ -223,7 +223,7 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
   - _Requirements: 17.4, 17.6, 17.7, 17.8, 17.9_
 
 - [x] P1-13. RIS Live stream and throttle
-  - Notes: "up to 3 attempts" is read as 3 reconnects after the first failure (delays 1 s, 2 s, 4 s), so the 4th consecutive failure switches to replay. A 10 s stall watchdog and `stats().slowPathParses` were added after review.
+  - Notes: failover was changed by decision on 2026-11-15 (requirement 17.10, design 7.6): the first failed connect or stall starts replay at once, and the stream keeps reconnecting in the background (1 s, 2 s, 4 s, 8 s, then every 15 s) and returns to `LIVE_STREAM` on the next ack. A 10 s stall watchdog and `stats().slowPathParses` were added after review.
   - Add `createRisLiveStream()`: connect to `wss://ris-live.ripe.net/v1/ws/?client=frankenet`, send the subscribe message, `live` on `ris_subscribe_ok`, `error` on `ris_error`, `readPulse(nowMs)` returns at most one pulse per 250 ms and takes the newest buffered message, reconnect with backoff 1, 2, 4, 8 s (cap 15 s) up to 3 attempts, then `replay` status. The socket factory comes from the context.
   - Tests with a fake socket replaying the real frames and fake timers: ack gives `live`; at 1000 messages per simulated second no more than 4 pulses are returned; the connect timeout is 8 s measured to the ack; backoff delays; 3 failures give `replay`.
   - _Requirements: 17.1, 17.2, 17.3, 17.5, 17.10, 17.14_

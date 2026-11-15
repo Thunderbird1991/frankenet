@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BundledLoader } from '../cache/bundled';
+import type { SnapshotFile } from '../cache/snapshot';
 import type { AdapterContext, WebSocketLike } from '../context';
 import {
-  MAX_RECONNECTS,
   PULSE_INTERVAL_MS,
   RIS_LIVE_SOURCE,
   RIS_LIVE_URL,
@@ -24,6 +25,12 @@ const fixture = JSON.parse(
 const frames = fixture.raw.frames.map((f) => f.data);
 const ACK = fixture.raw.ack.data;
 const PONG = '{"type":"pong","data":null}'; // seen live after a client ping
+
+// The bundled replay sample is a real rrc00 capture in data/cache/ris-live/.
+const SAMPLE_DIR = new URL('../../../data/cache/ris-live/', import.meta.url);
+const sampleFile = readdirSync(SAMPLE_DIR).find((f) => f.endsWith('__ris-live-rrc00-sample.json')) as string;
+const sample = JSON.parse(readFileSync(new URL(sampleFile, SAMPLE_DIR), 'utf8')) as SnapshotFile;
+const withSample: Partial<BundledLoader> = { find: async (name) => (name === sample.name ? sample : null) };
 
 type Listener = (event: { data?: unknown }) => void;
 
@@ -52,13 +59,13 @@ class FakeSocket implements WebSocketLike {
   }
 }
 
-function setup(withSocketFactory = true) {
+function setup(withSocketFactory = true, bundled: Partial<BundledLoader> = {}) {
   const sockets: FakeSocket[] = [];
   const ctx = {
     fetch: vi.fn() as unknown as typeof fetch,
     now: () => new Date(),
     cache: { get: () => null, set: () => false },
-    bundled: { find: async () => null, listGhostEvents: async () => [], findGhost: async () => null },
+    bundled: { find: async () => null, listGhostEvents: async () => [], findGhost: async () => null, ...bundled },
     env: 'node',
     iodaBase: 'https://ioda.test',
     radarBase: '',
@@ -140,7 +147,7 @@ describe('connect and subscribe', () => {
     expect(last().closed).toBe(false);
     vi.advanceTimersByTime(1);
     expect(sockets[0]?.closed).toBe(true); // timed out with an open socket and no ack
-    expect(stream.status()).toBe('connecting');
+    expect(stream.status()).toBe('replay'); // the first failure starts replay at once
     vi.advanceTimersByTime(999);
     expect(sockets).toHaveLength(1);
     vi.advanceTimersByTime(1);
@@ -188,7 +195,7 @@ describe('stall watchdog', () => {
     vi.advanceTimersByTime(1);
     expect(stream.status()).toBe('live'); // the check at 10 s saw that frame and started a new window
     vi.advanceTimersByTime(10_000);
-    expect(stream.status()).toBe('connecting'); // a whole window with no frame
+    expect(stream.status()).toBe('replay'); // a whole window with no frame: replay starts at once
     expect(sockets[0]?.closed).toBe(true);
     expect(sockets[0]?.listenerCount()).toBe(0);
     vi.advanceTimersByTime(1_000);
@@ -196,22 +203,151 @@ describe('stall watchdog', () => {
     stream.close();
   });
 
-  it('a server that acknowledges but never sends an update ends in replay, with no timers left', () => {
+  it('a server that acknowledges but never sends an update keeps cycling, with the backoff growing to 15 s', () => {
     const { ctx, sockets, last } = setup();
     const stream = createRisLiveStream({}, ctx);
     stream.start();
     goLive(last());
-    for (let i = 0; i < 10 && stream.status() !== 'replay'; i++) {
+    [1_000, 2_000, 4_000, 8_000, 15_000, 15_000].forEach((delay) => {
       vi.advanceTimersByTime(10_000); // a silent window: the watchdog fails the connection
-      if (stream.status() === 'connecting') {
-        vi.advanceTimersByTime(4_000); // longest backoff in use
-        goLive(last());
-      }
+      expect(stream.status()).toBe('replay');
+      const n = sockets.length;
+      vi.advanceTimersByTime(delay - 1);
+      expect(sockets).toHaveLength(n);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(n + 1);
+      goLive(last()); // acknowledged again, still no updates
+      expect(stream.status()).toBe('live');
+    });
+    stream.close();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('failover between replay and live', () => {
+  const liveFrame = frames.find((f) => !f.includes('"path":[]')) as string;
+  const liveTimestamp = (JSON.parse(liveFrame) as { data: { timestamp: number } }).data.timestamp;
+
+  it('replays from the first failed connect, then switches to LIVE_STREAM when a background reconnect acks', async () => {
+    const { ctx, sockets, last } = setup(true, withSample);
+    const stream = createRisLiveStream({}, ctx);
+    stream.start();
+    expect(stream.readPulse(0)).toBeNull(); // connecting: no pulses yet
+
+    last().emit('close'); // the first connect fails
+    await vi.advanceTimersByTimeAsync(0); // lets the replay snapshot load
+    expect(stream.status()).toBe('replay');
+    stream.readPulse(0); // the first read starts the replay clock
+    const replayed = stream.readPulse(1_000);
+    expect(replayed?.provenance).toMatchObject({ badge: 'CACHED_SNAPSHOT', capturedAt: sample.capturedAt });
+    expect(stream.stats().replayed).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(1_000); // the background reconnect at 1 s
+    expect(sockets).toHaveLength(2);
+    expect(stream.status()).toBe('replay'); // still replay until the ack
+    expect(stream.readPulse(1_500)?.provenance.badge).toBe('CACHED_SNAPSHOT');
+
+    goLive(last()); // the ack
+    expect(stream.status()).toBe('live');
+    expect(stream.readPulse(1_900)).toBeNull(); // live, but nothing buffered yet
+    last().emit('message', liveFrame);
+    const live = stream.readPulse(2_000);
+    expect(live?.provenance).toEqual({
+      badge: 'LIVE_STREAM',
+      source: RIS_LIVE_SOURCE,
+      capturedAt: new Date(Math.round(liveTimestamp * 1000)).toISOString(),
+    });
+    expect(live?.provenance).not.toHaveProperty('note');
+    stream.close();
+  });
+
+  it('a drop while live goes back to replay at once, from the start of the sample', async () => {
+    const { ctx, sockets, last } = setup(true, withSample);
+    const stream = createRisLiveStream({}, ctx);
+    stream.start();
+    goLive(last());
+    last().emit('message', liveFrame);
+    expect(stream.readPulse(0)?.provenance.badge).toBe('LIVE_STREAM');
+
+    last().emit('close');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stream.status()).toBe('replay');
+    stream.readPulse(10_000); // starts the replay clock again
+    expect(stream.readPulse(11_000)?.provenance.badge).toBe('CACHED_SNAPSHOT');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(2); // and it keeps reconnecting
+    stream.close();
+  });
+
+  it('a stall starts replay at once', async () => {
+    const { ctx, last } = setup(true, withSample);
+    const stream = createRisLiveStream({}, ctx);
+    stream.start();
+    goLive(last());
+    await vi.advanceTimersByTimeAsync(10_000); // no update for a whole watchdog window
+    expect(stream.status()).toBe('replay');
+    stream.readPulse(0);
+    expect(stream.readPulse(1_000)?.provenance.badge).toBe('CACHED_SNAPSHOT');
+    stream.close();
+  });
+
+  it('a connect that times out at 8 s without an ack starts replay at once', async () => {
+    const { ctx, last } = setup(true, withSample);
+    const stream = createRisLiveStream({}, ctx);
+    stream.start();
+    last().emit('open');
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(stream.status()).toBe('replay');
+    stream.readPulse(0);
+    expect(stream.readPulse(1_000)?.provenance.badge).toBe('CACHED_SNAPSHOT');
+    stream.close();
+  });
+
+  it('failed background attempts do not interrupt replay pulses', async () => {
+    const { ctx, sockets, last } = setup(true, withSample);
+    const stream = createRisLiveStream({}, ctx);
+    stream.start();
+    last().emit('close');
+    await vi.advanceTimersByTimeAsync(0);
+    const badges: (string | undefined)[] = [];
+    for (let ms = 0; ms < 20_000; ms += 250) {
+      await vi.advanceTimersByTimeAsync(250);
+      if (last().listenerCount() > 0 && sockets.length > 1) last().emit('close'); // each retry fails at once
+      badges.push(stream.readPulse(ms)?.provenance.badge);
     }
     expect(stream.status()).toBe('replay');
-    expect(sockets).toHaveLength(4); // the first connection and three reconnects
+    expect(sockets.length).toBeGreaterThan(3);
+    expect(badges.filter((b) => b === 'CACHED_SNAPSHOT').length).toBeGreaterThan(30);
+    expect(badges).not.toContain('LIVE_STREAM');
+    stream.close();
+  });
+
+  it('a ris_error falls back to replay and does not reconnect', async () => {
+    // ris_error has not been seen live, so this frame is constructed to test the mechanics.
+    const { ctx, sockets, last } = setup(true, withSample);
+    const stream = createRisLiveStream({}, ctx);
+    stream.start();
+    last().emit('open');
+    last().emit('message', '{"type":"ris_error","data":{"message":"rejected"}}');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stream.status()).toBe('replay');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(sockets).toHaveLength(1);
     expect(vi.getTimerCount()).toBe(0);
     stream.close();
+  });
+
+  it('close() during an outage cancels the background reconnect', async () => {
+    const { ctx, sockets, last } = setup(true, withSample);
+    const stream = createRisLiveStream({}, ctx);
+    stream.start();
+    last().emit('close');
+    await vi.advanceTimersByTimeAsync(0);
+    stream.close();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sockets).toHaveLength(1);
+    expect(stream.status()).toBe('closed');
   });
 });
 
@@ -246,29 +382,26 @@ describe('hot path', () => {
 });
 
 describe('reconnect and replay', () => {
-  it('reconnects after 1 s, 2 s and 4 s, then switches to replay', () => {
+  it('starts replay at the first failure and keeps reconnecting: 1 s, 2 s, 4 s, 8 s, then every 15 s', () => {
     const { ctx, sockets, last } = setup();
     const stream = createRisLiveStream({}, ctx);
     stream.start();
+    expect(stream.status()).toBe('connecting'); // nothing has failed yet
 
-    const delays = [1_000, 2_000, 4_000];
-    expect(MAX_RECONNECTS).toBe(delays.length);
+    const delays = [1_000, 2_000, 4_000, 8_000, 15_000, 15_000, 15_000];
     delays.forEach((delay, i) => {
       last().emit('close'); // failure number i + 1
-      expect(stream.status()).toBe('connecting');
+      expect(stream.status()).toBe('replay'); // replay from the first failure on, and it stays
+      expect(vi.getTimerCount()).toBe(1); // only the reconnect timer
       vi.advanceTimersByTime(delay - 1);
       expect(sockets).toHaveLength(i + 1);
       vi.advanceTimersByTime(1);
       expect(sockets).toHaveLength(i + 2);
+      expect(stream.status()).toBe('replay'); // a background attempt does not change the status
+      expect(stream.stats().reconnects).toBe(i + 1);
     });
-
-    last().emit('close'); // the last reconnect also fails
-    expect(stream.status()).toBe('replay');
-    expect(vi.getTimerCount()).toBe(0);
-    vi.advanceTimersByTime(60_000);
-    expect(sockets).toHaveLength(4); // no further attempts
-    expect(stream.stats().reconnects).toBe(3);
     stream.close();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('a socket error followed by a close counts as one failure', () => {
@@ -295,7 +428,7 @@ describe('reconnect and replay', () => {
     last().emit('message', frames[0]); // the first update proves the connection recovered
 
     last().emit('close'); // an unexpected drop while live
-    expect(stream.status()).toBe('connecting');
+    expect(stream.status()).toBe('replay');
     vi.advanceTimersByTime(999);
     expect(sockets).toHaveLength(3);
     vi.advanceTimersByTime(1);
@@ -303,12 +436,12 @@ describe('reconnect and replay', () => {
     stream.close();
   });
 
-  it('without a WebSocket factory the stream ends up in replay', () => {
+  it('without a WebSocket factory the stream goes to replay at once and does not retry', () => {
     const { ctx } = setup(false);
     const stream = createRisLiveStream({}, ctx);
     stream.start();
-    vi.advanceTimersByTime(1_000 + 2_000 + 4_000);
     expect(stream.status()).toBe('replay');
+    expect(stream.lastError()).toContain('No WebSocket');
     expect(vi.getTimerCount()).toBe(0);
   });
 

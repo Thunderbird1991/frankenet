@@ -139,8 +139,16 @@ describe('ghost replay', () => {
   // The frames are the real sample frames. The ghost wrapper is constructed here because no RIS Live
   // ghost capture exists yet, so the snapshot name and manifest are test data.
   const eventId = 'test-event';
-  const manifest: GhostManifest = { id: eventId, title: 'Test event', occurredAt: '2021-10-04T15:40:00.000Z', snapshots: [risGhostSnapshotName(eventId)] };
-  const ghostSnap: SnapshotFile = { ...sample, name: risGhostSnapshotName(eventId), provenance: 'HISTORICAL_GHOST', capturedAt: '2026-05-01T00:00:00.000Z' };
+  // Both objects carry the word "constructed", and they exist only in memory inside this file. The
+  // boundaries test fails if that marker ever appears in a file under data/cache.
+  const manifest: GhostManifest = { id: eventId, title: 'Constructed test event', occurredAt: '2021-10-04T15:40:00.000Z', snapshots: [risGhostSnapshotName(eventId)] };
+  const ghostSnap: SnapshotFile = {
+    ...sample,
+    name: risGhostSnapshotName(eventId),
+    source: 'constructed: test-only ghost wrapper around real rrc00 sample frames',
+    provenance: 'HISTORICAL_GHOST',
+    capturedAt: '2026-05-01T00:00:00.000Z',
+  };
 
   it('uses HISTORICAL_GHOST with the manifest event and the ghost capturedAt', async () => {
     const ctx = makeCtx({
@@ -153,10 +161,10 @@ describe('ghost replay', () => {
     const pulse = stream.readPulse(1_000);
     expect(pulse?.provenance).toEqual({
       badge: 'HISTORICAL_GHOST',
-      source: sample.source,
+      source: ghostSnap.source,
       capturedAt: '2026-05-01T00:00:00.000Z',
       note: NOTE,
-      ghostEvent: { id: eventId, title: 'Test event', occurredAt: '2021-10-04T15:40:00.000Z' },
+      ghostEvent: { id: eventId, title: 'Constructed test event', occurredAt: '2021-10-04T15:40:00.000Z' },
     });
     stream.close();
   });
