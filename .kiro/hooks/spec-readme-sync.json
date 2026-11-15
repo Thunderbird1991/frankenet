@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Sync README with specs",
+      "description": "When a spec file changes, keep the README feature list and Kiro usage section in step with it.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.kiro/specs/.*\\.md$",
+      "action": {
+        "type": "agent",
+        "prompt": "A spec file in .kiro/specs just changed. Update only the 'Features' and 'How Kiro was used' sections of README.md so they match the current specs. Keep edits minimal and do not touch other sections."
+      }
+    }
+  ]
+}

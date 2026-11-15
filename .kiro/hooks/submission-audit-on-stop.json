@@ -1,0 +1,12 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Kiroween submission audit",
+      "description": "After each agent turn, checks the hackathon hard requirements: MIT LICENSE, .kiro tracked and not ignored, README present, no secrets in client code.",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "node scripts/audit-submission.mjs" },
+      "timeout": 30
+    }
+  ]
+}

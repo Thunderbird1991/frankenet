@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "frankenet-telemetry": {
+      "command": "node",
+      "args": ["mcp-server/dist/index.js"],
+      "env": {},
+      "disabled": false,
+      "autoApprove": ["run_traceroute", "get_outage_signals", "check_rpki"]
+    }
+  }
+}

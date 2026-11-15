@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Test adapters on save",
+      "description": "Runs Vitest unit tests and fast-check property tests whenever a telemetry adapter or its tests change.",
+      "trigger": "PostFileSave",
+      "matcher": "src/adapters/.*\\.ts$",
+      "action": { "type": "command", "command": "npx vitest run src/adapters --reporter=dot" },
+      "timeout": 120
+    }
+  ]
+}
