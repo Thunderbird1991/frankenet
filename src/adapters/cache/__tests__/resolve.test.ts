@@ -326,4 +326,90 @@ describe('resolveTelemetry', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.attempts.find((a) => a.step === 'live')).toMatchObject({ error: { kind: 'network', aborted: true } });
   });
+
+  describe('badge honesty', () => {
+    const live = (receivedAt: string) => vi.fn(async () => ok({ raw: payload('live'), receivedAt }));
+    const DAY = 24 * 60 * MIN;
+
+    it.each([
+      ['an old time', iso(3 * DAY)],
+      ['a future time', new Date(NOW.getTime() + DAY).toISOString()],
+      ['an unparseable time', 'yesterday-ish'],
+    ])('LIVE_STREAM never carries %s from the adapter: it gets the local arrival time', async (_name, claimed) => {
+      const { ctx } = makeCtx();
+      const r = await resolveTelemetry(makeSpec({ fetchLive: live(claimed) }), ctx);
+      expect(r.ok && r.telemetry.provenance).toEqual({ badge: 'LIVE_STREAM', source: 'mechanics-live-source', capturedAt: NOW.toISOString() });
+      expect(ctx.cache.get('mechanics', 'mechanics-q')?.capturedAt).toBe(NOW.toISOString());
+    });
+
+    it('LIVE_STREAM keeps an adapter time that falls inside the call window', async () => {
+      const { ctx } = makeCtx();
+      const inside = iso(1000);
+      const r = await resolveTelemetry(makeSpec({ fetchLive: live(inside) }), ctx);
+      expect(r.ok && r.telemetry.provenance.capturedAt).toBe(inside);
+    });
+
+    it('a cached entry dated in the future is not served after a live failure', async () => {
+      const future = new Date(NOW.getTime() + 60 * MIN).toISOString();
+      const { ctx } = makeCtx({ snapshot: snapshot('bundled', iso(5 * 60 * MIN)) });
+      ctx.cache.set('mechanics', 'mechanics-q', { source: 's', capturedAt: future, raw: payload('future') });
+      const r = await resolveTelemetry(makeSpec({ fetchLive: failLive() }), ctx);
+      expect(r.ok && r.telemetry.value.tag).toBe('bundled');
+      if (r.ok) expect(r.attempts.find((a) => a.step === 'stale-cache')).toMatchObject({ outcome: 'error', error: { kind: 'schema' } });
+    });
+
+    it('a bundled snapshot dated in the future or not ISO is not served', async () => {
+      for (const capturedAt of [new Date(NOW.getTime() + 60 * MIN).toISOString(), 'not-a-date']) {
+        const { ctx } = makeCtx({ snapshot: snapshot('bundled', capturedAt) });
+        const r = await resolveTelemetry(makeSpec({ fetchLive: failLive() }), ctx);
+        expect(r.ok).toBe(false);
+        expect(r.attempts.find((a) => a.step === 'bundled')).toMatchObject({ outcome: 'error' });
+      }
+    });
+
+    it('a bundled snapshot that claims HISTORICAL_GHOST is not served as CACHED_SNAPSHOT', async () => {
+      const { ctx } = makeCtx({ snapshot: snapshot('bundled', iso(MIN), { provenance: 'HISTORICAL_GHOST' }) });
+      const r = await resolveTelemetry(makeSpec({ fetchLive: failLive() }), ctx);
+      expect(r.ok).toBe(false);
+      expect(r.attempts.find((a) => a.step === 'bundled')).toMatchObject({ outcome: 'error' });
+    });
+
+    const ghostSpec = () => makeSpec({ fetchLive: failLive(), ghost: { eventId: 'mechanics-event', snapshotName: 'mechanics-ghost' } });
+    const manifest: GhostManifest = { id: 'mechanics-event', title: 'Mechanics event', occurredAt: '2021-10-04T15:40:00.000Z', snapshots: ['mechanics-ghost'] };
+
+    it('a ghost snapshot that claims CACHED_SNAPSHOT, or has a bad capturedAt, or fails parse, is not served', async () => {
+      const variants: Partial<SnapshotFile>[] = [
+        { provenance: 'CACHED_SNAPSHOT' },
+        { capturedAt: 'not-a-date' },
+        { raw: { nope: true } },
+      ];
+      for (const v of variants) {
+        const ghost = snapshot('ghost', '2026-05-01T00:00:00.000Z', { name: 'mechanics-ghost', provenance: 'HISTORICAL_GHOST', ...v });
+        const { ctx } = makeCtx({ ghost, manifests: [manifest] });
+        const r = await resolveTelemetry(ghostSpec(), ctx);
+        expect(r.ok, JSON.stringify(v)).toBe(false);
+        expect(r.attempts.find((a) => a.step === 'ghost')).toMatchObject({ outcome: 'error' });
+      }
+    });
+
+    it('marks the losing candidate as superseded, so attempts show which source was used', async () => {
+      const bundledNewer = makeCtx({ snapshot: snapshot('bundled', iso(MIN)) });
+      bundledNewer.ctx.cache.set('mechanics', 'mechanics-q', { source: 's', capturedAt: iso(5 * 60 * MIN), raw: payload('stale') });
+      const a = await resolveTelemetry(makeSpec({ fetchLive: failLive() }), bundledNewer.ctx);
+      expect(a.ok && a.telemetry.value.tag).toBe('bundled');
+      expect(a.attempts.map((x) => `${x.step}:${x.outcome}`)).toEqual([
+        'fresh-cache:miss',
+        'live:error',
+        'stale-cache:superseded',
+        'bundled:hit',
+      ]);
+
+      const staleNewer = makeCtx({ snapshot: snapshot('bundled', iso(5 * 60 * MIN)) });
+      // Older than the 10 minute TTL, so it is stale, but newer than the bundled snapshot.
+      staleNewer.ctx.cache.set('mechanics', 'mechanics-q', { source: 's', capturedAt: iso(2 * 60 * MIN), raw: payload('stale') });
+      const b = await resolveTelemetry(makeSpec({ fetchLive: failLive() }), staleNewer.ctx);
+      expect(b.ok && b.telemetry.value.tag).toBe('stale');
+      expect(b.attempts.map((x) => `${x.step}:${x.outcome}`).slice(2)).toEqual(['stale-cache:hit', 'bundled:superseded']);
+    });
+  });
 });

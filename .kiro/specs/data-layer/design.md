@@ -93,7 +93,14 @@ Paths: `/v2/outages/events`, `/v2/outages/summary`, `/v2/outages/alerts`, `/v2/s
   `{"type":"ris_message","data":{"timestamp":1794747237.26,"peer":"198.58.198.252","peer_asn":"1403","id":"198.58.198.252-01a1df45838c0001","host":"rrc00.ripe.net","type":"UPDATE","path":[1403,577,1299,24785,198692],"community":[[1403,142]],"origin":"IGP","announcements":[{"next_hop":"198.58.198.252","prefixes":["91.238.154.0/23"]}],"withdrawals":[]}}`
 - Withdrawal-only update (live): `"path":[]`, `"announcements":[]`, `"withdrawals":["185.130.103.0/24"]`, no `origin` field.
 - Gotchas: `peer_asn` is a **string**. `origin` is the BGP ORIGIN attribute (`IGP`), **not** the origin ASN. The origin ASN is the last element of `path`. The filter value is `rrc00` but messages report `host: "rrc00.ripe.net"`. `timestamp` is float seconds. In one 6 s sample, only the ack had been counted when the counter was printed, so the connect timeout keys on `ris_subscribe_ok`, not on the first update.
-- Not verified live: `ris_error` and `pong` frames, and AS_SET entries (nested arrays) in `path`. The parser handles nested arrays defensively. Task P1-11 must add a real capture that shows or rules out an AS_SET before the test claims coverage.
+- **Verified in task P1-11** (fixture `src/adapters/__fixtures__/ris-live-rrc00-60s.json`, 65 s after the ack on 2026-11-15, 34,925 frames):
+  - **AS_SET seen.** 9 of 34,923 updates had a nested array in `path`, and all 9 ended with it (for example `[34927,56655,39647,[16131]]` and `[50628,6453,15412,[1299,3257]]`). The fixture keeps all 9, so tests may claim AS_SET coverage. A path whose last element is an array has `originAsn: null`. An earlier 65 s run (not kept) had 40,365 updates and no nested array, so AS_SET is rare and a short capture can miss it.
+  - **`pong` seen.** After a client `{"type":"ping"}` the server answered `{"type":"pong","data":null}` about 250 ms later. The ping was our own test, so the server sends no unsolicited pong.
+  - **`ris_error` not seen** in either run. Its shape is still unverified.
+  - **Rate:** about 540 updates per second on rrc00 in the kept run (34,923 in 65 s), 619 per second in the earlier run. The 15 s probe before that saw 280 per second. The rate varies a lot, so the ring buffer and throttle must not assume a rate.
+  - **Withdrawal-only** updates were 1,381 of 34,923 (4.0%). All have `path: []` and no `origin` field. 65 updates carried both announcements and withdrawals.
+  - **`origin` attribute values seen:** `IGP`, `INCOMPLETE`, `EGP` (and absent on withdrawal-only). It is never the origin ASN.
+  - **Size:** the full capture is about 15 MB (35,000 updates at about 450 bytes), so the fixture keeps every 40th update, the first 50 withdrawal-only and every nested-path update seen (all 9). The `summary` counts cover every frame. Offsets are the real receive offsets.
 
 ### 2.6 Cloudflare Radar (verified from official docs; **not verified live** because it needs a token)
 
@@ -699,7 +706,7 @@ IPv4: split on `.`, exactly 4 decimal groups `^(0|[1-9]\d{0,2})$`, each at most 
 
 IPv6 (own parser, no `URL` or `net` in production code): reject `%`. If the last group contains `.`, parse it as IPv4 and replace it with two 16-bit groups. Split on `::` (at most one occurrence). Each group is 1 to 4 hex digits. Without `::` there must be exactly 8 groups. With `::` there must be at most 7 groups, and the gap is filled with zero groups. Pack to a 128-bit `bigint`.
 
-Formatting IPv6 (RFC 5952): split into 8 groups, lowercase hex without leading zeros, find the longest run of zero groups with length at least 2 (first one on a tie), replace it with `::`. IPv4-mapped addresses are formatted as pure hex (no dotted tail); this is allowed by RFC 5952 and keeps the formatter simple.
+Formatting IPv6 (RFC 5952): split into 8 groups, lowercase hex without leading zeros, find the longest run of zero groups with length at least 2 (first one on a tie), replace it with `::`. IPv4-mapped addresses (`::ffff:0:0/96`) are formatted with a dotted tail per RFC 5952 section 5 (`::ffff:192.0.2.1`). Every other address, including IPv4-compatible `::1.2.3.4` (printed `::102:304`), is pure hex.
 
 Host bits: `network = address & mask`, where `mask` has the top `length` bits set. `hostBitsSet = address !== network`.
 

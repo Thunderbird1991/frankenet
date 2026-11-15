@@ -125,9 +125,11 @@ const ipv6Prefix: fc.Arbitrary<GeneratedV6> = fc
     pad: fc.array(fc.integer({ min: 0, max: 3 }), { minLength: 8, maxLength: 8 }),
     upper: fc.boolean(),
     length: fc.integer({ min: 0, max: 128 }),
+    mapped: fc.integer({ min: 0, max: 3 }).map((n) => n === 0), // one in four is IPv4-mapped
   })
-  .map(({ groups, useGap, gapStart, gapLen, useV4Tail, pad, upper, length }) => {
+  .map(({ groups, useGap, gapStart, gapLen, useV4Tail, pad, upper, length, mapped }) => {
     const g = [...groups];
+    if (mapped) g.splice(0, 6, 0, 0, 0, 0, 0, 0xffff);
     const start = useGap ? gapStart : 8;
     const end = useGap ? Math.min(8, start + gapLen) : 8;
     for (let i = start; i < end; i++) g[i] = 0; // the gap stands for zero groups
@@ -299,9 +301,15 @@ describe('CIDR parser properties', () => {
 // The reference below is deliberately independent code. It does not import from src/.
 // ---------------------------------------------------------------------------
 
-/** RFC 5952 section 4: lowercase hex, no leading zeros, compress the longest run of two or more
+/** RFC 5952 section 4 plus the section 5 mapped-address rule: lowercase hex, no leading zeros, compress the longest run of two or more
  *  zero groups (the first one on a tie), never compress a single zero group. */
 function rfc5952Reference(words: readonly number[]): string {
+  // Section 5: an IPv4-mapped address (::ffff:0:0/96) is written with a dotted tail.
+  const isMapped = words.slice(0, 5).every((w) => w === 0) && words[5] === 0xffff;
+  if (isMapped) {
+    const [hi, lo] = [words[6] as number, words[7] as number];
+    return `::ffff:${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+  }
   const runs: { at: number; len: number }[] = [];
   words.forEach((w, i) => {
     const open = runs[runs.length - 1];

@@ -1,18 +1,24 @@
 // FRANKENET fixture capture. Saves REAL API responses for adapter tests.
-// Run: npm run fixtures:capture
+// Run all:   npm run fixtures:capture
+// Run one:   npm run fixtures:capture -- --only <name>     (names are printed as SAVED lines)
 // Each file is { source, capturedAt, httpStatus, raw } in src/adapters/__fixtures__/.
 // Fixtures are never edited by hand. To change one, run this script again.
-// Current captures: RIPEstat rpki-validation (four statuses plus an HTTP 400).
+// Current captures: RIPEstat rpki-validation (four statuses plus an HTTP 400), RIS Live rrc00.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const OUT = join('src', 'adapters', '__fixtures__');
 const TIMEOUT_MS = 30000; // an uncached RIPEstat query took about 6.5 s
 
+function save(name, body, indent) {
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, `${name}.json`), JSON.stringify(body, null, indent) + '\n');
+}
+
 const rpki = (asn, prefix) =>
   `https://stat.ripe.net/data/rpki-validation/data.json?resource=${asn}&prefix=${encodeURIComponent(prefix)}&sourceapp=frankenet`;
 
-const CAPTURES = [
+const HTTP_CAPTURES = [
   { name: 'ripestat-rpki-valid', url: rpki('AS13335', '1.1.1.0/24') },
   { name: 'ripestat-rpki-invalid-asn', url: rpki('AS12345', '1.1.1.0/24') },
   { name: 'ripestat-rpki-invalid-length', url: rpki('AS13335', '1.1.1.0/25') },
@@ -20,18 +26,13 @@ const CAPTURES = [
   { name: 'ripestat-rpki-bad-input-400', url: rpki('AS13335', 'garbage') },
 ];
 
-async function capture({ name, url }) {
+async function captureHttp({ name, url }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ctrl.signal, headers: { accept: 'application/json' } });
     const raw = await res.json();
-    const capturedAt = new Date().toISOString();
-    mkdirSync(OUT, { recursive: true });
-    writeFileSync(
-      join(OUT, `${name}.json`),
-      JSON.stringify({ source: url, capturedAt, httpStatus: res.status, raw }, null, 2) + '\n',
-    );
+    save(name, { source: url, capturedAt: new Date().toISOString(), httpStatus: res.status, raw }, 2);
     console.log(`SAVED  ${name} (HTTP ${res.status})`);
     return true;
   } catch (error) {
@@ -42,10 +43,199 @@ async function capture({ name, url }) {
   }
 }
 
-// One at a time: be polite to a public API, and keep the output order stable.
-let failed = 0;
-for (const c of CAPTURES) {
-  if (!(await capture(c))) failed++;
+// ---------------------------------------------------------------------------
+// RIS Live (WebSocket). Needs Node 22+ for the global WebSocket.
+// rrc00 sent about 280 to 620 updates a second in the captures so far (the rate varies), at about
+// 450 bytes each, so 65 seconds is roughly 8 to 18 MB. The fixture
+// keeps every Nth update plus the first few unusual ones (withdrawal-only, nested path). Counts in `summary` cover ALL frames received, so they are exact.
+// Every kept frame is the untouched text as received, with its receive offset in ms.
+// ---------------------------------------------------------------------------
+const RIS_URL = 'wss://ris-live.ripe.net/v1/ws/?client=frankenet';
+const RIS_SUBSCRIBE = { type: 'ris_subscribe', data: { host: 'rrc00', type: 'UPDATE', socketOptions: { acknowledge: true } } };
+const RIS_CONNECT_TIMEOUT_MS = 8_000;
+const RIS_PING_AT_MS = 20_000; // one ping, to see whether a pong really comes back
+
+// Two RIS Live captures:
+//  - fixture: a test fixture in src/adapters/__fixtures__/ (65 s, every 40th update plus unusual ones).
+//  - snapshot: a bundled replay sample in data/cache/ris-live/ (30 s, every 50th update, written in
+//    the SnapshotFile shape with the `<stamp>__<name>.json` file name the loaders expect).
+const RIS_CAPTURES = [
+  { name: 'ris-live-rrc00-60s', kind: 'fixture', durationMs: 65_000, stride: 40, maxUnusual: 50, ping: true },
+  { name: 'ris-live-rrc00-sample', kind: 'snapshot', durationMs: 30_000, stride: 50, maxUnusual: 0, ping: false },
+];
+
+function classify(text) {
+  let msg;
+  try {
+    msg = JSON.parse(text);
+  } catch {
+    return { kind: 'unparseable' };
+  }
+  if (msg === null || typeof msg !== 'object') return { kind: 'unparseable' };
+  if (msg.type !== 'ris_message') return { kind: 'other', type: String(msg.type) };
+  const d = msg.data ?? {};
+  const path = Array.isArray(d.path) ? d.path : [];
+  const announced = Array.isArray(d.announcements) ? d.announcements.reduce((n, a) => n + (a.prefixes?.length ?? 0), 0) : 0;
+  const withdrawn = Array.isArray(d.withdrawals) ? d.withdrawals.length : 0;
+  return {
+    kind: 'update',
+    withdrawalOnly: announced === 0 && withdrawn > 0,
+    announcedOnly: announced > 0 && withdrawn === 0,
+    both: announced > 0 && withdrawn > 0,
+    emptyPath: path.length === 0,
+    nestedPath: path.some((p) => Array.isArray(p)),
+    lastIsSet: Array.isArray(path[path.length - 1]),
+    originAttr: d.origin,
+  };
 }
-console.log(`\n${CAPTURES.length - failed}/${CAPTURES.length} fixtures saved to ${OUT}`);
+
+async function captureRisLive(cfg) {
+  const { name, kind, durationMs: RIS_DURATION_MS, stride: RIS_STRIDE, maxUnusual: RIS_MAX_UNUSUAL, ping } = cfg;
+  const frames = [];
+  const summary = {
+    totalFrames: 0,
+    byType: {},
+    updates: 0,
+    withdrawalOnly: 0,
+    announcedOnly: 0,
+    announcedAndWithdrawn: 0,
+    emptyPath: 0,
+    pathsWithNestedArray: 0,
+    pathsEndingInNestedArray: 0,
+    unparseable: 0,
+    originAttributeValues: {},
+  };
+  const events = []; // close, error, ping, pong with offsets
+  let ackOffsetMs = null;
+  let ackText = null;
+  let startedAt = null;
+  let t0 = 0;
+  let kept = 0;
+  let keptWithdrawalOnly = 0;
+  let keptNested = 0;
+
+  const ws = new WebSocket(RIS_URL);
+  const outcome = await new Promise((resolve) => {
+    const connectTimer = setTimeout(() => resolve('connect-timeout'), RIS_CONNECT_TIMEOUT_MS);
+    let endTimer;
+    let pingTimer;
+    ws.addEventListener('open', () => {
+      t0 = Date.now();
+      ws.send(JSON.stringify(RIS_SUBSCRIBE));
+    });
+    ws.addEventListener('message', (e) => {
+      const text = String(e.data);
+      const offsetMs = Date.now() - t0;
+      const c = classify(text);
+      summary.totalFrames++;
+      if (c.kind === 'unparseable') {
+        summary.unparseable++;
+        frames.push({ offsetMs, data: text });
+        return;
+      }
+      if (c.kind === 'other') {
+        summary.byType[c.type] = (summary.byType[c.type] ?? 0) + 1;
+        if (c.type === 'ris_subscribe_ok' && ackOffsetMs === null) {
+          ackOffsetMs = offsetMs;
+          ackText = text;
+          startedAt = new Date().toISOString();
+          clearTimeout(connectTimer);
+          endTimer = setTimeout(() => resolve('done'), RIS_DURATION_MS);
+          if (ping) {
+            pingTimer = setTimeout(() => {
+              events.push({ offsetMs: Date.now() - t0, event: 'sent ping' });
+              ws.send(JSON.stringify({ type: 'ping' }));
+            }, RIS_PING_AT_MS);
+          }
+        } else {
+          events.push({ offsetMs, event: 'frame', data: text });
+        }
+        return;
+      }
+      summary.byType.ris_message = (summary.byType.ris_message ?? 0) + 1;
+      summary.updates++;
+      if (c.withdrawalOnly) summary.withdrawalOnly++;
+      if (c.announcedOnly) summary.announcedOnly++;
+      if (c.both) summary.announcedAndWithdrawn++;
+      if (c.emptyPath) summary.emptyPath++;
+      if (c.nestedPath) summary.pathsWithNestedArray++;
+      if (c.lastIsSet) summary.pathsEndingInNestedArray++;
+      const attr = String(c.originAttr);
+      summary.originAttributeValues[attr] = (summary.originAttributeValues[attr] ?? 0) + 1;
+      const unusual =
+        (c.withdrawalOnly && keptWithdrawalOnly++ < RIS_MAX_UNUSUAL) || (c.nestedPath && keptNested++ < RIS_MAX_UNUSUAL);
+      if (unusual || summary.updates % RIS_STRIDE === 1) {
+        frames.push({ offsetMs, data: text });
+        kept++;
+      }
+    });
+    ws.addEventListener('error', () => events.push({ offsetMs: Date.now() - t0, event: 'error' }));
+    ws.addEventListener('close', (e) => {
+      events.push({ offsetMs: Date.now() - t0, event: 'close', code: e.code });
+      resolve('closed');
+    });
+  });
+  try {
+    ws.close();
+  } catch {
+    // already closed
+  }
+
+  if (outcome !== 'done') {
+    console.log(`FAILED ${name}: ${outcome} (after ${summary.totalFrames} frames) events ${JSON.stringify(events)}`);
+    return false;
+  }
+  const durationMs = Date.now() - t0 - ackOffsetMs;
+  const raw = {
+    subscribe: RIS_SUBSCRIBE,
+    ack: { offsetMs: ackOffsetMs, data: ackText },
+    durationMsAfterAck: durationMs,
+    sampling: {
+      everyNthUpdate: RIS_STRIDE,
+      plus:
+        RIS_MAX_UNUSUAL > 0
+          ? `the first ${RIS_MAX_UNUSUAL} withdrawal-only updates and the first ${RIS_MAX_UNUSUAL} updates with a nested path array`
+          : 'nothing',
+      keptUpdates: kept,
+    },
+    summary,
+    events,
+    frames,
+  };
+  if (kind === 'fixture') {
+    save(name, { source: RIS_URL, capturedAt: startedAt, raw }, undefined); // capturedAt: when the subscription was acknowledged
+  } else {
+    const dir = join('data', 'cache', 'ris-live');
+    mkdirSync(dir, { recursive: true });
+    const stamp = startedAt.replace(/[:.]/g, '-');
+    writeFileSync(
+      join(dir, `${stamp}__${name}.json`),
+      JSON.stringify({ name, source: RIS_URL, capturedAt: startedAt, provenance: 'CACHED_SNAPSHOT', raw }) + '\n',
+    );
+  }
+  console.log(`SAVED  ${name} (${summary.totalFrames} frames received in ${durationMs} ms after the ack, ${frames.length} kept)`);
+  console.log(`       summary ${JSON.stringify(summary)}`);
+  console.log(`       events  ${JSON.stringify(events.map((e) => ({ ...e, data: e.data?.slice(0, 120) })))}`);
+  return true;
+}
+
+const ALL = [
+  ...HTTP_CAPTURES.map((c) => ({ name: c.name, run: () => captureHttp(c) })),
+  ...RIS_CAPTURES.map((c) => ({ name: c.name, run: () => captureRisLive(c) })),
+];
+
+const onlyAt = process.argv.indexOf('--only');
+const only = onlyAt === -1 ? null : process.argv[onlyAt + 1];
+const selected = only === null ? ALL : ALL.filter((c) => c.name === only);
+if (selected.length === 0) {
+  console.log(`No capture named "${only}". Names: ${ALL.map((c) => c.name).join(', ')}`);
+  process.exit(2);
+}
+
+// One at a time: be polite to public APIs, and keep the output order stable.
+let failed = 0;
+for (const c of selected) {
+  if (!(await c.run())) failed++;
+}
+console.log(`\n${selected.length - failed}/${selected.length} fixtures saved to ${OUT}`);
 process.exit(failed === 0 ? 0 : 1);

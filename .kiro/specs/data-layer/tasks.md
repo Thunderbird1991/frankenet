@@ -211,22 +211,25 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
 
 ### RIS Live
 
-- [ ] P1-11. RIS Live capture and AS_SET check
+- [x] P1-11. RIS Live capture and AS_SET check
+  - Notes (2026-11-15, fixture `ris-live-rrc00-60s.json`, 65 s after the ack): 34,925 frames, 34,923 updates, 1,381 withdrawal-only (4.0%), 65 with both announcements and withdrawals. AS_SET **seen**: 9 updates with a nested array in `path`, all ending the path. `pong` seen after our own ping. `ris_error` not seen. An earlier 65 s run (not kept) had 40,365 updates and no AS_SET. The fixture keeps every 40th update plus the first 50 withdrawal-only and every nested-path update (all 9) because the full capture is about 15 MB; `summary` counts cover every frame. Design 2.5 is updated.
   - Extend `capture-fixtures.mjs` with a RIS Live capture (global `WebSocket`, `rrc00`, `UPDATE`, `acknowledge: true`) that records at least 60 seconds of real frames with their receive offsets, plus the ack. Save as a fixture with `source` and `capturedAt`.
   - Report in the task notes: whether any `path` contains a nested array (AS_SET), whether `ris_error` or `pong` appeared, how many messages arrived and how many were withdrawal-only. Update design 2.5 with the outcome. If no AS_SET appears, say so and do not claim AS_SET coverage in tests.
   - _Requirements: 20.2, 17.7_
 
-- [ ] P1-12. RIS Live parser and ring buffer
+- [x] P1-12. RIS Live parser and ring buffer
   - `src/adapters/risLive.ts` (pure parts): `RisUpdate` parser (`peer_asn` string to number, `timestamp` seconds to ms, `originAsn` from the last path element if it is a number, `origin: "IGP"` ignored, withdrawal-only message gives `originAsn: null`), and the fixed-capacity ring buffer of raw strings counting `received` and `dropped`.
   - Tests with real frames: each rule above; overflow overwrites the oldest and counts `dropped`; a malformed frame is skipped and counted.
   - _Requirements: 17.4, 17.6, 17.7, 17.8, 17.9_
 
-- [ ] P1-13. RIS Live stream and throttle
+- [x] P1-13. RIS Live stream and throttle
+  - Notes: "up to 3 attempts" is read as 3 reconnects after the first failure (delays 1 s, 2 s, 4 s), so the 4th consecutive failure switches to replay. A 10 s stall watchdog and `stats().slowPathParses` were added after review.
   - Add `createRisLiveStream()`: connect to `wss://ris-live.ripe.net/v1/ws/?client=frankenet`, send the subscribe message, `live` on `ris_subscribe_ok`, `error` on `ris_error`, `readPulse(nowMs)` returns at most one pulse per 250 ms and takes the newest buffered message, reconnect with backoff 1, 2, 4, 8 s (cap 15 s) up to 3 attempts, then `replay` status. The socket factory comes from the context.
   - Tests with a fake socket replaying the real frames and fake timers: ack gives `live`; at 1000 messages per simulated second no more than 4 pulses are returned; the connect timeout is 8 s measured to the ack; backoff delays; 3 failures give `replay`.
   - _Requirements: 17.1, 17.2, 17.3, 17.5, 17.10, 17.14_
 
-- [ ] P1-14. RIS Live replay and close
+- [x] P1-14. RIS Live replay and close
+  - Notes: bundled sample `data/cache/ris-live/2026-11-15T14-49-15-873Z__ris-live-rrc00-sample.json` (30 s, every 50th update, 369 frames, 188 KB). Replay loops and carries a sampling note. No real RIS Live ghost capture exists: RIS Live cannot record the past, so a ghost needs a script that converts a real archive. Reviews are in `docs/AGENT_CATCHES.md`.
   - Add replay: load the newest bundled `ris-live` snapshot (or the named ghost event's) and emit its frames at their recorded relative timing through the same throttle, badge `CACHED_SNAPSHOT` (or `HISTORICAL_GHOST`). Add `close()`: closes the socket, clears timers and reconnects, releases the buffer, safe to call twice. A live pulse has `LIVE_STREAM`, source `wss://ris-live.ripe.net/v1/ws/` and `capturedAt` from the message timestamp.
   - Capture a bundled RIS Live sample into `data/cache/ris-live/` with the capture script (name `ris-live-rrc00-sample`) and commit it.
   - Tests: replay badge and `capturedAt`; ghost replay badge; `vi.getTimerCount() === 0` after `close()`; double `close()`; no `Math.random` use.

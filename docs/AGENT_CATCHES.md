@@ -10,7 +10,7 @@ Verdict: FAIL on first pass, 3 findings. `t568b.ts` passed (pin order, pairs, fo
 |---|---|---|
 | `src/adapters/normalize/ip.ts` | `isGloballyRoutable('::ffff:10.0.0.1')` returned `true`. An IPv4-mapped IPv6 address matched no listed range, so a private or loopback IPv4 address written in IPv6 syntax would have triggered an ASN lookup. | Mapped addresses (`::ffff:0:0/96`) are unwrapped and checked against the IPv4 list. Tests added for private and public mapped addresses. |
 | `src/adapters/normalize/ip.ts` | The IPv6 list lacked `100::/64` (discard-only, RFC 6666) and `3fff::/20` (documentation, RFC 9637). | Both added with boundary tests. `2001::/23` and `5f00::/16` are left out on purpose (they contain globally reachable blocks) and the reason is in a code comment. |
-| `src/adapters/normalize/cidr.ts` | `formatCidr` prints IPv4-mapped addresses as `::ffff:c000:201`. RFC 5952 section 5 recommends the dotted form (`::ffff:192.0.2.1`). | **Not changed.** Requirement 9.5, design 9.2 and task P0-12 all specify pure hex output, and the reviewer rated it SHOULD-level. The deviation is now documented in a code comment. Decision for the maintainer: keep the spec, or change the spec and the formatter together. |
+| `src/adapters/normalize/cidr.ts` | `formatCidr` printed IPv4-mapped addresses as `::ffff:c000:201`. RFC 5952 section 5 recommends the dotted form (`::ffff:192.0.2.1`). | Initially left as a documented deviation. **Fixed on the maintainer's decision:** mapped addresses (`::ffff:0:0/96`) now print dotted, every other address stays pure hex. Requirement 9.5, design 9.2, `formatCidr`, the RFC 5952 reference formatter in the oracle, the generator (now produces mapped addresses one time in four) and the tests were changed together. |
 
 Reviewer limit: it checked the IANA ranges from memory, not against the live registry.
 
@@ -23,4 +23,41 @@ Verdict: PASS on all seven checks (1:1 state and game label mapping, Invalid nam
 | `src/adapters/__tests__/ripestatRpki.test.ts` | Said `scripts/capture-fixtures.mjs` does not exist. | **False positive.** The script exists on disk (it is untracked until committed, which is probably why the reviewer did not see it). It created the five fixtures in P0-20. |
 | `src/adapters/ripestatRpki.ts` | Invalid with cause `unspecified` (a status not seen live) must never be turned into a guessed cause by the UI or the Doctor. | **Deferred to the UI and Doctor specs.** There is no UI or Doctor text yet to test. The adapter returns `unspecified`, and the design says the UI shows "cause not reported". |
 
-Reviewer limit: the telemetry MCP tools were not available, so nothing was checked live. It did not review `cache/resolve.ts`, where badges are assigned.
+Reviewer limit: the telemetry MCP tools were not available, so nothing was checked live. It did not review `cache/resolve.ts`, where badges are assigned (reviewed next, below).
+
+## 2026-11-15: Badge honesty review of `cache/resolve.ts`
+
+Verdict: FAIL on first pass. Check 3 (HISTORICAL_GHOST only with a manifest) and check 4 (newest wins, no cross-query result) passed. Every finding below is fixed, with tests in `resolve.test.ts` under "badge honesty".
+
+| File | What was wrong | How it was fixed |
+|---|---|---|
+| `resolve.ts`, live step | The adapter-supplied `receivedAt` was trusted if it was any ISO string. A time days old, or in the future, could be stored and shown under a LIVE_STREAM badge. | The claimed time is kept only when it falls inside this call's window (start minus 60 s skew, to arrival plus 60 s skew). Otherwise the local arrival time is used, for the badge and for the cache entry. |
+| `resolve.ts`, stale step | A cache entry dated in the future was refused by the fresh step but accepted after a live failure, and "newest wins" let it beat a valid bundled snapshot. | A candidate dated more than 60 s ahead of the clock is dropped with a `schema` attempt. The stored time is never rewritten. |
+| `resolve.ts`, bundled and ghost steps | `capturedAt` from a loader was not validated, so an unparseable one could be returned. The snapshot's own `provenance` was never checked, so a custom or Vite loader could return a ghost under a CACHED_SNAPSHOT badge, or the reverse. | Both steps require an ISO 8601 UTC `capturedAt` and the matching `provenance` (`CACHED_SNAPSHOT` for bundled, `HISTORICAL_GHOST` for ghosts). Bundled snapshots dated in the future are dropped. |
+| `resolve.ts`, attempts | When the stale cache entry and the bundled snapshot both parsed, both were marked `hit`, so `attempts` did not show which one was used. | The loser is marked `superseded` (a new `Attempt` outcome in `types.ts`). |
+
+Not changed (reviewer rated these minor): an expired fresh-cache entry is reported as `miss`, and a corrupt cache entry appears under both fresh-cache and stale-cache. Reviewer limit: it did not read `bundled.vite.ts`, so the browser loader path is covered only by the new provenance check in `resolve.ts`.
+
+## 2026-11-15: RIS Live (`risLive.ts`, capture script, fixture, bundled sample), P1-14
+
+Two reviewers ran: `network-accuracy-reviewer` (verdict FAIL, 12 findings, no data-honesty violation) and `threejs-perf-auditor` (hot path sound, 3 findings). All real findings are fixed. Tests added for each.
+
+| File | What was wrong | How it was fixed |
+|---|---|---|
+| `scripts/capture-fixtures.mjs` (comment), `design.md` 2.5 | The comment said rrc00 sends "roughly 280 messages a second" and 60 s is about 7 MB. The captures show 540 to 620 updates a second and about 15 MB. A wrong figure could drive wrong sampling choices. | Comment and design note now state the measured range and size, and say the rate varies. |
+| `risLive.ts`, replay provenance | Replay pulses are about 1 in 50 real updates, but nothing told the UI. A viewer could read the replay as the full stream. | `Provenance` gets an optional `note`. A sampled replay carries "Sampled replay: every 50th update of a recorded rrc00 capture, played in a loop." |
+| `risLive.ts`, ghost fallback | When a ghost event was requested but no ghost capture existed, the replay fell back to the current sample (correctly badged CACHED_SNAPSHOT) without saying so. UI text such as "replaying <event>" would have been wrong. | `lastError()` now says "no ghost capture for X; ... replaying the bundled sample instead". |
+| `risLive.ts`, path parsing | AS0 was accepted in `path` while `peer_asn` 0 was rejected. RFC 7607 forbids AS0 in an AS_PATH. | A path containing AS0 is a malformed frame (`schema` error at `data.path[i]`). |
+| `risLive.ts`, `originAsn` doc | A consumer could read `originAsn` as the origin of the withdrawn prefixes of an update that has both. | Doc says it applies to `announced` only. |
+| `risLive.ts`, stall | After the ack, a socket that stopped delivering without a close or error event stayed `live` forever and never fell back to replay. Both reviewers found this. | A watchdog fails the connection after 10 s with no update. The failure count resets on the first update after a reconnect, so a server that acks but never sends ends in replay after 3 reconnects. |
+| `risLive.ts`, hot path | The cheap check was an exact string prefix. A different key order would silently turn into one `JSON.parse` per update (300 to 650 a second). | The check looks for the type value in the first 40 characters. Frames that still miss it are counted in `stats().slowPathParses`. A test asserts 1,000 real frames cause no `JSON.parse` call. |
+| `risLive.ts`, idle reads | `takeNewestUpdate` allocated a result object on every empty read, up to 60 a second. | An empty read returns one shared frozen result. |
+| `risLive.parse.test.ts` | A test title promised three ORIGIN values and checked two. The AS_SET test relied on the first nested path ending the path. | Renamed. The AS_SET test now selects a path that ends in an AS_SET. Constructed (labelled) cases cover `origin: "EGP"` and an AS_SET mid-path. |
+| `risLive.ts`, comments | The reconnect delay comment listed 8 s and 15 s, which are not reachable with 3 reconnects. The `replay` status said nothing about "no data". | Both comments now say so. |
+
+Not changed:
+- **Real ghosts for RIS Live.** RIS Live only streams the present, so a historical ghost cannot be recorded from it later. A ghost named `ghost-<eventId>-ris-live` must be converted by a script from a real archive (RIPE RIS MRT or RIPEstat bgp-updates), with that archive as `source`. A code comment says this. The test ghost reuses live-sample frames under a made-up event and is labelled constructed.
+- **Unparseable frames** in a capture are always kept and are not counted in `sampling.keptUpdates`. None occurred in three captures.
+- **Buffer capacity** stays 512 (about 230 KB at most). The perf auditor notes 16 to 32 would do, because only the newest frame is read.
+
+Reviewer limits: neither reviewer had a shell or live telemetry, and the accuracy reviewer could not recompute the summary counts or confirm EGP occurs in the kept frames. The perf auditor did not profile in a browser.

@@ -85,11 +85,12 @@ function formatIpv4(value: bigint): string {
   return [24n, 16n, 8n, 0n].map((shift) => String((value >> shift) & 0xffn)).join('.');
 }
 
-/** Known deviation: RFC 5952 section 5 recommends the dotted form for IPv4-mapped addresses
- *  (`::ffff:192.0.2.1`). The spec (requirement 9.5, design 9.2) chooses pure hex for a simpler,
- *  single-form formatter, so `::ffff:c000:201` is the canonical output.
- *  RFC 5952: lowercase, no leading zeros, longest zero run (>= 2 groups, first on a tie) as `::`. */
+/** RFC 5952 section 4 plus the section 5 rule for IPv4-mapped addresses (`::ffff:0:0/96`), which
+ *  print with a dotted tail (`::ffff:192.0.2.1`). Every other address is pure hex, including
+ *  IPv4-compatible `::1.2.3.4`, which prints as `::102:304`.
+ *  RFC 5952 section 4: lowercase, no leading zeros, longest zero run (>= 2 groups, first on a tie) as `::`. */
 function formatIpv6(value: bigint): string {
+  if (value >> 32n === 0xffffn) return `::ffff:${formatIpv4(value & 0xffff_ffffn)}`;
   const groups: number[] = [];
   for (let i = 7; i >= 0; i--) groups.push(Number((value >> BigInt(i * 16)) & 0xffffn));
 

@@ -145,7 +145,7 @@ The layer guarantees three things to the rest of the game: nothing ever throws t
 2. If an IPv4 octet has a leading zero (`01`), then the parser shall reject the input, because leading zeros are ambiguous (octal in some parsers).
 3. The parser shall accept IPv6 prefixes in the textual forms of RFC 4291 section 2.2 (full, `::` compression, and trailing embedded IPv4 such as `::ffff:192.0.2.1`) with `len` 0 to 128.
 4. The parser shall reject IPv6 zone identifiers (`fe80::1%eth0`), more than one `::`, groups longer than 4 hex digits, and more than 8 groups.
-5. The parser shall return `family` (4 or 6), `address` (as `bigint`), `length`, `canonical` (network address with host bits cleared, formatted per RFC 5952 for IPv6: lowercase, longest zero run compressed, first run on a tie, no compression of a single zero group) and `hostBitsSet` (true when the input had non-zero host bits).
+5. The parser shall return `family` (4 or 6), `address` (as `bigint`), `length`, `canonical` (network address with host bits cleared, formatted per RFC 5952 for IPv6: lowercase, longest zero run compressed, first run on a tie, no compression of a single zero group; IPv4-mapped addresses in `::ffff:0:0/96` use the RFC 5952 section 5 dotted form, such as `::ffff:192.0.2.1`, and every other address is pure hex) and `hostBitsSet` (true when the input had non-zero host bits).
 6. When the input has no `/len`, the parser shall treat it as a host prefix (`/32` or `/128`) and set `implicitHost: true`.
 7. The parser shall not throw for any string input.
 8. For any valid parsed prefix, parsing `canonical` shall return the same `canonical` with `hostBitsSet: false` (idempotence), and the `canonical` host bits shall be zero.

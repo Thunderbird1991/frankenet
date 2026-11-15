@@ -13,6 +13,8 @@ export interface Provenance {
   readonly source: string; // URL or API name
   readonly capturedAt: string; // ISO 8601 UTC, ends with 'Z'
   readonly ghostEvent?: GhostEventRef; // present iff badge === 'HISTORICAL_GHOST'
+  /** Plain-text qualifier the UI should show next to the badge, for example that a replay is a sample. */
+  readonly note?: string;
 }
 
 export interface Telemetry<T> {
@@ -59,7 +61,8 @@ export type AttemptStep = 'fresh-cache' | 'live' | 'stale-cache' | 'bundled' | '
 
 export interface Attempt {
   readonly step: AttemptStep;
-  readonly outcome: 'hit' | 'miss' | 'error' | 'skipped';
+  /** `superseded`: a usable result that lost to a newer one (stale cache vs bundled). */
+  readonly outcome: 'hit' | 'miss' | 'error' | 'skipped' | 'superseded';
   readonly error?: AdapterError;
 }
 

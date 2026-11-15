@@ -45,6 +45,8 @@ interface Candidate<T> {
   readonly value: T;
   readonly source: string;
   readonly capturedAt: string;
+  /** Index of this candidate's entry in `attempts`. */
+  readonly attemptIndex: number;
 }
 
 function unexpected(e: unknown, kind: 'schema' | 'unavailable', where: string): AdapterError {
@@ -60,6 +62,13 @@ function safeParse<T>(parse: (raw: unknown) => Result<T, AdapterError>, raw: unk
   }
 }
 
+/** Clock skew tolerated when comparing a stored or claimed time with the local clock. */
+const SKEW_MS = 60_000;
+
+function futureError(what: string): AdapterError {
+  return adapterError('schema', `${what} capturedAt is in the future, so it is not trusted`, { path: 'capturedAt' });
+}
+
 function telemetry<T>(value: T, provenance: Provenance): Telemetry<T> {
   return { value, provenance };
 }
@@ -68,6 +77,7 @@ export async function resolveTelemetry<T>(spec: ResolveSpec<T>, ctx: AdapterCont
   const attempts: Attempt[] = [];
   const done = (t: Telemetry<T>): TelemetryResult<T> => ({ ok: true, telemetry: t, attempts });
   const preferLive = spec.preferLive ?? spec.initiator === 'user';
+  const startedAtMs = ctx.now().getTime();
 
   // The cache entry is read once and parsed once, and reused by the fresh and stale steps.
   let entry: CacheEntry | null = null;
@@ -126,7 +136,13 @@ export async function resolveTelemetry<T>(spec: ResolveSpec<T>, ctx: AdapterCont
         // A payload that fails parse is never cached.
         attempts.push({ step: 'live', outcome: 'error', error: parsed.error });
       } else {
-        const receivedAt = isIsoUtc(live.value.receivedAt) ? live.value.receivedAt : ctx.now().toISOString();
+        // LIVE_STREAM means "received during this call". An adapter-supplied time is trusted only
+        // when it falls inside this call's window. Anything else (older, newer, unparseable) is
+        // replaced by the local arrival time, so a live badge can never carry an old timestamp.
+        const arrivedAt = ctx.now();
+        const claimedMs = isIsoUtc(live.value.receivedAt) ? Date.parse(live.value.receivedAt) : Number.NaN;
+        const inWindow = claimedMs >= startedAtMs - SKEW_MS && claimedMs <= arrivedAt.getTime() + SKEW_MS;
+        const receivedAt = inWindow ? live.value.receivedAt : arrivedAt.toISOString();
         try {
           ctx.cache.set(spec.adapterId, spec.queryKey, { source: spec.source, capturedAt: receivedAt, raw: live.value.raw });
         } catch {
@@ -151,8 +167,10 @@ export async function resolveTelemetry<T>(spec: ResolveSpec<T>, ctx: AdapterCont
   } else {
     const e: CacheEntry = entry;
     const parsed = entryParse as Result<T, AdapterError> | null;
-    if (parsed !== null && parsed.ok) {
-      candidates.push({ value: parsed.value, source: e.source, capturedAt: e.capturedAt });
+    if (parsed !== null && parsed.ok && Date.parse(e.capturedAt) > ctx.now().getTime() + SKEW_MS) {
+      attempts.push({ step: 'stale-cache', outcome: 'error', error: futureError('Cache entry') });
+    } else if (parsed !== null && parsed.ok) {
+      candidates.push({ value: parsed.value, source: e.source, capturedAt: e.capturedAt, attemptIndex: attempts.length });
       attempts.push({ step: 'stale-cache', outcome: 'hit' });
     } else {
       attempts.push({
@@ -169,8 +187,18 @@ export async function resolveTelemetry<T>(spec: ResolveSpec<T>, ctx: AdapterCont
       attempts.push({ step: 'bundled', outcome: 'miss' });
     } else {
       const parsed = safeParse(spec.parse, snap.raw);
-      if (parsed.ok) {
-        candidates.push({ value: parsed.value, source: snap.source, capturedAt: snap.capturedAt });
+      if (snap.provenance !== 'CACHED_SNAPSHOT') {
+        attempts.push({
+          step: 'bundled',
+          outcome: 'error',
+          error: adapterError('schema', `Bundled snapshot has provenance ${String(snap.provenance)}, expected CACHED_SNAPSHOT`),
+        });
+      } else if (!isIsoUtc(snap.capturedAt)) {
+        attempts.push({ step: 'bundled', outcome: 'error', error: adapterError('schema', 'Bundled snapshot capturedAt is not ISO 8601 UTC', { path: 'capturedAt' }) });
+      } else if (parsed.ok && Date.parse(snap.capturedAt) > ctx.now().getTime() + SKEW_MS) {
+        attempts.push({ step: 'bundled', outcome: 'error', error: futureError('Bundled snapshot') });
+      } else if (parsed.ok) {
+        candidates.push({ value: parsed.value, source: snap.source, capturedAt: snap.capturedAt, attemptIndex: attempts.length });
         attempts.push({ step: 'bundled', outcome: 'hit' });
       } else {
         attempts.push({ step: 'bundled', outcome: 'error', error: parsed.error });
@@ -185,6 +213,13 @@ export async function resolveTelemetry<T>(spec: ResolveSpec<T>, ctx: AdapterCont
     if (best === null || Date.parse(c.capturedAt) > Date.parse(best.capturedAt)) best = c;
   }
   if (best !== null) {
+    // The loser stays visible in `attempts` as superseded, so the list shows which source was used.
+    for (const c of candidates) {
+      if (c !== best) {
+        const a = attempts[c.attemptIndex] as Attempt;
+        attempts[c.attemptIndex] = { ...a, outcome: 'superseded' };
+      }
+    }
     // The original capturedAt is kept. It is never replaced by the read time.
     return done(telemetry(best.value, { badge: 'CACHED_SNAPSHOT', source: best.source, capturedAt: best.capturedAt }));
   }
@@ -206,6 +241,14 @@ export async function resolveTelemetry<T>(spec: ResolveSpec<T>, ctx: AdapterCont
             outcome: 'error',
             error: adapterError('unavailable', `No manifest for ghost event ${eventId}`),
           });
+        } else if (snap.provenance !== 'HISTORICAL_GHOST') {
+          attempts.push({
+            step: 'ghost',
+            outcome: 'error',
+            error: adapterError('schema', `Ghost snapshot has provenance ${String(snap.provenance)}, expected HISTORICAL_GHOST`),
+          });
+        } else if (!isIsoUtc(snap.capturedAt)) {
+          attempts.push({ step: 'ghost', outcome: 'error', error: adapterError('schema', 'Ghost snapshot capturedAt is not ISO 8601 UTC', { path: 'capturedAt' }) });
         } else if (!parsed.ok) {
           attempts.push({ step: 'ghost', outcome: 'error', error: parsed.error });
         } else {
