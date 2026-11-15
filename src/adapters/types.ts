@@ -39,6 +39,8 @@ export interface AdapterError {
   readonly retryAfterSeconds?: number;
   readonly path?: string; // field path for 'schema' errors, e.g. 'data.validating_roas[0].origin'
   readonly aborted?: boolean;
+  /** Parsed JSON body of a non-2xx response, when there was one. Untrusted, narrow before use. */
+  readonly body?: unknown;
 }
 
 /** Who asked. 'user' means a person typed or clicked (possessed-utility-mode, Finale live search). */

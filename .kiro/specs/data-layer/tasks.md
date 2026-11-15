@@ -39,35 +39,36 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
   - Tests with `vi.useFakeTimers()`: fires at `ms`, timer cleared on success and on abort (`vi.getTimerCount() === 0`), parent abort, a thrown non-abort error becomes `network`.
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-- [ ] P0-4. `fetchJson` and timeout constants
+- [x] P0-4. `fetchJson` and timeout constants
   - Implement `src/adapters/http/fetchJson.ts` on top of `withTimeout`: 429 to `rate-limited` (reads `Retry-After`, then `X-RateLimit-Reset`), other non-2xx to `http` (keeps the parsed body), invalid JSON to `parse`, a rejected fetch to `network`.
   - Export `TIMEOUTS` from one file: RIPEstat 10 000, IODA 12 000, Radar 8 000, Globalping create 10 000, Globalping total 40 000, RIS Live connect 8 000.
   - Tests with a fake `fetch`: each mapping above, with and without the headers.
   - _Requirements: 3.5, 3.6, 3.7, 2.1_
 
-- [ ] P0-5. Snapshot schema and local cache
+- [x] P0-5. Snapshot schema and local cache
   - `src/adapters/cache/snapshot.ts`: `SnapshotFile`, `parseSnapshotFile(unknown)`, key helper. Accept the existing `scripts/capture-ghosts.mjs` shape (no `name`, so take the name from the file name after `__`).
   - `src/adapters/cache/localCache.ts`: `StorageLike`, memory fallback, `frankenet:v1:<adapterId>:<queryKey>` keys, eviction of the oldest 10 on quota error then one retry, corrupt entry deleted and treated as a miss.
   - Tests (opaque `mechanics-` payloads): storage that throws on access, quota error once, corrupt JSON, entry missing `capturedAt`, stale entry still readable.
   - _Requirements: 5.1, 5.2, 5.4, 5.5, 5.6, 5.7, 6.2, 20.7_
 
-- [ ] P0-6. Bundled loader interface and Node loader
+- [x] P0-6. Bundled loader interface and Node loader
   - `src/adapters/cache/bundled.ts` (the `BundledLoader` interface and `GhostManifest` parser) and `bundled.node.ts` (`node:fs/promises`): newest `capturedAt` wins for a `name`, malformed or missing files are a miss, `listGhostEvents()` and `findGhost()` read `ghosts/<eventId>/manifest.json`.
   - Tests build a temp directory of `mechanics-` snapshots and one manifest, and check: newest wins, a malformed file is skipped, a missing folder is a miss, a manifest lists its events.
   - _Requirements: 6.1, 6.5, 6.6, 6.7, 7.2, 7.4, 20.7_
 
-- [ ] P0-7. Vite bundled loader
+- [x] P0-7. Vite bundled loader
   - `src/adapters/cache/bundled.vite.ts` using lazy `import.meta.glob('../../../data/cache/**/*.json')`, one import per file.
   - Verify with `npm run build`: the JSON files appear as separate chunks and the entry chunk size does not grow. Record the entry chunk size before and after in the task notes. Add one placeholder `mechanics-` snapshot only for the check and remove it afterwards.
   - If Vite 8 does not behave as expected, stop and ask.
+  - Notes (Vite 8.3.8): entry chunk 526.09 kB before, 531.51 kB after (+5.42 kB). The growth is the loader and parser code. Accepted by the user: the rule is that no snapshot data lands in the entry chunk, and none does. A 200 kB placeholder JSON built as its own chunk and left the entry at 531.51 kB. The placeholder was removed afterwards. Snapshot files must be named `<stamp>__<name>.json`, because the loader picks candidates by the name in the file name.
   - _Requirements: 6.4, 6.6_
 
-- [ ] P0-8. Adapter context
+- [x] P0-8. Adapter context
   - `src/adapters/context.ts`: `AdapterContext` and `createDefaultContext()` (browser: global `fetch`, localStorage cache, Vite loader, `iodaBase: '/api/ioda'`; Node: fs loader, direct IODA base).
   - Test that a context built with fakes (fetch, clock, memory cache, in-memory loader) satisfies the type and that the default context does not throw when `localStorage` is missing.
   - _Requirements: 14.1, 5.5_
 
-- [ ] P0-9. `resolveTelemetry`
+- [x] P0-9. `resolveTelemetry`
   - `src/adapters/cache/resolve.ts` per design 6.3: fresh cache, live, stale and bundled (newest wins), ghost, `unavailable`. Each step in `try/catch`. A payload that fails `parse` is never cached. `initiator: 'user'` implies `preferLive` unless `preferLive === false`.
   - Tests (`mechanics-` payloads and a toy parser): fresh hit; live success writes the cache; live fail with stale only; live fail with bundled newer than stale; bundled payload that fails `parse` is skipped with a `schema` attempt; ghost only gives `HISTORICAL_GHOST` with event metadata; everything fails gives `unavailable` with the attempts listed; `initiator: 'user'` skips a fresh entry; `initiator: 'floor'` serves it; `initiator: 'user'` with `preferLive: false` serves it; a snapshot for a different query is never returned; an exception thrown inside `fetchLive` becomes an error result; cached `capturedAt` is kept, not replaced by the read time.
   - _Requirements: 4.1 to 4.11, 2.1, 2.2, 2.3, 2.4, 1.3, 1.4, 1.5_

@@ -3,6 +3,7 @@
   "hooks": [
     {
       "name": "Sync README with specs",
+      "enabled": false,
       "description": "When a spec file changes, keep the README feature list and Kiro usage section in step with it.",
       "trigger": "PostFileSave",
       "matcher": "\\.kiro/specs/.*\\.md$",
