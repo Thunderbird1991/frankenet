@@ -28,13 +28,13 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
   - Confirm `AbortSignal.any` and `AbortSignal.timeout` exist on the installed Node, and note whether `import.meta.glob` is available in the installed Vite (checked for real in P0-7).
   - _Requirements: 20.8_
 
-- [ ] P0-2. Core types
+- [x] P0-2. Core types
   - Create `src/adapters/types.ts` with `ProvenanceBadge`, `GhostEventRef`, `Provenance`, `Telemetry<T>`, `AdapterError`, `AdapterErrorKind`, `Attempt`, `TelemetryResult<T>`, `Result<T, E>`, `Initiator` and `CommonOptions`, as in design section 5.
   - Add helpers `ok()`, `err()`, `adapterError(kind, message, extra)`, `isoUtc(date)`.
   - Add a type-level test (`expectTypeOf`) that `telemetry` is only reachable after narrowing on `ok`.
   - _Requirements: 1.1, 1.2, 1.6, 2.1, 2.2, 2.3, 2.5, 4.8_
 
-- [ ] P0-3. Timeout wrapper
+- [x] P0-3. Timeout wrapper
   - Implement `src/adapters/http/timeout.ts` with `withTimeout(work, ms, parentSignal)`: one `AbortController`, timer cleared in `finally`, parent listener removed, abort mapped to `timeout`, or to `network` with `aborted: true`.
   - Tests with `vi.useFakeTimers()`: fires at `ms`, timer cleared on success and on abort (`vi.getTimerCount() === 0`), parent abort, a thrown non-abort error becomes `network`.
   - _Requirements: 3.1, 3.2, 3.3, 3.4_

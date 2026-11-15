@@ -12,6 +12,30 @@
         "chatSessionId": "sess_846190e7-49f6-4d57-9492-3f3b372b9eca",
         "timestamp": 1794749272949
       }
+    ],
+    "P0-2. Core types": [
+      {
+        "executionId": "e9baad6d-8582-4ad3-b063-3b468263fa72",
+        "chatSessionId": "sess_d5c211d8-88d2-424c-8314-ac913ff6136a",
+        "timestamp": 1794749494275
+      },
+      {
+        "executionId": "e9baad6d-8582-4ad3-b063-3b468263fa72",
+        "chatSessionId": "sess_d5c211d8-88d2-424c-8314-ac913ff6136a",
+        "timestamp": 1794749636237
+      }
+    ],
+    "P0-3. Timeout wrapper": [
+      {
+        "executionId": "b1f0d17f-d83a-421f-859b-afa704291877",
+        "chatSessionId": "sess_a665cf73-6742-4820-aff3-12b33f48285d",
+        "timestamp": 1794749697096
+      },
+      {
+        "executionId": "b1f0d17f-d83a-421f-859b-afa704291877",
+        "chatSessionId": "sess_a665cf73-6742-4820-aff3-12b33f48285d",
+        "timestamp": 1794750159626
+      }
     ]
   }
 }
