@@ -38,6 +38,24 @@ describe('isGloballyRoutable', () => {
     });
   });
 
+  it('checks IPv4-mapped addresses against the IPv4 list', () => {
+    for (const ip of ['::ffff:10.0.0.1', '::ffff:127.0.0.1', '::ffff:192.168.1.1', '::ffff:0.0.0.0']) {
+      expect(isGloballyRoutable(ip), ip).toBe(false);
+    }
+    for (const ip of ['::ffff:8.8.8.8', '::ffff:1.1.1.1']) {
+      expect(isGloballyRoutable(ip), ip).toBe(true);
+    }
+  });
+
+  it('rejects the discard-only and RFC 9637 documentation ranges', () => {
+    for (const ip of ['100::', '100::ffff:ffff:ffff:ffff', '3fff::', '3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff']) {
+      expect(isGloballyRoutable(ip), ip).toBe(false);
+    }
+    for (const ip of ['100:0:0:1::', '4000::', '3ffe::']) {
+      expect(isGloballyRoutable(ip), ip).toBe(true);
+    }
+  });
+
   it('treats ordinary public addresses as routable', () => {
     for (const ip of ['1.1.1.1', '8.8.8.8', '154.54.164.233', '2606:4700:4700::1111', '2001:4860:4860::8888']) {
       expect(isGloballyRoutable(ip)).toBe(true);

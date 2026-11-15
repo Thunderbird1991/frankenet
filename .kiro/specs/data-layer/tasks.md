@@ -117,31 +117,31 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
   - If the oracle and the parser disagree, stop and ask which one is right before changing either.
   - _Requirements: 19.3_
 
-- [ ] P0-19. Property tests: T568B and hook command
+- [x] P0-19. Property tests: T568B and hook command
   - Add T568B properties: canonical valid; every non-identity permutation invalid with at least 2 mismatches and `expected` equal to `T568B_ORDER[pin - 1]`; any single swap gives exactly 2 mismatches; arbitrary arrays never throw and carry a problem code.
   - Confirm that `npx vitest run src/adapters --reporter=dot` (the `test-adapters-on-save` command) passes in under 60 seconds and that a failing property prints its seed.
   - _Requirements: 19.4, 19.5, 19.6, 18.3, 18.4, 18.5_
 
-- [ ] P0-20. RPKI fixtures (first slice of `capture-fixtures`)
+- [x] P0-20. RPKI fixtures (first slice of `capture-fixtures`)
   - Create `scripts/capture-fixtures.mjs` with only the RIPEstat `rpki-validation` cases: valid (`AS13335 1.1.1.0/24`), invalid_asn (`AS12345 1.1.1.0/24`), invalid_length (`AS13335 1.1.1.0/25`), unknown (`AS64500 192.0.2.0/24`) and the HTTP 400 case (`prefix=garbage`). Output `src/adapters/__fixtures__/<name>.json` as `{ source, capturedAt, httpStatus, raw }`, with a timeout of 30 s per call (an uncached query took about 6.5 s).
   - Add `npm run fixtures:capture`. Run it, read the files with the file tool and confirm the four `data.status` values and the 400 body match design 2.2. Commit the fixtures. Never edit them by hand.
   - _Requirements: 20.2, 6.3_
 
-- [ ] P0-21. RIPEstat RPKI adapter
+- [x] P0-21. RIPEstat RPKI adapter
   - `src/adapters/ripestatRpki.ts`: `getRpkiValidation(input, opts, ctx)` using `normalizeAsn`, `parseCidr`, `resolveTelemetry`, `CommonOptions` and the status table in design 7.2. The parser rejects a payload whose `resource` or `prefix` differs from the request. Return `invalid-input` before any fetch for bad input. It is the only producer of `RpkiState`.
   - Tests with the real fixtures: all four statuses map correctly with the right cause; `validating_roas` origin and `max_length` become numbers; the 400 fixture gives an `http` error; a mutated fixture (title starts "mutated fixture:") with `status: "bogus"` gives a `schema` error and one with `status: "invalid"` gives cause `unspecified`; bad ASN or prefix gives `invalid-input` and no `fetch` call; with `initiator: 'user'` a fresh cache entry is skipped and `LIVE_STREAM` is returned; with `initiator: 'floor'` the fresh entry is served as `CACHED_SNAPSHOT` with the original `capturedAt`; a live failure with no snapshot returns `unavailable`.
   - _Requirements: 13.1 to 13.10, 4.8, 4.9, 4.10_
 
-- [ ] P0-22. RPKI accuracy review
+- [x] P0-22. RPKI accuracy review
   - Delegate `ripestatRpki.ts` and its tests to `network-accuracy-reviewer`. Check: Valid, Invalid, NotFound and Sealed, Cursed, Unprotected map 1:1; Invalid names its cause; no text says a router creates a ROA; ASNs display as `AS13335`. Fix every FAIL.
   - _Requirements: 13.2, 13.8, 13.9_
 
-- [ ] P0-23. Barrel and boundaries test
+- [x] P0-23. Barrel and boundaries test
   - `src/adapters/index.ts` exporting the P0 adapters, types, normalizers and the ghost loader, and nothing else. Extend the barrel in later groups.
   - `src/adapters/__tests__/boundaries.test.ts`: fail on `Math.random` anywhere in `src/adapters/**`; fail on `fetch(`, `new WebSocket(` or `XMLHttpRequest` in `src/floors/**` and `src/ui/**`; fail on `: any`, `<any>` or `as any` in `src/adapters/**`. (The scan skips its own file and `__fixtures__`.)
   - _Requirements: 20.1, 20.4, 20.5, 2.5_
 
-- [ ] P0-24. P0 checkpoint
+- [x] P0-24. P0 checkpoint
   - Run `npm run typecheck`, `npx vitest run` and `npm run build`. Run `npm run audit:submit`.
   - Report to the user: what is done, any open item, and wait for a go-ahead before P1.
 

@@ -2,6 +2,7 @@ import fc from 'fast-check';
 import { isIPv6 } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { normalizeAsn } from '../normalize/asn';
+import { T568B_ORDER, validateT568B } from '../../engine/t568b';
 import { formatCidr, parseCidr } from '../normalize/cidr';
 
 // Every property runs 200 times. fast-check prints the seed and counterexample on failure.
@@ -359,6 +360,91 @@ describe('IPv6 oracle', () => {
         const expected = `${rfc5952Reference(wordsOf(networkValue))}/${g.length}`;
         expect(r.value.canonical).toBe(expected);
         expect(isIPv6(expected.split('/')[0] as string)).toBe(true);
+      }),
+      RUNS,
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T568B
+// ---------------------------------------------------------------------------
+
+describe('T568B validator properties', () => {
+  const canonical: readonly string[] = T568B_ORDER;
+
+  it('accepts the canonical order', () => {
+    expect(validateT568B([...T568B_ORDER])).toEqual({ valid: true, mismatches: [] });
+  });
+
+  it('every non-identity permutation is invalid with at least 2 mismatches', () => {
+    const permutation = fc
+      .shuffledSubarray([...T568B_ORDER], { minLength: 8, maxLength: 8 })
+      .filter((p) => p.some((color, i) => color !== canonical[i]));
+    fc.assert(
+      fc.property(permutation, (p) => {
+        const r = validateT568B(p);
+        expect(r.valid).toBe(false);
+        expect(r.mismatches.length).toBeGreaterThanOrEqual(2);
+        for (const m of r.mismatches) {
+          expect(m.expected).toBe(T568B_ORDER[m.pin - 1]);
+          expect(m.actual).toBe(p[m.pin - 1]);
+          expect(m.actual).not.toBe(m.expected);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('any single swap gives exactly 2 mismatches, at the swapped pins', () => {
+    fc.assert(
+      fc.property(
+        fc.tuple(fc.integer({ min: 0, max: 7 }), fc.integer({ min: 0, max: 7 })).filter(([i, j]) => i !== j),
+        ([i, j]) => {
+          const swapped = [...T568B_ORDER] as string[];
+          [swapped[i], swapped[j]] = [swapped[j] as string, swapped[i] as string];
+          const r = validateT568B(swapped);
+          expect(r.valid).toBe(false);
+          expect(r.mismatches.map((m) => m.pin).sort((a, b) => a - b)).toEqual([Math.min(i, j) + 1, Math.max(i, j) + 1]);
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it('arbitrary arrays never throw, and a non-permutation carries a problem code', () => {
+    const wire = fc.oneof(fc.constantFrom(...T568B_ORDER), fc.string());
+    const isPermutation = (a: readonly string[]): boolean =>
+      a.length === 8 && new Set(a).size === 8 && a.every((c) => canonical.includes(c));
+    fc.assert(
+      fc.property(fc.array(wire, { maxLength: 12 }), (a) => {
+        const r = validateT568B(a);
+        if (isPermutation(a)) {
+          expect(r.mismatches.length === 0).toBe(r.valid);
+        } else {
+          expect(r.valid).toBe(false);
+          expect('problems' in r && r.problems.length > 0).toBe(true);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it('reports wrong-length, duplicate and unknown-color for the matching generated cases', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 7 }), fc.integer({ min: 0, max: 7 }), (i, j) => {
+        const dup = [...T568B_ORDER] as string[];
+        dup[i] = dup[(i + 1 + (j % 7)) % 8] as string;
+        const r = validateT568B(dup);
+        expect('problems' in r && r.problems).toContain('duplicate');
+
+        const short = validateT568B(canonical.slice(0, i));
+        expect('problems' in short && short.problems).toContain('wrong-length');
+
+        const unknown = [...T568B_ORDER] as string[];
+        unknown[j] = 'purple';
+        const u = validateT568B(unknown);
+        expect('problems' in u && u.problems).toContain('unknown-color');
       }),
       RUNS,
     );

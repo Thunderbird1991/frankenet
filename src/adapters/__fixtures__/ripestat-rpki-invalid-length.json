@@ -1,0 +1,35 @@
+{
+  "source": "https://stat.ripe.net/data/rpki-validation/data.json?resource=AS13335&prefix=1.1.1.0%2F25&sourceapp=frankenet",
+  "capturedAt": "2026-11-15T14:27:16.242Z",
+  "httpStatus": 200,
+  "raw": {
+    "messages": [],
+    "see_also": [],
+    "version": "0.3",
+    "data_call_name": "rpki-validation",
+    "data_call_status": "supported",
+    "cached": false,
+    "query_id": "20261115142716-e02ea7a7-e680-47e1-ac7d-3c4475c6e36e",
+    "process_time": 54,
+    "server_id": "app185",
+    "build_version": "v0.12.2-2026.10.23",
+    "pipeline": "1478200",
+    "status": "ok",
+    "status_code": 200,
+    "time": "2026-11-15T14:27:16.640823",
+    "data": {
+      "resource": "13335",
+      "prefix": "1.1.1.0/25",
+      "validating_roas": [
+        {
+          "origin": "13335",
+          "prefix": "1.1.1.0/24",
+          "validity": "invalid_length",
+          "max_length": 24
+        }
+      ],
+      "status": "invalid_length",
+      "validator": "routinator"
+    }
+  }
+}

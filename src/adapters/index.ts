@@ -1,0 +1,42 @@
+// Public barrel for the data layer: adapters, types, normalizers and the ghost loader.
+// Nothing else is exported. Extend it when a later group adds an adapter.
+
+// Adapters
+export { getRpkiValidation } from './ripestatRpki';
+export type { InvalidCause, RoaRecord, RpkiGameLabel, RpkiState, RpkiValidation } from './ripestatRpki';
+
+// Context (adapter functions take an optional one, so tests and tools can inject fakes)
+export { createDefaultContext } from './context';
+export type { AdapterContext } from './context';
+
+// Types
+export type {
+  AdapterError,
+  AdapterErrorKind,
+  Attempt,
+  AttemptStep,
+  CommonOptions,
+  GhostEventRef,
+  Initiator,
+  Provenance,
+  ProvenanceBadge,
+  Result,
+  Telemetry,
+  TelemetryResult,
+} from './types';
+
+// Normalizers
+export { normalizeAsn } from './normalize/asn';
+export type { AsnProblem, AsnReason, NormalizedAsn } from './normalize/asn';
+export { formatCidr, parseCidr } from './normalize/cidr';
+export type { CidrProblem, ParsedCidr } from './normalize/cidr';
+export { normalizeDomain } from './normalize/domain';
+export type { DomainProblem } from './normalize/domain';
+export { isGloballyRoutable } from './normalize/ip';
+export { classifyTarget } from './normalize/target';
+export type { Target, TargetProblem } from './normalize/target';
+
+// Ghost loader
+export { findGhost, listGhostEvents } from './ghosts';
+export type { GhostManifest } from './cache/bundled';
+export type { SnapshotFile } from './cache/snapshot';

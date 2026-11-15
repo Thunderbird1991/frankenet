@@ -19,13 +19,18 @@ const NON_ROUTABLE_V4 = [
   '240.0.0.0/4',
 ] as const;
 
+// Deliberately not listed: 2001::/23 (IETF protocol assignments, contains globally reachable
+// anycast blocks) and 5f00::/16 (SRv6 SIDs). Unlisted means routable, so a lookup is wasted at worst.
+// IPv4-mapped addresses (::ffff:0:0/96) are unwrapped and checked against the IPv4 list instead.
 const NON_ROUTABLE_V6 = [
   '::/128',
   '::1/128',
+  '100::/64', // discard-only, RFC 6666
   'fc00::/7',
   'fe80::/10',
   'ff00::/8',
   '2001:db8::/32',
+  '3fff::/20', // documentation, RFC 9637
 ] as const;
 
 interface Range {
@@ -52,6 +57,10 @@ const RANGES: readonly Range[] = [...NON_ROUTABLE_V4, ...NON_ROUTABLE_V6].map(to
 export function isGloballyRoutable(ip: string): boolean {
   const p = parseCidr(ip);
   if (!p.ok || !p.value.implicitHost) return false;
-  const { family, address } = p.value;
+  let { family, address } = p.value;
+  if (family === 6 && address >> 32n === 0xffffn) {
+    family = 4;
+    address &= 0xffff_ffffn;
+  }
   return !RANGES.some((r) => r.family === family && (address & r.mask) === r.network);
 }

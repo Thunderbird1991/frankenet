@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "audit:submit": "node scripts/audit-submission.mjs",
-    "ghosts:capture": "node scripts/capture-ghosts.mjs"
+    "ghosts:capture": "node scripts/capture-ghosts.mjs",
+    "fixtures:capture": "node scripts/capture-fixtures.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
