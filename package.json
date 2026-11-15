@@ -1,0 +1,32 @@
+{
+  "name": "frankenet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A clay horror game where the monster is stitched together from the live internet.",
+  "license": "MIT",
+  "author": "Adrian Tiamson",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "audit:submit": "node scripts/audit-submission.mjs",
+    "ghosts:capture": "node scripts/capture-ghosts.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.187.0",
+    "fast-check": "^4.10.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}
