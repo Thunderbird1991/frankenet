@@ -1,0 +1,17 @@
+/** Prompt and placeholder text. Floors import these, they never inline prompt strings. */
+export const PROMPTS = Object.freeze({
+  rewireHeart: 'Rewire the heart',
+  cryptDoorLocked: 'The door is sealed',
+  finaleDoorLocked: 'The way is sealed',
+  openGrimoire: 'Open the Grimoire',
+  pullLever: 'Pull the lever',
+  tarotPower: 'The Power Cut',
+  tarotFirewall: 'The Firewall',
+  tarotBgp: 'The Broken Route',
+} as const);
+
+export const UI = Object.freeze({
+  interactKeyLabel: 'E',
+  clickToEnter: 'Click to enter',
+  webglRequired: 'WebGL is required to run FRANKENET. Please enable it or try another browser.',
+} as const);

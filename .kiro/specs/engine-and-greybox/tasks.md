@@ -17,8 +17,8 @@ Rules that apply to every task:
 
 ## Tasks
 
-- [ ] 1. Foundation: config, constants and pure logic
-  - [ ] 1.1 Create config, palette, strings, prng, events and shared types
+- [x] 1. Foundation: config, constants and pure logic
+  - [x] 1.1 Create config, palette, strings, prng, events and shared types
     - `src/engine/config.ts`: one frozen `CONFIG` object with every tuning value in design section 3.1 (player including `maxDelta = 0.05`, sensitivity, stopMotion including `epsilon`, flicker, lighting, renderer, glb, door, debug, perf, clay, hud)
     - `src/engine/palette.ts`: the seven Palette hex constants from the art-style steering, and `PALETTE.bone` as the source of `CONFIG.clay.defaultColor`
     - `src/engine/strings.ts`: `PROMPTS` and `UI` constants (including `UI.interactKeyLabel = 'E'`, `UI.clickToEnter`, `UI.webglRequired`)
@@ -27,108 +27,108 @@ Rules that apply to every task:
     - `src/floors/types.ts`: `Vec3`, `PropSpec`, `ZoneSpec`, `FloorLayout` (no Three.js import)
     - _Requirements: 5.6, 15.3, 3.11, 3.19, 3.20, 6.7_
 
-  - [ ] 1.2 Implement `getStopMotionTime` and `StopMotionClock`
+  - [x] 1.2 Implement `getStopMotionTime` and `StopMotionClock`
     - `src/engine/stopMotion.ts`: pure function returning `0` for `NaN`, negative, `Infinity` and `-Infinity` (decision D1), otherwise `Math.floor(now * fps + CONFIG.stopMotion.epsilon) / fps` with fps and epsilon from config (decision D6)
     - `StopMotionClock.tick(nowMs)` is the only place that receives wall time, supplied by the caller
     - _Requirements: 5.9, 5.10, 5.10a, 5.14, 5.15_
 
-  - [ ]* 1.3 Write property test for stop-motion step bound
+  - [x]* 1.3 Write property test for stop-motion step bound
     - **Property 1: Stop-motion step bound**
     - File: `src/engine/__tests__/stopMotion.pbt.test.ts`. Assert the upper bound with a tolerance of `1e-9`, because the epsilon snap can raise the result above `nowSeconds` by at most `epsilon / fps`
     - **Validates: Requirements 5.10, 5.11**
 
-  - [ ]* 1.4 Write property test for stop-motion idempotence
+  - [x]* 1.4 Write property test for stop-motion idempotence
     - **Property 2: Stop-motion idempotence**
     - The epsilon snap from task 1.2 is what makes this hold for every float input
     - **Validates: Requirements 5.12**
 
-  - [ ]* 1.5 Write property test for stop-motion monotonic
+  - [x]* 1.5 Write property test for stop-motion monotonic
     - **Property 3: Stop-motion monotonic**
     - **Validates: Requirements 5.13**
 
-  - [ ]* 1.6 Write property test for stop-motion invalid input
+  - [x]* 1.6 Write property test for stop-motion invalid input
     - **Property 4: Stop-motion invalid input**
     - Covers `NaN`, negative values and both infinities, returns `0`, never throws. Add an example test for `StopMotionClock.tick`
     - **Validates: Requirements 5.9, 5.10**
 
-  - [ ] 1.7 Implement movement and collision
+  - [x] 1.7 Implement movement and collision
     - `src/engine/movement.ts`: `KeyState`, `computeMove` (normalised, yaw rotated, scaled by dt), `clampDelta` (result in `[0, CONFIG.player.maxDelta]`, `NaN` and negative give 0), `clampPitch`
     - `src/engine/collision.ts`: `Aabb`, `Circle`, `resolveMove` with per-axis swept resolution, X then Z, and depenetration for a start inside a collider
     - Reuse scratch objects, no per-call allocations
     - _Requirements: 3.3, 3.4, 3.5, 3.7, 3.8, 3.9, 3.10, 3.19, 14.8_
 
-  - [ ]* 1.8 Write property test for no tunnelling
+  - [x]* 1.8 Write property test for no tunnelling
     - **Property 5: No tunnelling**
     - File: `src/engine/__tests__/collision.pbt.test.ts`. Include boxes thinner than one frame step, move lengths up to `CONFIG.player.walkSpeed * CONFIG.player.maxDelta`, and a slide example (a diagonal move into a wall keeps the parallel component)
     - **Validates: Requirements 3.8, 3.9, 3.10**
 
-  - [ ]* 1.9 Write property test for diagonal normalisation
+  - [x]* 1.9 Write property test for diagonal normalisation
     - **Property 6: Diagonal normalisation**
     - File: `src/engine/__tests__/movement.pbt.test.ts`
     - **Validates: Requirements 3.3, 3.4**
 
-  - [ ]* 1.10 Write property test for frame-rate independence
+  - [x]* 1.10 Write property test for frame-rate independence
     - **Property 7: Frame-rate independence**
     - Also asserts `clampDelta` stays within `[0, CONFIG.player.maxDelta]`
     - **Validates: Requirements 3.5, 3.10, 3.19**
 
-  - [ ]* 1.11 Write property test for pitch clamp
+  - [x]* 1.11 Write property test for pitch clamp
     - **Property 8: Pitch clamp**
     - **Validates: Requirements 3.7**
 
-  - [ ] 1.12 Implement sensitivity parsing and store
+  - [x] 1.12 Implement sensitivity parsing and store
     - `src/engine/sensitivity.ts`: `parseSensitivity` (out of range or non-numeric returns the default), `StorageLike`, `SensitivityStore` (clamps in `set`, ignores `NaN`, try/catch around storage, accepts `null` storage)
     - Storage key and range come from config
     - _Requirements: 3.11, 3.12, 3.13, 3.14, 3.15_
 
-  - [ ]* 1.13 Write property test for sensitivity parsing
+  - [x]* 1.13 Write property test for sensitivity parsing
     - **Property 13: Sensitivity parsing**
     - File: `src/engine/__tests__/sensitivity.pbt.test.ts`
     - **Validates: Requirements 3.11, 3.14**
 
-  - [ ]* 1.14 Write property test for sensitivity persistence round trip
+  - [x]* 1.14 Write property test for sensitivity persistence round trip
     - **Property 14: Sensitivity persistence round trip**
     - Includes fake storages whose `getItem` or `setItem` throws
     - **Validates: Requirements 3.12, 3.13, 3.15**
 
-  - [ ] 1.15 Implement flicker and candle light selection
+  - [x] 1.15 Implement flicker and candle light selection
     - `src/engine/flicker.ts`: stateless `flickerFactor(tick, lightIndex)` from `hash32` and `mulberry32`, always inside `CONFIG.flicker.min` to `max` (0.8 to 1.2, decision D3)
     - `src/engine/lightSelection.ts`: `selectCandleLights(candles, spawn, max)` returning `lit` and `emissiveOnly` index lists
     - _Requirements: 6.4, 6.5, 6.6, 6.7_
 
-  - [ ]* 1.16 Write property test for flicker range
+  - [x]* 1.16 Write property test for flicker range
     - **Property 9: Flicker range**
     - File: `src/engine/__tests__/flicker.pbt.test.ts`. Add one example test that the configured range sits within 0.8 to 1.2
     - **Validates: Requirements 6.6, 6.7**
 
-  - [ ]* 1.17 Write property test for flicker stepping and determinism
+  - [x]* 1.17 Write property test for flicker stepping and determinism
     - **Property 10: Flicker steps at the stop-motion rate and is deterministic**
     - **Validates: Requirements 6.6, 6.7**
 
-  - [ ]* 1.18 Write property test for nearest candles get real lights
+  - [x]* 1.18 Write property test for nearest candles get real lights
     - **Property 19: Nearest candles get the real lights**
     - **Validates: Requirements 6.4, 6.5**
 
-  - [ ] 1.19 Implement pure HUD state and E-key edge detector
+  - [x] 1.19 Implement pure HUD state and E-key edge detector
     - `src/engine/hud.ts`: `computeHud(input)` where `crosshairVisible = locked`, `clickToEnterVisible = !locked`, `promptVisible = locked && target`; a locked target shows its locked prompt and no `E` label (decision D2: hide on pointer lock loss, return on regain, no stored state)
     - `EKey` edge detector: true only on the first non-repeat `keydown`
     - _Requirements: 3.17, 4.1, 4.2, 4.3, 4.6, 4.7, 4.8_
 
-  - [ ]* 1.20 Write property test for HUD following pointer lock
+  - [x]* 1.20 Write property test for HUD following pointer lock
     - **Property 16: HUD follows pointer lock**
     - File: `src/engine/__tests__/hud.pbt.test.ts`
     - **Validates: Requirements 3.17, 4.1, 4.2, 4.3, 4.7, 4.8**
 
-  - [ ]* 1.21 Write property test for interact firing once per key press
+  - [x]* 1.21 Write property test for interact firing once per key press
     - **Property 17: Interact fires once per key press**
     - **Validates: Requirements 4.4, 4.5, 4.6, 4.7**
 
-  - [ ]* 1.22 Write property test for stalled frame never tunnelling
+  - [x]* 1.22 Write property test for stalled frame never tunnelling
     - **Property 21: Stalled frame never tunnels**
     - File: `src/engine/__tests__/collision.pbt.test.ts` (same file as task 1.8). Raw frame deltas include 1 s and 60 s. Apply `clampDelta`, `computeMove` and `resolveMove`, then assert the circle is outside every box (including thin walls) and the displacement is at most `CONFIG.player.walkSpeed * CONFIG.player.maxDelta`
     - **Validates: Requirements 3.19, 16.12**
 
-- [ ] 2. Checkpoint - Ensure all tests pass
+- [x] 2. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
 - [ ] 3. Renderer and scene manager
