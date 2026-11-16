@@ -29,12 +29,15 @@ export class LightingRig {
   private flames: THREE.InstancedMesh | null = null;
   private mood: Mood = 'calm';
   private disposed = false;
+  private lastTick = Number.NaN;
 
   constructor(private readonly parent: THREE.Object3D) {}
 
   /** Creates the lights for a floor. Call once from the floor's mount. */
   build(opts: RigBuildOptions): { lit: number[]; emissiveOnly: number[] } {
-    const { lit, emissiveOnly } = selectCandleLights(opts.candles, opts.spawn, CONFIG.lighting.maxPointLights);
+    // Lights the floor already registered (addCandleLight) count against the point light limit.
+    const budget = Math.max(0, CONFIG.lighting.maxPointLights - this.flickering.length);
+    const { lit, emissiveOnly } = selectCandleLights(opts.candles, opts.spawn, budget);
     const L = CONFIG.lighting;
 
     let shadowsLeft = L.maxShadowLights;
@@ -106,6 +109,9 @@ export class LightingRig {
   update(clockTime: number): void {
     if (this.disposed) return;
     const tick = tickOf(clockTime);
+    // The factor only changes when the stop-motion tick changes (12 times a second).
+    if (tick === this.lastTick) return;
+    this.lastTick = tick;
     for (let i = 0; i < this.flickering.length; i++) {
       const f = this.flickering[i] as FlickerLight;
       f.light.intensity = f.base * flickerFactor(tick, i);
@@ -143,6 +149,7 @@ export class LightingRig {
   }
 
   private addLight(l: THREE.Light): void {
+    this.lastTick = Number.NaN; // new lights get a flicker value on the next update
     this.parent.add(l);
     this.lights.push(l);
   }

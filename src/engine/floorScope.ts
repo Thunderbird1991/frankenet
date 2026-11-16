@@ -66,7 +66,11 @@ export class FloorScope {
     for (const l of this.listeners) l.target.removeEventListener(l.type, l.fn);
     this.listeners = [];
 
-    for (const o of this.objects) o.parent?.remove(o);
+    for (const o of this.objects) {
+      o.parent?.remove(o);
+      // Frees the instanceMatrix buffer. Geometry and material are disposed separately.
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+    }
     this.objects.clear();
 
     for (const g of this.geometries) g.dispose();

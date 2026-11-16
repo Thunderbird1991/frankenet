@@ -16,7 +16,10 @@ export interface PlaceholderRef {
 
 /** Minimal GLB loader surface. Task 10.2 provides the real GlbLoader. */
 export interface GlbLike {
-  loadFloor(placeholders: readonly PlaceholderRef[]): void;
+  /** Floors register each placeholder block while mounting. */
+  register(ref: PlaceholderRef): void;
+  /** Starts loading the registered placeholders. The scene manager calls it after a mount. */
+  loadFloor(): void;
   cancelAll(): void;
 }
 

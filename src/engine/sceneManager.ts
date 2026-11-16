@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import type { FloorId } from '../floors/types';
 import { CONFIG } from './config';
 import type { EngineEvents } from './events';
+import { instantFader, type Fader } from './fader';
 import { createClayMaterial } from './clayMaterial';
 import type { FloorContext, FloorModule, GlbLike } from './floorContext';
 import { LightingRig } from './lightingRig';
 import { FloorScope } from './floorScope';
-import type { Registry } from './registry';
+import type { DoorHandle, Registry, TriggerZone } from './registry';
 import type { StopMotionClock } from './stopMotion';
 
 export type { FloorId };
@@ -22,7 +23,7 @@ export function isFloorId(id: string): id is FloorId {
   return (FLOOR_ORDER as readonly string[]).includes(id);
 }
 
-export const noopGlb = (): GlbLike => ({ loadFloor() {}, cancelAll() {} });
+export const noopGlb = (): GlbLike => ({ register() {}, loadFloor() {}, cancelAll() {} });
 
 export interface SceneManagerDeps {
   scene: THREE.Scene;
@@ -35,6 +36,10 @@ export interface SceneManagerDeps {
   /** Creates the lighting rig for one floor mount. Defaults to a LightingRig on the scene. */
   createRig?: (scope: FloorScope) => LightingRig;
   glb?: GlbLike;
+  /** Screen fade for floor transitions. Defaults to an instant fade. */
+  fader?: Fader;
+  /** Blocks or allows player input. Called with false for the whole exit transition. */
+  setInputEnabled?: (enabled: boolean) => void;
   reducedMotion?: boolean;
   /** Called after a floor is mounted (debug overlay floor id). */
   onFloorChange?: (id: FloorId | null) => void;
@@ -56,6 +61,8 @@ export class SceneManager {
   private readonly now: () => number;
   private readonly log: (msg: string) => void;
   private readonly dev: boolean;
+  private transitioning = false;
+  private readonly unsubscribe: () => void;
 
   constructor(private readonly deps: SceneManagerDeps) {
     this.glb = deps.glb ?? noopGlb();
@@ -63,6 +70,58 @@ export class SceneManager {
     this.now = deps.now ?? (() => performance.now());
     this.log = deps.log ?? ((m) => console.warn(m));
     this.dev = deps.dev ?? Boolean(import.meta.env?.DEV);
+    // An unlocked exit door starts the transition when the player enters its zone.
+    this.unsubscribe = deps.events.on('trigger-enter', ({ zone }) => {
+      const doors = deps.registry.doors;
+      for (let i = 0; i < doors.length; i++) {
+        const d = doors[i];
+        if (d && d.exit && d.zone === zone && !d.isLocked()) {
+          void this.startExitTransition();
+          return;
+        }
+      }
+    });
+  }
+
+  /** True while an exit transition runs. */
+  get isTransitioning(): boolean {
+    return this.transitioning;
+  }
+
+  /**
+   * Fade out, go to the next floor, fade in. Input is disabled for the whole time.
+   * Returns null when there is no next floor (the Finale) or a transition is running.
+   */
+  async startExitTransition(): Promise<GoToResult | null> {
+    if (this.transitioning) return null;
+    const cur = this.currentId;
+    const next = cur ? this.nextFloor(cur) : null;
+    if (!next) return null;
+
+    const fader = this.deps.fader ?? instantFader;
+    const seconds = CONFIG.door.fadeSeconds;
+    this.transitioning = true;
+    this.deps.setInputEnabled?.(false);
+    try {
+      await fader.fadeOut(seconds);
+      const result = await this.goTo(next);
+      await fader.fadeIn(seconds);
+      return result;
+    } finally {
+      this.transitioning = false;
+      this.deps.setInputEnabled?.(true);
+    }
+  }
+
+  /** Developer only: unlocks every door of the mounted floor. Does nothing in production builds. */
+  unlockAllDoors(): void {
+    if (!this.dev) return;
+    for (const d of this.deps.registry.doors) d.unlock();
+  }
+
+  dispose(): void {
+    this.unsubscribe();
+    this.disposeCurrent();
   }
 
   /** The id of the floor that is mounted now, or null when none is. */
@@ -89,8 +148,27 @@ export class SceneManager {
 
   update(): void {
     const t = this.deps.clock.time;
+    const reg = this.deps.registry;
+    for (let i = 0; i < reg.doors.length; i++) (reg.doors[i] as DoorHandle).update(t);
     this.floor?.update?.();
     this.rig?.update?.(t);
+    this.updateZones();
+  }
+
+  /** Emits `trigger-enter` once each time the player moves into a zone. */
+  private updateZones(): void {
+    const zones = this.deps.registry.zones;
+    const { x, z } = this.deps.camera.position;
+    for (let i = 0; i < zones.length; i++) {
+      const zn = zones[i] as TriggerZone;
+      const inside = x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ;
+      if (inside && !zn.inside) {
+        zn.inside = true;
+        this.deps.events.emit('trigger-enter', { zone: zn.name });
+      } else if (!inside && zn.inside) {
+        zn.inside = false;
+      }
+    }
   }
 
   /** Disposes the mounted floor, if any. Safe to call repeatedly. */
@@ -101,13 +179,23 @@ export class SceneManager {
     this.floor = null;
     this.scope = null;
     this.rig = null;
+    // Each step runs even if an earlier one throws.
     try {
       floor?.dispose();
     } finally {
-      scope?.disposeAll();
-      this.deps.registry.clear();
-      rig?.dispose();
-      this.glb.cancelAll();
+      try {
+        scope?.disposeAll();
+      } finally {
+        try {
+          this.deps.registry.clear();
+        } finally {
+          try {
+            rig?.dispose();
+          } finally {
+            this.glb.cancelAll();
+          }
+        }
+      }
     }
   }
 

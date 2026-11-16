@@ -147,6 +147,97 @@ describe('SceneManager', () => {
     expect(manager.current).toBe('finale');
   });
 
+  it('entering the zone of an unlocked exit door fades, goes to the next floor and fades back in', async () => {
+    const log: string[] = [];
+    const events = new EngineEvents();
+    const tracker = new ResourceTracker();
+    const target = new CountingTarget();
+    const camera = new THREE.PerspectiveCamera();
+    const manager = new SceneManager({
+      scene: new THREE.Scene(),
+      camera,
+      clock: new StopMotionClock(),
+      registry: new Registry(),
+      events,
+      dev: true,
+      fader: {
+        fadeOut: async (s) => void log.push(`out:${s}`),
+        fadeIn: async (s) => void log.push(`in:${s}`),
+      },
+      setInputEnabled: (e) => log.push(`input:${e}`),
+      floors: {
+        floor1: () =>
+          stubFloor('floor1', recipe, tracker, target, {
+            onMount: (ctx) => {
+              ctx.registry.addZone({ name: 'target-zone-a', minX: -1, maxX: 1, minZ: -1, maxZ: 1, inside: false });
+              ctx.registry.addDoor({
+                name: 'target-door-a',
+                exit: true,
+                zone: 'target-zone-a',
+                isLocked: () => false,
+                lock() {},
+                unlock() {},
+                update() {},
+              });
+            },
+          }),
+        floor2: () => stubFloor('floor2', recipe, tracker, target),
+      },
+    });
+    await manager.goTo('floor1');
+    camera.position.set(0, 1.6, 0);
+    manager.update(); // player is inside the zone
+    expect(manager.isTransitioning).toBe(true);
+    await vi.waitUntil(() => manager.current === 'floor2' && !manager.isTransitioning);
+    expect(log).toEqual([
+      'input:false',
+      `out:${CONFIG.door.fadeSeconds}`,
+      `in:${CONFIG.door.fadeSeconds}`,
+      'input:true',
+    ]);
+  });
+
+  it('a locked exit door does not start a transition, and the finale has no next floor', async () => {
+    const { manager } = build();
+    await manager.goTo('finale');
+    expect(await manager.startExitTransition()).toBeNull();
+    expect(manager.current).toBe('finale');
+  });
+
+  it('unlockAllDoors unlocks every door in development builds only', async () => {
+    for (const dev of [true, false]) {
+      const unlocked = vi.fn();
+      const tracker = new ResourceTracker();
+      const target = new CountingTarget();
+      const manager = new SceneManager({
+        scene: new THREE.Scene(),
+        camera: new THREE.PerspectiveCamera(),
+        clock: new StopMotionClock(),
+        registry: new Registry(),
+        events: new EngineEvents(),
+        dev,
+        floors: {
+          prologue: () =>
+            stubFloor('prologue', recipe, tracker, target, {
+              onMount: (ctx) =>
+                ctx.registry.addDoor({
+                  name: 'd',
+                  exit: false,
+                  zone: undefined,
+                  isLocked: () => true,
+                  lock() {},
+                  unlock: unlocked,
+                  update() {},
+                }),
+            }),
+        },
+      });
+      await manager.goTo('prologue');
+      manager.unlockAllDoors();
+      expect(unlocked).toHaveBeenCalledTimes(dev ? 1 : 0);
+    }
+  });
+
   it('ctx.completeGame reaches the same emitter', async () => {
     const events = new EngineEvents();
     const seen = vi.fn();

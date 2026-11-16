@@ -32,6 +32,19 @@ export interface ColliderSpec {
   maxZ: number;
 }
 
+export interface InstancedItem {
+  position: Vec3;
+  scale?: Vec3;
+  yaw?: number;
+}
+
+/** A set of repeated props drawn as one InstancedMesh. */
+export interface InstancedGroupSpec {
+  /** Group name, for example `candles` or `hanging-cables`. */
+  name: string;
+  items: InstancedItem[];
+}
+
 export interface FloorLayout {
   id: FloorId;
   room: { width: number; depth: number; height: number };
@@ -40,4 +53,5 @@ export interface FloorLayout {
   colliders: ColliderSpec[];
   zones: ZoneSpec[];
   candles: Vec3[];
+  instanced: InstancedGroupSpec[];
 }

@@ -332,7 +332,9 @@ export interface FloorModule {
 export const FLOOR_ORDER = ['prologue', 'floor1', 'floor2', 'finale'] as const;
 export type FloorId = typeof FLOOR_ORDER[number];
 
-export type GoToResult = { ok: true; floor: FloorId } | { ok: false; error: string };
+export type GoToResult =
+  | { ok: true; floor: FloorId }
+  | { ok: false; error: string; current: FloorId | null };   // current: floor mounted afterwards, or null
 
 export class SceneManager {
   readonly current: FloorId | null;
@@ -347,7 +349,7 @@ export class SceneManager {
 
 1. Unknown id: return `{ ok: false, error: 'unknown floor id: <id>' }`, current floor unchanged (2.8).
 2. Dispose current floor (`floor.dispose()`, `registry.clear()`, `rig.dispose()`, `glb.cancelAll()`).
-3. Create a fresh `FloorScope` and `LightingRig`, call `floor.mount(scene, ctx)` inside `try/catch`. On a throw, `scope.disposeAll()`, `rig.dispose()`, `registry.clear()`, return `{ ok: false, error }`, and leave the overlay's floor id on the previous id (2.9).
+3. Create a fresh `FloorScope` and `LightingRig`, call `floor.mount(scene, ctx)` inside `try/catch`. On a throw, `scope.disposeAll()`, `rig.dispose()`, `registry.clear()`, then remount the previous floor with the same steps. If the remount succeeds, return `{ ok: false, error, current: <previous id> }` and the current id stays the previous id. If the remount also throws, clean up again, set the current id to `null`, report `null` to the overlay, and return `{ ok: false, error, current: null }` with both messages in `error`. A failed first mount has no previous floor, so the current id is `null`. The current id therefore never names a floor that is not mounted (2.9).
 4. Place the camera at `layout.spawn`, report the id to the overlay (2.12, 2.2), start GLB loading for that floor (12.3, 12.4).
 5. Log the mount time when it is over `CONFIG.perf.slowMountMs` in development builds (14.7).
 
@@ -606,7 +608,7 @@ For any box layout (including thin walls), any valid start position, any held-ke
 | WebGL unavailable | `Renderer` catches the throw, writes "WebGL is required" into the page, the engine does not start (1.7) |
 | Context lost and restored | Loop pauses, then resumes on the current floor (1.8) |
 | Unknown floor id | `goTo` returns `{ ok: false, error }`, current floor stays (2.8) |
-| Floor throws in `mount` | Scope disposed, registry and rig cleared, error returned, overlay keeps the old id (2.9) |
+| Floor throws in `mount` | Scope disposed, registry and rig cleared, previous floor remounted, error returned, current id stays the previous id. If the remount also fails, current id is `null` and both errors are reported (2.9) |
 | `goTo` during a transition | Chained behind the running call (2.10) |
 | `localStorage` throws or holds junk | In-memory value, default 1.0 (3.14, 3.15) |
 | Frame stall (tab switch, breakpoint) | `dt` clamped to `maxDelta`, the sweep prevents tunnelling (3.10) |

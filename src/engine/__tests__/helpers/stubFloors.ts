@@ -55,6 +55,7 @@ export const DEFAULT_LAYOUT = (id: FloorId): FloorLayout => ({
   colliders: [],
   zones: [],
   candles: [],
+  instanced: [],
 });
 
 /** A floor that allocates `recipe` resources through its scope. */

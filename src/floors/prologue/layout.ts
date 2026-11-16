@@ -1,0 +1,94 @@
+import { PALETTE } from '../../engine/palette';
+import { PROMPTS } from '../../engine/strings';
+import { roomWallColliders } from '../shared/layoutColliders';
+import type { FloorLayout, InstancedItem, PropSpec, Vec3, ZoneSpec } from '../types';
+
+/** Cable Crypt: a 10 m by 8 m cellar, ceiling 3.2 m. Room centred on the origin. */
+const ROOM = { width: 10, depth: 8, height: 3.2 } as const;
+
+const CANDLE_HEIGHT = 0.3;
+/** Flame position, just above each candle stub. */
+const CANDLE_FLAMES: Vec3[] = [
+  [-4.2, CANDLE_HEIGHT + 0.05, -3.2],
+  [4.2, CANDLE_HEIGHT + 0.05, -3.2],
+  [-4.2, CANDLE_HEIGHT + 0.05, 0],
+  [4.2, CANDLE_HEIGHT + 0.05, 0],
+  [-4.2, CANDLE_HEIGHT + 0.05, 3.2],
+  [4.2, CANDLE_HEIGHT + 0.05, 3.2],
+]; // 6 candles, the requirement minimum, keeps the per-pixel light count low
+
+const CABLE_LENGTH = 1.4;
+const CABLE_XZ: ReadonlyArray<readonly [number, number]> = [
+  [-3.6, -2.2], [-2.4, 1.8], [-1.2, -3.0], [-0.4, 2.6], [1.0, -1.8],
+  [2.2, 2.4], [3.4, -0.8], [3.8, 2.8], [-3.8, 0.6], [0.2, -3.4],
+];
+
+const MACHINE_SIZE: Vec3 = [2.2, 1.6, 1.6];
+const ZONE_MARGIN = 1.5;
+
+const props: PropSpec[] = [
+  {
+    name: 'heart-machine',
+    kind: 'box',
+    position: [0, MACHINE_SIZE[1] / 2, 0],
+    size: MACHINE_SIZE,
+    hero: true,
+    solid: true,
+    prompt: PROMPTS.rewireHeart,
+  },
+  {
+    // In the north wall, on the inner face. Locked and blocking until unlocked.
+    name: 'crypt-door',
+    kind: 'door',
+    position: [3, 1.1, -3.85],
+    size: [1.4, 2.2, 0.3],
+    hero: false,
+    solid: true,
+    locked: true,
+    lockedPrompt: PROMPTS.cryptDoorLocked,
+  },
+];
+
+const zones: ZoneSpec[] = [
+  {
+    name: 'heart-machine-zone',
+    center: [0, MACHINE_SIZE[1] / 2, 0],
+    size: [MACHINE_SIZE[0] + 2 * ZONE_MARGIN, MACHINE_SIZE[1], MACHINE_SIZE[2] + 2 * ZONE_MARGIN],
+  },
+];
+
+const candleStubs: InstancedItem[] = CANDLE_FLAMES.map((f) => ({
+  position: [f[0], CANDLE_HEIGHT / 2, f[2]] as Vec3,
+}));
+
+const cables: InstancedItem[] = CABLE_XZ.map(([x, z]) => ({
+  position: [x, ROOM.height - CABLE_LENGTH / 2, z] as Vec3,
+}));
+
+export const PROLOGUE_LAYOUT: FloorLayout = {
+  id: 'prologue',
+  room: ROOM,
+  // At the south end, opposite the heart machine, facing it (yaw 0 looks toward -Z).
+  spawn: { position: [0, 0, 3], yaw: 0 },
+  props,
+  colliders: roomWallColliders(ROOM.width, ROOM.depth),
+  zones,
+  candles: CANDLE_FLAMES,
+  instanced: [
+    { name: 'candles', items: candleStubs },
+    { name: 'hanging-cables', items: cables },
+  ],
+};
+
+export const PROLOGUE_COLORS = {
+  floor: PALETTE.bruisedPurple,
+  wall: PALETTE.driedBlood,
+  ceiling: PALETTE.bruisedPurple,
+  machine: PALETTE.bone,
+  door: PALETTE.bone,
+  candle: PALETTE.bone,
+  cable: PALETTE.bruisedPurple,
+} as const;
+
+export const CANDLE_STUB = { radius: 0.05, height: CANDLE_HEIGHT } as const;
+export const CABLE_STUB = { radius: 0.02, height: CABLE_LENGTH } as const;

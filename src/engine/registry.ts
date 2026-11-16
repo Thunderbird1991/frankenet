@@ -25,6 +25,18 @@ export interface TriggerZone extends Aabb {
   inside: boolean;
 }
 
+/** What the scene manager needs from a Door. Implemented by `Door`. */
+export interface DoorHandle {
+  readonly name: string;
+  readonly exit: boolean;
+  /** Name of the trigger zone that starts the exit transition. */
+  readonly zone: string | undefined;
+  isLocked(): boolean;
+  lock(): void;
+  unlock(): void;
+  update(clockTime: number): void;
+}
+
 export interface RegistryCounts {
   colliders: number;
   interactables: number;
@@ -35,6 +47,11 @@ export class Registry {
   readonly colliders: Collider[] = [];
   readonly interactables: Interactable[] = [];
   readonly zones: TriggerZone[] = [];
+  readonly doors: DoorHandle[] = [];
+
+  addDoor(d: DoorHandle): void {
+    this.doors.push(d);
+  }
 
   addCollider(c: Collider): void {
     this.colliders.push(c);
@@ -59,6 +76,7 @@ export class Registry {
     this.colliders.length = 0;
     this.interactables.length = 0;
     this.zones.length = 0;
+    this.doors.length = 0;
   }
 
   counts(): RegistryCounts {

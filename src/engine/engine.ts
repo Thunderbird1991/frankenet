@@ -10,6 +10,7 @@ import { createWebGLRenderer, Renderer } from './renderer';
 import { SceneManager, type GoToResult } from './sceneManager';
 import { StopMotionClock } from './stopMotion';
 import { disposeSharedBumpMap } from './clayMaterial';
+import { DomFader } from './fader';
 import { Controller } from './controller';
 import { HudView } from './hudView';
 import { InteractionSystem } from './interaction';
@@ -38,6 +39,7 @@ export class Engine {
   readonly events = new EngineEvents();
   readonly sceneManager: SceneManager;
   readonly renderer: Renderer | null;
+  private readonly fader: DomFader | undefined;
   sensitivity: SensitivityStore | null = null;
   controller: Controller | null = null;
   private hudView: HudView | null = null;
@@ -73,6 +75,7 @@ export class Engine {
         })
       : null;
 
+    this.fader = this.renderer ? new DomFader() : undefined;
     this.sceneManager = new SceneManager({
       scene: this.scene,
       camera: this.camera,
@@ -80,6 +83,8 @@ export class Engine {
       registry: this.registry,
       events: this.events,
       floors: opts.floors,
+      fader: this.renderer ? this.fader : undefined,
+      setInputEnabled: (enabled) => this.setEnabled(enabled),
       reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
 
@@ -142,7 +147,8 @@ export class Engine {
     this.interaction?.dispose();
     this.controller?.dispose();
     this.hudView?.dispose();
-    this.sceneManager.disposeCurrent();
+    this.sceneManager.dispose();
+    this.fader?.dispose();
     disposeSharedBumpMap();
     this.renderer?.dispose();
   }

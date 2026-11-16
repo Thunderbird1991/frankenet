@@ -221,71 +221,71 @@ Rules that apply to every task:
 - [x] 7. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
-- [ ] 8. Greybox floors, one at a time
-  - [ ] 8.1 Implement doors, shared block builders and the floor registry
+- [x] 8. Greybox floors, one at a time
+  - [x] 8.1 Implement doors, shared block builders and the floor registry
     - `src/engine/door.ts`: `Door` state machine with `lock()`, `unlock()`, `isLocked()`, stepped opening animation using the Stop_Motion_Clock, duration from `CONFIG.door` (0.1 s under reduced motion), removes the blocking collider at the end; locked at start unless `?unlock=1`
     - Exit transition in `SceneManager`: fade out, `goTo(next)`, fade in over `CONFIG.door.fadeSeconds`, controller disabled throughout (exit doors only, the Finale has none); dev-only `unlockAllDoors()`
     - `src/floors/shared/`: block builder that creates a clay box, registers collider, interactable and placeholder reference (through `ctx.glb`), shared instanced helpers, room shell builder
     - `src/floors/index.ts`: floor registry map, starting with the stub floor
     - _Requirements: 11.2, 11.3, 11.4, 11.6, 11.7, 14.3, 14.4, 15.5_
 
-  - [ ]* 8.2 Write unit tests for doors
+  - [x]* 8.2 Write unit tests for doors
     - Starts locked, `unlock` then `isLocked` is false, opening duration from config lies within 0.5 to 1.5 s, reduced motion gives the short duration, collider removed only at the end of the animation
     - File: `src/engine/__tests__/door.test.ts`
     - _Requirements: 11.2, 11.3, 15.5_
 
-  - [ ] 8.3 Implement the Prologue floor (Cable Crypt)
+  - [x] 8.3 Implement the Prologue floor (Cable Crypt)
     - `src/floors/prologue/layout.ts` and `index.ts`: room, four wall colliders, `heart-machine` (hero, interactable "Rewire the heart"), `heart-machine-zone`, `crypt-door` locked with "The door is sealed" and a blocking collider, 6 or more candles as one `InstancedMesh`, hanging cables as one `InstancedMesh`, spawn opposite the machine
     - Register in `src/floors/index.ts`. No puzzle UI, strand objects, crimp lever or T568B logic
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 15.2_
 
-  - [ ]* 8.4 Write layout test for the Prologue
+  - [x]* 8.4 Write layout test for the Prologue
     - Room size, spawn, required names, door locked, spawn outside every expanded collider
     - File: `src/floors/__tests__/prologue.layout.test.ts`
     - _Requirements: 7.1 to 7.9, 16.8_
 
-  - [ ] 8.5 Implement Floor 1 (Routing Labyrinth)
+  - [x] 8.5 Implement Floor 1 (Routing Labyrinth)
     - `src/floors/floor1/layout.ts` and `index.ts`: hall with 3 archways, corridors `corridor-a/b/c`, `route-sign-a/b/c`, one `lanternName` function and lanterns as an `InstancedMesh` registered as disabled interactables, `packet-ghost` (hero, floating), `target-door-a/b/c` unlocked exit doors to `floor2`, `target-zone-a/b/c` emitting `trigger-enter` only, wall colliders so each corridor is reachable only through its archway
     - Register in `src/floors/index.ts`. No traceroute handling, hop cards or scoring
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.12, 11.8_
 
-  - [ ]* 8.6 Write layout test for Floor 1
+  - [x]* 8.6 Write layout test for Floor 1
     - Dimensions, 3 corridors, 24 lantern names, spawn outside colliders, `target-door-*` unlocked, no collider closes an archway
     - File: `src/floors/__tests__/floor1.layout.test.ts`
     - _Requirements: 8.1 to 8.10, 16.8_
 
-  - [ ] 8.7 Implement Floor 2 (Seance Ward)
+  - [x] 8.7 Implement Floor 2 (Seance Ward)
     - `src/floors/floor2/layout.ts` and `index.ts`: room, `ouija-table` (hero, collider), `planchette` (hero), `side-table`, three tarot interactables with the card names, three signal candles each with a point light and a flame mesh, `setFlameHeight(name, normalised)` that clamps to 0..1, `ouija-zone`, locked `finale-door` with "The way is sealed", spawn at the entrance
     - Register in `src/floors/index.ts`. Planchette idle sway reads the Stop_Motion_Clock. No IODA handling, verdict or card placement
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 5.16_
 
-  - [ ]* 8.8 Write layout test for Floor 2
+  - [x]* 8.8 Write layout test for Floor 2
     - Dimensions, names, tarot prompt text, candle count, `setFlameHeight` clamps, door locked, spawn outside colliders
     - File: `src/floors/__tests__/floor2.layout.test.ts`
     - _Requirements: 9.1 to 9.10, 16.8_
 
-  - [ ] 8.9 Implement the Finale floor (Operating Theater)
+  - [x] 8.9 Implement the Finale floor (Operating Theater)
     - `src/floors/finale/layout.ts` and `index.ts`: room, `operating-table`, `monster` (hero), server racks and rack cables as two `InstancedMesh`, `crt-oscilloscope` (hero), `lectern` and `grimoire` ("Open the Grimoire"), `exorcism-lever` (hero, interactable "Pull the lever"), `lectern-zone`, `lever-zone`, chest pulse driven by the Stop_Motion_Clock and disabled under reduced motion, spawn at the entrance
     - The Finale has no exit Door. The `interact` handler for `exorcism-lever` calls `ctx.completeGame()` (stub, the later Finale spec replaces it with the real exorcism)
     - Register in `src/floors/index.ts`. No RIS Live, RPKI data, Grimoire overlay or lever logic beyond the `completeGame()` stub
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.8a, 10.9, 10.10, 10.11, 15.5_
 
-  - [ ]* 8.10 Write layout test for the Finale
+  - [x]* 8.10 Write layout test for the Finale
     - Dimensions, names, prompts, two instanced groups, spawn outside colliders, no Door, `exorcism-lever` is an Interactable
     - File: `src/floors/__tests__/finale.layout.test.ts`
     - _Requirements: 10.1 to 10.8, 10.8a, 10.10, 16.8_
 
-  - [ ]* 8.12 Write tests for the exorcism-lever stub
+  - [x]* 8.12 Write tests for the exorcism-lever stub
     - Activating `exorcism-lever` (an `interact` event with that name) calls `ctx.completeGame()` once. With a real `SceneManager`, `completeGame()` emits `game-complete` and `goTo` is never called
     - File: `src/floors/__tests__/finale.lever.test.ts`
     - _Requirements: 10.8a, 11.5_
 
-  - [ ]* 8.11 Write property test for Prop_Name uniqueness and format
+  - [x]* 8.11 Write property test for Prop_Name uniqueness and format
     - **Property 15: Prop_Name uniqueness and format**
     - File: `src/floors/__tests__/layouts.test.ts`. Covers `lanternName` for all letters and hops, and all names across the four layouts. Also asserts no layout contains a numeric telemetry-looking string
     - **Validates: Requirements 8.4, 16.7, 15.2**
 
-- [ ] 9. Checkpoint - Ensure all tests pass
+- [x] 9. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
 - [ ] 10. GLB loader and Draco decoder copy
