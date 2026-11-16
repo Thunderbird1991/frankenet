@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { CONFIG } from '../config';
+import { EngineEvents } from '../events';
+import { Registry } from '../registry';
+import { FLOOR_ORDER, SceneManager } from '../sceneManager';
+import { StopMotionClock } from '../stopMotion';
+import type { FloorId } from '../../floors/types';
+import { CountingTarget, ResourceTracker, stubFloor, type Recipe } from './helpers/stubFloors';
+
+const recipe: Recipe = { geometries: 1, materials: 1, textures: 1, objects: 1, listeners: 1 };
+
+function build(opts: { throwOn?: FloorId; mountLog?: string[] } = {}) {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  const events = new EngineEvents();
+  const tracker = new ResourceTracker();
+  const target = new CountingTarget();
+  const make = (id: FloorId) => () =>
+    stubFloor(id, recipe, tracker, target, {
+      throwOnMount: opts.throwOn === id,
+      onMount: () => opts.mountLog?.push(id),
+    });
+  const manager = new SceneManager({
+    scene,
+    camera,
+    clock: new StopMotionClock(),
+    registry: new Registry(),
+    events,
+    dev: false,
+    floors: { prologue: make('prologue'), floor1: make('floor1'), floor2: make('floor2'), finale: make('finale') },
+  });
+  return { manager, scene, camera, events, target };
+}
+
+describe('SceneManager', () => {
+  it('an unknown id returns an error and keeps the current floor', async () => {
+    const { manager, scene } = build();
+    await manager.goTo('prologue');
+    const children = scene.children.length;
+    const r = await manager.goTo('basement');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('basement');
+    expect(manager.current).toBe('prologue');
+    expect(scene.children.length).toBe(children);
+  });
+
+  it('a throwing mount returns an error, leaks nothing and keeps the previous id', async () => {
+    const { manager, scene, target } = build({ throwOn: 'floor1' });
+    await manager.goTo('prologue');
+    const r = await manager.goTo('floor1');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toBe('mount failed');
+    expect(manager.current).toBe('prologue');
+    expect(scene.children.length).toBe(0);
+    expect(target.live).toBe(0);
+    // The manager still works afterwards.
+    expect((await manager.goTo('floor2')).ok).toBe(true);
+    expect(manager.current).toBe('floor2');
+  });
+
+  it('overlapping goTo calls run in order', async () => {
+    const mountLog: string[] = [];
+    const { manager } = build({ mountLog });
+    const results = await Promise.all([manager.goTo('floor2'), manager.goTo('prologue'), manager.goTo('finale')]);
+    expect(mountLog).toEqual(['floor2', 'prologue', 'finale']);
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect(manager.current).toBe('finale');
+  });
+
+  it('places the camera at the layout spawn at eye height', async () => {
+    const { manager, camera } = build();
+    await manager.goTo('floor1');
+    expect(camera.position.x).toBe(1);
+    expect(camera.position.z).toBe(2);
+    expect(camera.position.y).toBe(CONFIG.player.eyeHeight);
+    expect(camera.rotation.y).toBeCloseTo(0.5, 9);
+  });
+
+  it('nextFloor follows FLOOR_ORDER and ends at the finale', () => {
+    const { manager } = build();
+    expect(manager.nextFloor('prologue')).toBe('floor1');
+    expect(manager.nextFloor('floor2')).toBe('finale');
+    expect(manager.nextFloor('finale')).toBeNull();
+    expect(FLOOR_ORDER).toEqual(['prologue', 'floor1', 'floor2', 'finale']);
+  });
+
+  it('completeGame emits game-complete and never calls goTo', async () => {
+    const { manager, events } = build();
+    await manager.goTo('finale');
+    const spy = vi.spyOn(manager, 'goTo');
+    const seen = vi.fn();
+    events.on('game-complete', seen);
+    manager.completeGame();
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(spy).not.toHaveBeenCalled();
+    expect(manager.current).toBe('finale');
+  });
+
+  it('ctx.completeGame reaches the same emitter', async () => {
+    const events = new EngineEvents();
+    const seen = vi.fn();
+    events.on('game-complete', seen);
+    const tracker = new ResourceTracker();
+    const target = new CountingTarget();
+    const manager = new SceneManager({
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(),
+      clock: new StopMotionClock(),
+      registry: new Registry(),
+      events,
+      dev: false,
+      floors: {
+        finale: () => stubFloor('finale', recipe, tracker, target, { onMount: (ctx) => ctx.completeGame() }),
+      },
+    });
+    await manager.goTo('finale');
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,0 +1,71 @@
+import type * as THREE from 'three';
+import type { Aabb } from './collision';
+
+export interface Collider extends Aabb {
+  id: string;
+  enabled: boolean;
+}
+
+export interface Interactable {
+  /** Prop_Name. */
+  name: string;
+  /** Mesh used for the ray cast. */
+  object: THREE.Object3D;
+  /** For InstancedMesh targets such as lanterns. */
+  instanceId?: number;
+  prompt: string;
+  lockedPrompt?: string;
+  locked: boolean;
+  /** False for greybox lanterns: registered, but no prompt. */
+  enabled: boolean;
+}
+
+export interface TriggerZone extends Aabb {
+  name: string;
+  inside: boolean;
+}
+
+export interface RegistryCounts {
+  colliders: number;
+  interactables: number;
+  zones: number;
+}
+
+export class Registry {
+  readonly colliders: Collider[] = [];
+  readonly interactables: Interactable[] = [];
+  readonly zones: TriggerZone[] = [];
+
+  addCollider(c: Collider): void {
+    this.colliders.push(c);
+  }
+
+  removeCollider(id: string): void {
+    for (let i = this.colliders.length - 1; i >= 0; i--) {
+      if ((this.colliders[i] as Collider).id === id) this.colliders.splice(i, 1);
+    }
+  }
+
+  addInteractable(i: Interactable): void {
+    this.interactables.push(i);
+  }
+
+  addZone(z: TriggerZone): void {
+    this.zones.push(z);
+  }
+
+  /** Called by the scene manager when a floor is disposed. */
+  clear(): void {
+    this.colliders.length = 0;
+    this.interactables.length = 0;
+    this.zones.length = 0;
+  }
+
+  counts(): RegistryCounts {
+    return {
+      colliders: this.colliders.length,
+      interactables: this.interactables.length,
+      zones: this.zones.length,
+    };
+  }
+}

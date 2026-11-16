@@ -131,47 +131,47 @@ Rules that apply to every task:
 - [x] 2. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
-- [ ] 3. Renderer and scene manager
-  - [ ] 3.1 Implement FloorScope, Registry and the floor contract types
+- [x] 3. Renderer and scene manager
+  - [x] 3.1 Implement FloorScope, Registry and the floor contract types
     - `src/engine/floorScope.ts`: `FloorScope` with tracked `geometry`, `material`, `texture`, `object`, `listener` and an idempotent `disposeAll()` in the order listeners, objects, geometries, materials, textures (never the shared bump map)
     - `src/engine/registry.ts`: `Collider`, `Interactable` (with `instanceId` and `enabled`), `TriggerZone`, `Registry` with `clear()` and `counts()`
     - `FloorContext` (including `completeGame(): void`) and `FloorModule` types, with minimal `RigLike` and `GlbLike` interfaces for later tasks
     - _Requirements: 2.3, 2.4, 2.11, 8.5_
 
-  - [ ] 3.2 Implement the Renderer wrapper
+  - [x] 3.2 Implement the Renderer wrapper
     - `src/engine/renderer.ts`: `clampPixelRatio`, shadow maps on, resize handler that updates size, aspect and pixel ratio together, WebGL creation failure shows `UI.webglRequired` text without throwing, `webglcontextlost` and `webglcontextrestored` pause and resume
     - _Requirements: 1.1, 1.2, 1.3, 1.7, 1.8_
 
-  - [ ] 3.3 Implement SceneManager and floor order
+  - [x] 3.3 Implement SceneManager and floor order
     - `src/engine/sceneManager.ts`: `FLOOR_ORDER`, `GoToResult`, serialised `goTo` (promise chain), unknown id returns an error value, a throwing `mount` disposes partial work and keeps the previous floor id, spawn placement, `nextFloor`, `completeGame()` (emits `game-complete` through the events emitter and never calls `goTo`), `update`
     - Dispose order: floor, registry clear, rig dispose, GLB cancel. Use no-op `rig` and `glb` objects for now
     - Log mount duration in development builds when it exceeds `CONFIG.perf.slowMountMs`
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.8, 2.9, 2.10, 2.12, 11.1, 11.5, 14.7_
 
-  - [ ]* 3.4 Write property test for leak-free scene manager
+  - [x]* 3.4 Write property test for leak-free scene manager
     - **Property 11: Leak-free scene manager**
     - File: `src/engine/__tests__/sceneManager.pbt.test.ts`. Use a `ResourceTracker` over `FloorScope` and stub floors that allocate geometries, materials, textures, objects and listeners; sequences of 20 or more `goTo` calls
     - **Validates: Requirements 2.1, 2.3, 2.4, 2.5, 2.6, 2.7**
 
-  - [ ]* 3.5 Write property test for double dispose
+  - [x]* 3.5 Write property test for double dispose
     - **Property 12: Double dispose is harmless**
     - **Validates: Requirements 2.11**
 
-  - [ ]* 3.6 Write example tests for scene manager behaviour
+  - [x]* 3.6 Write example tests for scene manager behaviour
     - Unknown id keeps the current floor, throwing mount returns an error and leaves the previous id, overlapping `goTo` calls run in order, spawn placement, `completeGame()` emits `game-complete` and never calls `goTo`
     - File: `src/engine/__tests__/sceneManager.test.ts`
     - _Requirements: 2.8, 2.9, 2.10, 2.12, 11.5_
 
-  - [ ] 3.7 Implement the engine loop and wire it into main
+  - [x] 3.7 Implement the engine loop and wire it into main
     - `src/engine/engine.ts`: single `requestAnimationFrame` loop in the order clock tick, controller, scene manager, interaction, render, debug; `dtRaw` clamped with `clampDelta` to `CONFIG.player.maxDelta`; `visibilitychange` pause and resume that resets the last timestamp
     - `src/main.ts`: start the engine with a stub floor so `npm run dev` shows a lit empty room
     - _Requirements: 1.5, 1.6, 3.19, 5.15, 5.17_
 
-  - [ ]* 3.8 Write example tests for the renderer helpers
+  - [x]* 3.8 Write example tests for the renderer helpers
     - `clampPixelRatio` never exceeds the config maximum; the failure message path does not throw when the context factory throws
     - _Requirements: 1.1, 1.7_
 
-- [ ] 4. Checkpoint - Ensure all tests pass
+- [x] 4. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
 - [ ] 5. Controller and HUD
