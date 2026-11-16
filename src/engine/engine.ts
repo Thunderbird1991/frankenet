@@ -9,6 +9,20 @@ import { Registry } from './registry';
 import { createWebGLRenderer, Renderer } from './renderer';
 import { SceneManager, type GoToResult } from './sceneManager';
 import { StopMotionClock } from './stopMotion';
+import { disposeSharedBumpMap } from './clayMaterial';
+import { Controller } from './controller';
+import { HudView } from './hudView';
+import { InteractionSystem } from './interaction';
+import { SensitivityStore, type StorageLike } from './sensitivity';
+
+/** localStorage can throw on access (privacy modes). Returns null in that case. */
+function safeLocalStorage(): StorageLike | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
 
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
@@ -24,6 +38,10 @@ export class Engine {
   readonly events = new EngineEvents();
   readonly sceneManager: SceneManager;
   readonly renderer: Renderer | null;
+  sensitivity: SensitivityStore | null = null;
+  controller: Controller | null = null;
+  private hudView: HudView | null = null;
+  private interaction: InteractionSystem | null = null;
 
   /** Per-frame hooks, set by later tasks (controller, interaction, debug overlay). */
   controllerUpdate: ((dt: number) => void) | null = null;
@@ -64,6 +82,29 @@ export class Engine {
       floors: opts.floors,
       reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
+
+    if (this.renderer) {
+      this.sensitivity = new SensitivityStore(safeLocalStorage());
+      this.controller = new Controller(this.camera, opts.canvas, this.registry, this.sensitivity);
+      this.hudView = new HudView();
+      this.interaction = new InteractionSystem({
+        camera: this.camera,
+        registry: this.registry,
+        events: this.events,
+        hud: this.hudView,
+        isLocked: () => this.controller?.isLocked ?? false,
+        isEnabled: () => this.controller?.isEnabled ?? false,
+      });
+      const controller = this.controller;
+      const interaction = this.interaction;
+      this.controllerUpdate = (dt) => controller.update(dt);
+      this.interactionUpdate = () => interaction.update();
+    }
+  }
+
+  /** Blocks or allows player input and movement (puzzle boards, cutscenes, transitions). */
+  setEnabled(enabled: boolean): void {
+    this.controller?.setEnabled(enabled);
   }
 
   /** Mounts the first floor and starts the loop. Does nothing when WebGL is unavailable. */
@@ -98,7 +139,11 @@ export class Engine {
     this.started = false;
     for (const r of this.removers) r();
     this.removers.length = 0;
+    this.interaction?.dispose();
+    this.controller?.dispose();
+    this.hudView?.dispose();
     this.sceneManager.disposeCurrent();
+    disposeSharedBumpMap();
     this.renderer?.dispose();
   }
 

@@ -18,7 +18,19 @@ export const CONFIG = Object.freeze({
   },
   stopMotion: { fps: 12, epsilon: 1e-9 },
   flicker: { min: 0.8, max: 1.2, seed: 0x5eed },
-  lighting: { maxPointLights: 8, maxShadowLights: 2, shadowMapSize: 1024, ambientMax: 0.15 },
+  lighting: {
+    maxPointLights: 8,
+    maxShadowLights: 2,
+    shadowMapSize: 1024,
+    ambientMax: 0.15,
+    ambientIntensity: 0.12,
+    candleIntensity: 6, // candela per lit candle at flicker factor 1
+    candleDistance: 10, // m
+    candleDecay: 2,
+    rimIntensity: 2, // capped below the combined candle intensity by the rig
+    rimColor: 0x9fb8ff, // cold window light, not part of the seven Palette colours
+    emissiveFlameRadius: 0.04, // m
+  },
   renderer: { maxPixelRatio: 2 },
   glb: { maxConcurrent: 2, propsPath: '/assets/props/', dracoPath: '/draco/' },
   door: { openSeconds: 1.0, openSecondsReducedMotion: 0.1, fadeSeconds: 0.4 },

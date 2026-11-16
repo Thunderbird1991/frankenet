@@ -15,8 +15,7 @@ const layout: FloorLayout = {
 
 /**
  * Temporary lit empty room so `npm run dev` shows something before the real floors exist.
- * Task 8.1 replaces it in the floor registry. It uses a plain material because the
- * clay material factory arrives in task 6.1.
+ * Task 8.1 replaces it in the floor registry.
  */
 export function createStubFloor(): FloorModule {
   let scope: FloorContext['scope'] | null = null;
@@ -25,16 +24,17 @@ export function createStubFloor(): FloorModule {
     mount(_scene, ctx) {
       scope = ctx.scope;
       const { width, depth } = layout.room;
-      const floorMat = ctx.scope.material(new THREE.MeshStandardMaterial({ color: PALETTE.bruisedPurple, roughness: 0.9 }));
+      const floorMat = ctx.clay({ color: PALETTE.bruisedPurple });
       const floorGeo = ctx.scope.geometry(new THREE.PlaneGeometry(width, depth));
       const floor = new THREE.Mesh(floorGeo, floorMat);
       floor.rotation.x = -Math.PI / 2;
       ctx.scope.object(floor);
 
-      const light = new THREE.PointLight(PALETTE.amberCandle, 20, 12);
-      light.position.set(0, 2.2, 0);
-      ctx.scope.object(light);
-      ctx.scope.object(new THREE.HemisphereLight(PALETTE.bone, PALETTE.bruisedPurple, 0.12));
+      ctx.rig.build({
+        candles: [[0, 1.5, 0]],
+        spawn: layout.spawn.position,
+        room: layout.room,
+      });
     },
     dispose() {
       scope?.disposeAll();

@@ -1,6 +1,8 @@
 import type * as THREE from 'three';
 import type { FloorLayout } from '../floors/types';
+import type { ClayOptions } from './clayMaterial';
 import type { EngineEvents } from './events';
+import type { LightingRig } from './lightingRig';
 import type { FloorScope } from './floorScope';
 import type { Registry } from './registry';
 import type { StopMotionClock } from './stopMotion';
@@ -10,13 +12,6 @@ export interface PlaceholderRef {
   name: string;
   object: THREE.Object3D;
   hero: boolean;
-}
-
-/** Minimal lighting rig surface. Task 6.4 provides the real LightingRig. */
-export interface RigLike {
-  /** Stepped flicker update, called once per frame with the stop-motion clock time. */
-  update?(clockTime: number): void;
-  dispose(): void;
 }
 
 /** Minimal GLB loader surface. Task 10.2 provides the real GlbLoader. */
@@ -30,7 +25,9 @@ export interface FloorContext {
   clock: StopMotionClock;
   scope: FloorScope;
   registry: Registry;
-  rig: RigLike;
+  /** Creates a clay material through createClayMaterial and tracks it in the floor scope. */
+  clay: (options?: ClayOptions) => THREE.MeshStandardMaterial;
+  rig: LightingRig;
   glb: GlbLike;
   events: EngineEvents;
   /** Fires `game-complete` through the scene manager. Never changes floor. */

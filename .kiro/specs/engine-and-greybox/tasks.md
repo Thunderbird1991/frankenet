@@ -174,51 +174,51 @@ Rules that apply to every task:
 - [x] 4. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
-- [ ] 5. Controller and HUD
-  - [ ] 5.1 Implement the Controller
+- [x] 5. Controller and HUD
+  - [x] 5.1 Implement the Controller
     - `src/engine/controller.ts`: wraps `PointerLockControls`, click to lock, WASD key state, mouse look scaled by `SensitivityStore.value` at event time, pitch clamp, fixed eye height, collisions through `resolveMove` against enabled colliders, `setEnabled(boolean)`, clear key state on lock loss, ignore input during transitions
     - Apply `clampDelta(dt)` (`CONFIG.player.maxDelta`) before `computeMove`, so a stalled frame moves the player by at most one clamped step
     - Read the stored sensitivity at construction; allocate scratch objects once
     - _Requirements: 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, 3.8, 3.12, 3.13, 3.16, 3.18, 3.19, 11.6, 14.8_
 
-  - [ ] 5.2 Implement InteractionSystem and HudView
+  - [x] 5.2 Implement InteractionSystem and HudView
     - `src/engine/interaction.ts`: one reused ray cast from screen centre limited to `CONFIG.player.interactRange` against enabled interactables only, `InstancedMesh` hits resolved by `instanceId`, `interact` event once per key press, locked targets emit nothing, console log of `interact` in development builds
     - `src/engine/hudView.ts` and styles: HTML crosshair, prompt and "Click to enter" elements, written only when the `computeHud` state changes, prompt font at or above `CONFIG.hud.minPromptPx`, system cursor hidden while locked, text label on every prompt
     - _Requirements: 3.17, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 15.4_
 
-  - [ ] 5.3 Wire Controller, InteractionSystem and HudView into the engine
+  - [x] 5.3 Wire Controller, InteractionSystem and HudView into the engine
     - Update `src/engine/engine.ts` so the loop calls `controller.update(dt)` then `interaction.update()`; expose `setEnabled` through the engine
     - _Requirements: 1.5, 3.1, 4.1_
 
-- [ ] 6. Clay material and lighting
-  - [ ] 6.1 Implement bump map and clay material factory
+- [x] 6. Clay material and lighting
+  - [x] 6.1 Implement bump map and clay material factory
     - `src/engine/bumpMap.ts`: pure `generateBumpBytes(seed, size)` (seeded value noise plus thumbprint ovals, length `size * size`)
     - `src/engine/clayMaterial.ts`: `createClayMaterial` with roughness and metalness from config, default colour bone, optional `color`, `map`, `emissive`; one lazily created shared `DataTexture` bump map; `WeakSet` tracking of created materials; `disposeClayMaterials` that never disposes the bump map; `disposeSharedBumpMap`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.7, 5.8_
 
-  - [ ]* 6.2 Write property test for bump map determinism
+  - [x]* 6.2 Write property test for bump map determinism
     - **Property 18: Bump map determinism**
     - File: `src/engine/__tests__/clayMaterial.test.ts`
     - **Validates: Requirements 5.3, 5.5**
 
-  - [ ]* 6.3 Write example tests for the clay material factory
+  - [x]* 6.3 Write example tests for the clay material factory
     - 100 calls give one bump map instance; roughness and metalness equal the config values; the default colour is bone; `disposeClayMaterials` leaves the bump map alive; `disposeSharedBumpMap` releases it
     - _Requirements: 5.1, 5.4, 5.7, 5.8_
 
-  - [ ] 6.4 Implement the LightingRig
+  - [x] 6.4 Implement the LightingRig
     - `src/engine/lightingRig.ts`: warm point lights in candle amber at the lit candle positions (at most `CONFIG.lighting.maxPointLights`), emissive-only meshes for the rest, one cold rim light dimmer than the combined candle intensity, hemisphere light at or below `CONFIG.lighting.ambientMax`, at most `CONFIG.lighting.maxShadowLights` shadow casters at `CONFIG.lighting.shadowMapSize`, stop-motion flicker through `flickerFactor`, `setMood('calm')`, `dispose()` that removes lights and shadow maps
     - _Requirements: 1.3, 1.4, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9_
 
-  - [ ]* 6.5 Write example tests for the LightingRig
+  - [x]* 6.5 Write example tests for the LightingRig
     - Ambient intensity at or below the config cap, rim lighter than combined candle intensity, more than 8 candles gives 8 point lights and the rest emissive, shadow casters within the config limit, `dispose` removes every light
     - File: `src/engine/__tests__/lightingRig.test.ts`
     - _Requirements: 6.2, 6.3, 6.4, 6.5, 6.9, 1.4_
 
-  - [ ] 6.6 Wire clay material and lighting rig into FloorContext
+  - [x] 6.6 Wire clay material and lighting rig into FloorContext
     - Replace the no-op `rig` in `SceneManager` and `engine.ts` with `LightingRig`; add `ctx.clay` that creates through `createClayMaterial` and tracks the material in the floor scope; call `disposeSharedBumpMap` on engine shutdown; update stub ctx helpers in existing tests
     - _Requirements: 2.5, 5.7, 5.8, 5.16, 6.9_
 
-- [ ] 7. Checkpoint - Ensure all tests pass
+- [x] 7. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
 - [ ] 8. Greybox floors, one at a time

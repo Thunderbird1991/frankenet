@@ -45,18 +45,68 @@ describe('SceneManager', () => {
     expect(scene.children.length).toBe(children);
   });
 
-  it('a throwing mount returns an error, leaks nothing and keeps the previous id', async () => {
+  it('a throwing mount remounts the previous floor, leaks nothing and keeps its id', async () => {
     const { manager, scene, target } = build({ throwOn: 'floor1' });
     await manager.goTo('prologue');
+    const children = scene.children.length;
+    const live = target.live;
     const r = await manager.goTo('floor1');
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toBe('mount failed');
+    if (!r.ok) {
+      expect(r.error).toBe('mount failed');
+      expect(r.current).toBe('prologue');
+    }
     expect(manager.current).toBe('prologue');
-    expect(scene.children.length).toBe(0);
-    expect(target.live).toBe(0);
+    // The previous floor is mounted again, with exactly one floor's resources.
+    expect(scene.children.length).toBe(children);
+    expect(target.live).toBe(live);
     // The manager still works afterwards.
     expect((await manager.goTo('floor2')).ok).toBe(true);
     expect(manager.current).toBe('floor2');
+  });
+
+  it('if remounting the previous floor also fails, current becomes null and both errors are reported', async () => {
+    const scene = new THREE.Scene();
+    const tracker = new ResourceTracker();
+    const target = new CountingTarget();
+    const changes: Array<FloorId | null> = [];
+    let prologueMounts = 0;
+    const manager = new SceneManager({
+      scene,
+      camera: new THREE.PerspectiveCamera(),
+      clock: new StopMotionClock(),
+      registry: new Registry(),
+      events: new EngineEvents(),
+      dev: false,
+      onFloorChange: (id) => changes.push(id),
+      floors: {
+        // Mounts once, then throws on every later mount.
+        prologue: () =>
+          stubFloor('prologue', recipe, tracker, target, { throwOnMount: ++prologueMounts > 1 }),
+        floor1: () => stubFloor('floor1', recipe, tracker, target, { throwOnMount: true }),
+      },
+    });
+    expect((await manager.goTo('prologue')).ok).toBe(true);
+    const r = await manager.goTo('floor1');
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.current).toBeNull();
+      expect(r.error).toContain('mount failed');
+      expect(r.error).toContain('remounting prologue also failed');
+    }
+    expect(manager.current).toBeNull();
+    expect(changes[changes.length - 1]).toBeNull();
+    expect(scene.children.length).toBe(0);
+    expect(target.live).toBe(0);
+    expect(tracker.allDisposedExactlyOnce()).toBe(true);
+  });
+
+  it('a failed first mount leaves current null', async () => {
+    const { manager, scene } = build({ throwOn: 'prologue' });
+    const r = await manager.goTo('prologue');
+    expect(r.ok).toBe(false);
+    expect(manager.current).toBeNull();
+    expect(scene.children.length).toBe(0);
   });
 
   it('overlapping goTo calls run in order', async () => {
