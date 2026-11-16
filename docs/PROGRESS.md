@@ -88,3 +88,45 @@ Per floor numbers (fill in):
 
 ### Open item
 - The later Finale spec replaces the `exorcism-lever` `game-complete` stub with the real exorcism.
+
+## UI kit and title spec (.kiro/specs/ui-kit-and-title)
+
+### What was built
+- `src/ui/`: app shell (`app.ts`), screen state machine and `?tour=1` parser (`screenState.ts`), START/QUIT flow with ports (`flow.ts`), clay button (state logic in `button.ts`, DOM in `clayButton.ts`), clay smear (geometry in `smear.ts`, DOM in `claySmear.ts`, implements the engine `Fader`), subtitle bar (`subtitles.ts`, `subtitleBar.ts`), settings (`settings.ts`, `screens/settingsPanel.ts`), data-mode monitor and badge (`dataMode.ts`, `screens/dataModeBadge.ts`), asset paths and preload counter (`assets.ts`), config, strings and theme.
+- Screens: loading (boot and game), title, placeholder for "Is your network possessed?", farewell, game overlay (subtitles and an in-game SETTINGS button).
+- Small engine seams: `src/engine/storage.ts` (`safeLocalStorage`), and optional `sensitivity`, `fader` and `onWebglUnavailable` in `EngineOptions`. The old defaults are unchanged.
+- The engine is created when START EXORCISM is pressed. `src/main.ts` now starts the `App`.
+- Tests: about 110 new, including Properties 1 to 13 of the design.
+
+### Decisions
+- U1 engine created at START. U2 cursor hotspot 8,1 (measured from the processed PNG, storyboard updated). U3 Judge Tour in state only, plus `?tour=1` at load. U4 reduce flashing defaults to the OS reduced-motion setting. U5 data-mode badge from one live-first RIPEstat call (`CHECKING` and `NO DATA` are the two extra texts). U6 charcoal clay `#1c1a1f` is in the art-style steering. U7 smear: 0.4 s cover, swap, 0.4 s reveal, `clip-path` polygons, also the floor-to-floor fader. U8 buttons activate on the native `click`. U9 one `SensitivityStore`. U10 in-game SETTINGS button while pointer lock is off. U11 flow tested through ports. U12 no web font bundled, system stacks.
+- A pause menu with Return to title comes in a later spec. Until then, reload the page to get back to the title.
+- The intro cutscene will go in `EngineGameHost.start` (the one seam) before the Prologue mounts.
+
+### Manual checks (fill in the results by hand)
+Run `npm run dev`.
+
+| Check | Result |
+|---|---|
+| Title at 1280 wide: the 1280 backdrop is downloaded (Network tab). At 1920: the 1920 file | |
+| Title backdrop zooms about 2% over 30 seconds, in visible steps. No zoom with reduced motion | |
+| Three buttons in order, START at most 420 px wide, all fully visible at 1024 by 600 | |
+| Hover shows the hover image and grows 4%. Press shows the pressed image. Release outside does not start anything | |
+| Tab-only run: START, POSSESSED, QUIT, Judge Tour, SETTINGS, with a visible amber focus ring and the hover image | |
+| Hand cursor: the fingertip is the click point (hotspot 8,1). The cursor is hidden while walking with pointer lock | |
+| Judge Tour switch shows ON or OFF as text. `?tour=1` opens with it ON | |
+| Data-mode badge: CHECKING first, then LIVE with the network on. CACHED or GHOST when the live call fails. NO DATA when nothing is available. Tooltip shows source and capture time | |
+| Smear: 0.8 s wipe, stepped, with an amber edge and no plain fade. Between START and the loading screen, and between the Prologue and Floor 1 | |
+| START EXORCISM: loading screen, then the Prologue with "Click to enter". Without WebGL: back on the title with a notice | |
+| IS YOUR NETWORK POSSESSED?: placeholder screen, BACK returns | |
+| QUIT: "The Doctor will wait." on black for 2 seconds, then the title. The tab stays open | |
+| Settings dialog: focus moves in, Tab stays inside, Escape closes, focus returns. Sensitivity change applies in the game on the next mouse move | |
+| In the game press Esc: SETTINGS button shows. Click the canvas: it hides | |
+| Subtitles: 2 lines at most, at least 20 px, readable. Off in settings: nothing shows | |
+| Reduce flashing: the setting is saved and the class `fn-reduce-flashing` is on `<html>` | |
+| Reduced motion (OS setting): no title zoom, static loading dots, shorter smear halves | |
+
+### Known issues and open items
+- Missing art: the clay hourglass (loading), `btn-plate-blank.png` and a cracked disabled look. CSS fallbacks are in place. The blank plate is picked up automatically when the file is added to `public/assets/ui/`.
+- The adapters barrel pulls the bundled snapshot data into the main bundle (about 200 kB in a separate chunk). Check the title load time on a slow connection.
+- The in-game HUD frame (floor name, data badge in the corner, heart health) is not part of this spec. The badge and subtitle components are reusable for it.

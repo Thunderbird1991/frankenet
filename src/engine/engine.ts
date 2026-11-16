@@ -11,26 +11,24 @@ import { FLOOR_ORDER, SceneManager, type GoToResult } from './sceneManager';
 import { StopMotionClock } from './stopMotion';
 import { disposeSharedBumpMap } from './clayMaterial';
 import { DebugOverlay, DomDebugSink, attachF3 } from './debugOverlay';
-import { DomFader } from './fader';
+import { DomFader, type Fader } from './fader';
 import { GlbLoader } from './glbLoader';
 import { createGltfParser } from './glbParser';
 import { Controller } from './controller';
 import { HudView } from './hudView';
 import { InteractionSystem } from './interaction';
-import { SensitivityStore, type StorageLike } from './sensitivity';
-
-/** localStorage can throw on access (privacy modes). Returns null in that case. */
-function safeLocalStorage(): StorageLike | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
+import { SensitivityStore } from './sensitivity';
+import { safeLocalStorage } from './storage';
 
 export interface EngineOptions {
   canvas: HTMLCanvasElement;
   floors: Partial<Record<FloorId, () => FloorModule>>;
+  /** Share one store with the UI. Default: the engine makes its own over localStorage. */
+  sensitivity?: SensitivityStore;
+  /** Screen fade for floor transitions. Default: the plain black DomFader. */
+  fader?: Fader;
+  /** Called when WebGL cannot be created. Default: the built-in "WebGL is required" message. */
+  onWebglUnavailable?: () => void;
 }
 
 /** Owns the single requestAnimationFrame loop. */
@@ -66,7 +64,7 @@ export class Engine {
     this.scene.background = new THREE.Color(PALETTE.bruisedPurple);
     this.camera.position.set(0, CONFIG.player.eyeHeight, 0);
 
-    const gl = createWebGLRenderer(opts.canvas);
+    const gl = createWebGLRenderer(opts.canvas, undefined, opts.onWebglUnavailable);
     this.renderer = gl
       ? new Renderer(gl, opts.canvas, {
           onPause: () => {
@@ -80,7 +78,8 @@ export class Engine {
         })
       : null;
 
-    this.fader = this.renderer ? new DomFader() : undefined;
+    // The plain DomFader is only made when no fader was given.
+    this.fader = this.renderer && !opts.fader ? new DomFader() : undefined;
     this.glb = new GlbLoader({
       fetch: (url, init) => fetch(url, init),
       makeParser: createGltfParser,
@@ -95,14 +94,14 @@ export class Engine {
       events: this.events,
       floors: opts.floors,
       glb: this.glb,
-      fader: this.renderer ? this.fader : undefined,
+      fader: opts.fader ?? this.fader,
       precompile: () => this.renderer?.gl.compile(this.scene, this.camera),
       setInputEnabled: (enabled) => this.setEnabled(enabled),
       reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
 
     if (this.renderer) {
-      this.sensitivity = new SensitivityStore(safeLocalStorage());
+      this.sensitivity = opts.sensitivity ?? new SensitivityStore(safeLocalStorage());
       this.controller = new Controller(this.camera, opts.canvas, this.registry, this.sensitivity);
       this.hudView = new HudView();
       this.interaction = new InteractionSystem({

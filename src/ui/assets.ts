@@ -1,0 +1,151 @@
+import { UI_CONFIG } from './config';
+
+export interface ButtonImages {
+  idle: string;
+  hover: string;
+  pressed: string;
+}
+
+/** Asset paths, from public/assets/ASSETS.md. */
+export const ASSETS = Object.freeze({
+  buttons: {
+    start: {
+      idle: '/assets/ui/btn-start.png',
+      hover: '/assets/ui/btn-start-hover.png',
+      pressed: '/assets/ui/btn-start-pressed.png',
+    },
+    possessed: {
+      idle: '/assets/ui/btn-possessed.png',
+      hover: '/assets/ui/btn-possessed-hover.png',
+      pressed: '/assets/ui/btn-possessed-pressed.png',
+    },
+    quit: {
+      idle: '/assets/ui/btn-quit.png',
+      hover: '/assets/ui/btn-quit-hover.png',
+      pressed: '/assets/ui/btn-quit-pressed.png',
+    },
+  },
+  /** Optional. Not in the repo yet. When it loads, plate buttons use it, otherwise CSS draws the plate. */
+  plate: '/assets/ui/btn-plate-blank.png',
+  cursor: '/assets/ui/cursor-hand.png',
+  backdrops: {
+    title: { narrow: '/assets/bg/title-mansion-1280.jpg', wide: '/assets/bg/title-mansion-1920.jpg' },
+    loading: { narrow: '/assets/bg/loading-mansion-1280.jpg', wide: '/assets/bg/loading-mansion-1920.jpg' },
+  },
+} as const);
+
+export type BackdropName = keyof typeof ASSETS.backdrops;
+
+/** The 1280 file below the breakpoint, the 1920 file otherwise. NaN and Infinity give the 1920 file. */
+export function pickBackdrop(widthPx: number, name: BackdropName): string {
+  const b = ASSETS.backdrops[name];
+  return Number.isFinite(widthPx) && widthPx < UI_CONFIG.breakpointPx ? b.narrow : b.wide;
+}
+
+/** Both files and the media query for a `<picture>`, so the browser downloads one file. */
+export function backdropSources(name: BackdropName): { narrow: string; wide: string; narrowMedia: string } {
+  const b = ASSETS.backdrops[name];
+  return { narrow: b.narrow, wide: b.wide, narrowMedia: `(max-width: ${UI_CONFIG.breakpointPx - 1}px)` };
+}
+
+/** CSS `cursor` value for the hand cursor, with the fingertip hotspot. */
+export function cursorCss(): string {
+  const { hotspotX, hotspotY } = UI_CONFIG.cursor;
+  return `url(${ASSETS.cursor}) ${hotspotX} ${hotspotY}, auto`;
+}
+
+/** The files to preload at boot, loading backdrop first. */
+export function bootAssetList(widthPx: number): string[] {
+  const b = ASSETS.buttons;
+  return [
+    pickBackdrop(widthPx, 'loading'),
+    pickBackdrop(widthPx, 'title'),
+    ...Object.values(b.start),
+    ...Object.values(b.possessed),
+    ...Object.values(b.quit),
+    ASSETS.cursor,
+  ];
+}
+
+/** Counts settled assets. A failed asset counts as settled. Each id counts once. */
+export class PreloadCounter {
+  private readonly ids: ReadonlySet<string>;
+  private readonly settledIds = new Set<string>();
+  private readonly failedIds: string[] = [];
+
+  constructor(ids: readonly string[]) {
+    this.ids = new Set(ids);
+  }
+
+  settle(id: string, ok: boolean): void {
+    if (!this.ids.has(id) || this.settledIds.has(id)) return;
+    this.settledIds.add(id);
+    if (!ok) this.failedIds.push(id);
+  }
+
+  get total(): number {
+    return this.ids.size;
+  }
+
+  get settled(): number {
+    return this.settledIds.size;
+  }
+
+  /** 0 to 1. An empty list counts as done. */
+  get progress(): number {
+    return this.ids.size === 0 ? 1 : this.settledIds.size / this.ids.size;
+  }
+
+  get done(): boolean {
+    return this.settledIds.size === this.ids.size;
+  }
+
+  get failed(): readonly string[] {
+    return this.failedIds;
+  }
+}
+
+/** Loads one image through the browser. Rejects on error. Only called at runtime. */
+export function defaultLoadImage(url: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error(`could not load ${url}`));
+    img.src = url;
+  });
+}
+
+/**
+ * Preloads `urls`, the first one before the rest. Never rejects: a failure settles the
+ * asset, logs one warning naming it, and loading continues.
+ */
+export async function preloadAssets(
+  urls: readonly string[],
+  counter: PreloadCounter,
+  loadImage: (url: string) => Promise<void> = defaultLoadImage,
+  onSettle?: () => void,
+): Promise<void> {
+  const one = async (url: string): Promise<void> => {
+    try {
+      await loadImage(url);
+      counter.settle(url, true);
+    } catch {
+      console.warn(`[frankenet] asset not loaded: ${url}`);
+      counter.settle(url, false);
+    }
+    onSettle?.();
+  };
+  const [first, ...rest] = urls;
+  if (first !== undefined) await one(first);
+  await Promise.all(rest.map(one));
+}
+
+/** Probes the optional plate image once. Resolves to its url, or null when it does not load. */
+export async function probePlate(loadImage: (url: string) => Promise<void> = defaultLoadImage): Promise<string | null> {
+  try {
+    await loadImage(ASSETS.plate);
+    return ASSETS.plate;
+  } catch {
+    return null;
+  }
+}

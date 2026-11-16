@@ -1,3 +1,165 @@
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #stage { display: block; width: 100%; height: 100%; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
+
+/* ---- UI kit: shared ---- */
+.fn-ui, .fn-ui * { cursor: var(--fn-cursor, auto); }
+.fn-visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---- Clay button ---- */
+.fn-btn {
+  display: block; width: 100%; margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; text-align: center;
+  cursor: var(--fn-cursor, pointer);
+  -webkit-tap-highlight-color: transparent;
+}
+.fn-btn img { display: block; width: 100%; height: auto; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.fn-btn[data-visual="hover"] { transform: scale(var(--fn-hover-scale, 1.04)); }
+/* The pressed PNG already carries the 5% squash, so there is no extra scale. */
+.fn-btn[data-visual="pressed"] { transform: none; }
+.fn-btn[data-visual="disabled"] { filter: grayscale(1) brightness(0.7); cursor: not-allowed; }
+.fn-btn:focus { outline: none; }
+.fn-btn:focus-visible { outline: 3px solid var(--fn-amber); outline-offset: 4px; border-radius: 12px; }
+
+/* Plate button: drawn with CSS, or with btn-plate-blank.png when that file exists. */
+.fn-btn.fn-plate {
+  width: auto; min-width: 9rem; padding: 0.7rem 1.6rem;
+  background-color: var(--fn-charcoal); background-size: 100% 100%; background-repeat: no-repeat;
+  border: 3px solid var(--fn-amber); border-radius: 14px 18px 12px 16px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
+}
+.fn-plate-label {
+  font-family: var(--fn-font-display); font-size: 1.2rem; letter-spacing: 0.06em; color: var(--fn-amber);
+}
+.fn-btn.fn-plate[data-visual="hover"] { border-color: var(--fn-bone); }
+.fn-btn.fn-plate[data-visual="hover"] .fn-plate-label { color: var(--fn-bone); }
+.fn-btn.fn-plate[data-visual="pressed"] { transform: translateY(3px) scale(0.95); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55); }
+.fn-btn.fn-plate[data-visual="disabled"] { border-style: dashed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fn-btn[data-visual="hover"] { transform: none; }
+}
+
+/* ---- Clay smear (the stop-motion wipe between screens) ---- */
+.fn-smear { position: fixed; inset: 0; z-index: 20; display: none; pointer-events: none; }
+.fn-smear.is-active { display: block; pointer-events: auto; }
+.fn-smear-rim, .fn-smear-clay { position: absolute; inset: 0; }
+.fn-smear-rim { background: var(--fn-amber, #e8a33d); }
+.fn-smear-clay { background: var(--fn-charcoal, #1c1a1f); }
+
+/* ---- Subtitle bar ---- */
+.fn-subtitles {
+  position: fixed; left: 50%; bottom: 6%; transform: translateX(-50%); z-index: 12;
+  box-sizing: border-box; max-width: min(92vw, 60rem); padding: 0.6rem 1.2rem;
+  background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 2px solid var(--fn-amber); border-radius: 12px 16px 10px 14px;
+  font-family: var(--fn-font-body); font-size: 1.25rem; /* 20px or more */ line-height: 1.35; text-align: center;
+  white-space: pre-line; pointer-events: none;
+}
+.fn-subtitles[hidden] { display: none; }
+.fn-subtitles-speaker { color: var(--fn-amber); font-weight: 700; }
+
+/* ---- Data-mode badge (body font, icon plus text) ---- */
+.fn-badge {
+  display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.7rem;
+  background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px;
+  font-family: var(--fn-font-body); font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em;
+}
+.fn-badge-icon { display: inline-flex; }
+.fn-badge[data-kind="live"] { border-color: var(--fn-amber); color: var(--fn-amber); }
+.fn-badge[data-kind="cached"] { border-color: var(--fn-bone); }
+.fn-badge[data-kind="ghost"] { border-style: dashed; }
+.fn-badge[data-kind="checking"], .fn-badge[data-kind="no-data"] { opacity: 0.85; }
+
+/* ---- UI root and screens ---- */
+#ui-root {
+  position: fixed; inset: 0; z-index: 10; pointer-events: none;
+  font-family: var(--fn-font-body); color: var(--fn-bone);
+}
+.fn-screen {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: auto;
+  background: var(--fn-charcoal);
+}
+.fn-backdrop { position: absolute; inset: 0; display: block; overflow: hidden; }
+.fn-backdrop img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; -webkit-user-drag: none; }
+.fn-backdrop.is-missing { background: var(--fn-charcoal); }
+
+/* ---- Loading screen ---- */
+.fn-loading-panel {
+  position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 0.8rem;
+  padding: 1rem 1.8rem; background: var(--fn-charcoal); border: 3px solid var(--fn-amber);
+  border-radius: 14px 18px 12px 16px; max-width: 90vw; text-align: center;
+}
+.fn-loading-status { margin: 0; font-size: 1.1rem; color: var(--fn-bone); }
+/* Stepped at 12 FPS (stop motion). Three clay dots take turns to rise. */
+.fn-dots { display: flex; gap: 0.5rem; height: 1.2rem; align-items: flex-end; }
+.fn-dots span {
+  width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--fn-amber);
+  animation: fn-dot 1.2s steps(12, end) infinite;
+}
+.fn-dots span:nth-child(2) { animation-delay: 0.2s; }
+.fn-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes fn-dot { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.35rem); } }
+@media (prefers-reduced-motion: reduce) { .fn-dots span { animation: none; } }
+
+/* ---- Title screen ---- */
+/* The zoom is stepped at 12 FPS (stop motion). Values come from UI_CONFIG through custom properties. */
+.fn-zoom img { transform-origin: 50% 50%; animation: fn-zoom var(--fn-zoom-seconds, 30s) steps(var(--fn-zoom-steps, 360), end) forwards; }
+@keyframes fn-zoom {
+  from { transform: scale(var(--fn-zoom-from, 1)); }
+  to { transform: scale(var(--fn-zoom-to, 1.02)); }
+}
+@media (prefers-reduced-motion: reduce) { .fn-zoom img { animation: none; } }
+
+.fn-menu {
+  position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1.1rem;
+  width: min(90vw, 480px);
+}
+.fn-menu .fn-btn { margin-inline: auto; }
+.fn-menu .fn-btn.fn-plate { width: auto; }
+.fn-title-badge { position: absolute; top: 1rem; right: 1rem; }
+.fn-title-settings { position: absolute; left: 1rem; bottom: 1rem; }
+.fn-notice {
+  position: absolute; left: 50%; bottom: calc(8% + 0.25rem); transform: translate(-50%, 100%);
+  margin: 0; padding: 0.5rem 1rem; max-width: 90vw; text-align: center;
+  background: var(--fn-charcoal); color: var(--fn-bone); border: 2px solid var(--fn-blood); border-radius: 10px;
+}
+.fn-notice[hidden] { display: none; }
+
+/* Switch: the state shows as the words ON or OFF as well as through the border. */
+.fn-switch { display: inline-flex; align-items: center; gap: 0.8rem; }
+.fn-switch-state {
+  font-family: var(--fn-font-body); font-weight: 700; letter-spacing: 0.08em;
+  color: var(--fn-bone); border: 2px solid var(--fn-bone); border-radius: 8px; padding: 0.05rem 0.5rem;
+}
+.fn-switch[data-checked="true"] .fn-switch-state { color: var(--fn-charcoal); background: var(--fn-amber); border-color: var(--fn-amber); }
+
+/* ---- Panels, placeholder, farewell, settings ---- */
+.fn-panel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1.2rem;
+  box-sizing: border-box; width: min(90vw, 34rem); padding: 1.6rem 1.8rem;
+  background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 3px solid var(--fn-amber); border-radius: 16px 20px 14px 18px; text-align: center;
+}
+.fn-panel-text { margin: 0; font-size: 1.3rem; line-height: 1.4; }
+.fn-panel-title { margin: 0; font-family: var(--fn-font-display); font-size: 1.7rem; color: var(--fn-amber); letter-spacing: 0.06em; }
+.fn-farewell { background: #000; display: flex; align-items: center; justify-content: center; }
+.fn-farewell-text { margin: 0; font-family: var(--fn-font-display); font-size: clamp(1.8rem, 4vw, 3rem); color: var(--fn-bone); }
+
+.fn-modal-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); pointer-events: auto; z-index: 2; }
+.fn-settings .fn-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.8rem; font-size: 1.1rem; }
+.fn-settings input[type="range"] { width: 12rem; accent-color: var(--fn-amber); }
+.fn-settings input[type="range"]:focus-visible { outline: 3px solid var(--fn-amber); outline-offset: 4px; }
+.fn-range-value { min-width: 2.5rem; font-family: var(--fn-font-body); font-weight: 700; }
+
+/* ---- Game overlay ---- */
+.fn-game-overlay { position: absolute; inset: 0; pointer-events: none; }
+.fn-game-overlay .fn-game-settings { position: absolute; right: 1rem; bottom: 1rem; pointer-events: auto; }
+.fn-game-overlay .fn-game-settings[hidden] { display: none; }

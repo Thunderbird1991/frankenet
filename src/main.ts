@@ -1,8 +1,8 @@
-import { Engine } from './engine/engine';
-import { FLOORS } from './floors';
+import { App } from './ui/app';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage');
 if (!canvas) throw new Error('#stage canvas missing from index.html');
 
-const engine = new Engine({ canvas, floors: FLOORS });
-void engine.start('prologue');
+// The engine is created when the player presses START EXORCISM, not here.
+const app = new App({ canvas });
+void app.boot();
