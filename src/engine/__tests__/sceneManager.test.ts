@@ -197,6 +197,89 @@ describe('SceneManager', () => {
     ]);
   });
 
+  it('precompiles the new floor after the mount and before the fade-in', async () => {
+    const log: string[] = [];
+    const tracker = new ResourceTracker();
+    const target = new CountingTarget();
+    const manager = new SceneManager({
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(),
+      clock: new StopMotionClock(),
+      registry: new Registry(),
+      events: new EngineEvents(),
+      dev: false,
+      precompile: () => log.push('compile'),
+      fader: {
+        fadeOut: async () => void log.push('out'),
+        fadeIn: async () => void log.push('in'),
+      },
+      floors: {
+        floor1: () => stubFloor('floor1', recipe, tracker, target, { onMount: () => log.push('mount') }),
+        floor2: () => stubFloor('floor2', recipe, tracker, target, { onMount: () => log.push('mount') }),
+      },
+    });
+    await manager.goTo('floor1');
+    log.length = 0;
+    await manager.startExitTransition();
+    expect(log).toEqual(['out', 'mount', 'compile', 'in']);
+  });
+
+  it('starts glb loading after a mount and cancels it before the floor is disposed', async () => {
+    const log: string[] = [];
+    const tracker = new ResourceTracker();
+    const target = new CountingTarget();
+    const manager = new SceneManager({
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(),
+      clock: new StopMotionClock(),
+      registry: new Registry(),
+      events: new EngineEvents(),
+      dev: false,
+      glb: {
+        register: () => log.push('register'),
+        loadFloor: () => log.push('load'),
+        cancelAll: () => log.push('cancel'),
+      },
+      floors: {
+        prologue: () => stubFloor('prologue', recipe, tracker, target, { onMount: (ctx) => ctx.glb.register({ name: 'x', object: new THREE.Object3D(), hero: false }) }),
+        floor1: () => stubFloor('floor1', recipe, tracker, target),
+        floor2: () =>
+          stubFloor('floor2', recipe, tracker, target, { throwOnMount: true }),
+      },
+    });
+    await manager.goTo('prologue');
+    expect(log).toEqual(['cancel', 'register', 'load']); // the first cancel is the dispose of "nothing"
+    log.length = 0;
+    await manager.goTo('floor1');
+    expect(log).toEqual(['cancel', 'load']);
+    log.length = 0;
+    await manager.goTo('floor2'); // mount throws, floor1 is remounted
+    expect(log.filter((l) => l === 'load').length).toBe(1);
+    expect(log[0]).toBe('cancel');
+  });
+
+  it('a failing precompile does not fail the mount', async () => {
+    const tracker = new ResourceTracker();
+    const target = new CountingTarget();
+    const logged: string[] = [];
+    const manager = new SceneManager({
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(),
+      clock: new StopMotionClock(),
+      registry: new Registry(),
+      events: new EngineEvents(),
+      dev: false,
+      log: (m) => logged.push(m),
+      precompile: () => {
+        throw new Error('no gl');
+      },
+      floors: { prologue: () => stubFloor('prologue', recipe, tracker, target) },
+    });
+    expect((await manager.goTo('prologue')).ok).toBe(true);
+    expect(manager.current).toBe('prologue');
+    expect(logged.some((m) => m.includes('no gl'))).toBe(true);
+  });
+
   it('a locked exit door does not start a transition, and the finale has no next floor', async () => {
     const { manager } = build();
     await manager.goTo('finale');

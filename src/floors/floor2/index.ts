@@ -58,7 +58,7 @@ export function createFloor2(): FloorModule {
       b.registerLayoutBasics(layout);
 
       for (const spec of layout.props) {
-        if (spec.kind === 'door') b.door(spec, c.door, { exit: false });
+        if (spec.kind === 'door') b.door(spec, c.door, { exit: true, zone: 'finale-door-zone' });
         else if (spec.name === 'planchette') planchette = b.block(spec, c.planchette).mesh;
         else if (spec.name.startsWith('tarot')) b.block(spec, c.tarot);
         else if (spec.name.startsWith('candle')) b.block(spec, c.candle);

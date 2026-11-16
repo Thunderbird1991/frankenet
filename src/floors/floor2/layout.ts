@@ -114,6 +114,13 @@ const zones: ZoneSpec[] = [
     center: [0, TABLE_SIZE[1] / 2, 0],
     size: [TABLE_SIZE[0] + 2 * ZONE_MARGIN, TABLE_SIZE[1], TABLE_SIZE[2] + 2 * ZONE_MARGIN],
   },
+  {
+    // In front of the finale door. Entering it while the door is unlocked starts the
+    // transition to the Finale.
+    name: 'finale-door-zone',
+    center: [3, 1, -3.8],
+    size: [2.4, 2, 2],
+  },
 ];
 
 export const FLOOR2_LAYOUT: FloorLayout = {

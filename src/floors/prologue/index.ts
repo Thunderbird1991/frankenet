@@ -19,7 +19,7 @@ export function createPrologueFloor(): FloorModule {
       b.registerLayoutBasics(layout);
 
       for (const spec of layout.props) {
-        if (spec.kind === 'door') b.door(spec, c.door, { exit: false });
+        if (spec.kind === 'door') b.door(spec, c.door, { exit: true, zone: 'crypt-door-zone' });
         else b.block(spec, c.machine);
       }
 

@@ -7,10 +7,13 @@ import { clampDelta } from './movement';
 import { PALETTE } from './palette';
 import { Registry } from './registry';
 import { createWebGLRenderer, Renderer } from './renderer';
-import { SceneManager, type GoToResult } from './sceneManager';
+import { FLOOR_ORDER, SceneManager, type GoToResult } from './sceneManager';
 import { StopMotionClock } from './stopMotion';
 import { disposeSharedBumpMap } from './clayMaterial';
+import { DebugOverlay, DomDebugSink, attachF3 } from './debugOverlay';
 import { DomFader } from './fader';
+import { GlbLoader } from './glbLoader';
+import { createGltfParser } from './glbParser';
 import { Controller } from './controller';
 import { HudView } from './hudView';
 import { InteractionSystem } from './interaction';
@@ -40,6 +43,8 @@ export class Engine {
   readonly sceneManager: SceneManager;
   readonly renderer: Renderer | null;
   private readonly fader: DomFader | undefined;
+  private readonly glb: GlbLoader;
+  private debugSink: DomDebugSink | null = null;
   sensitivity: SensitivityStore | null = null;
   controller: Controller | null = null;
   private hudView: HudView | null = null;
@@ -76,6 +81,12 @@ export class Engine {
       : null;
 
     this.fader = this.renderer ? new DomFader() : undefined;
+    this.glb = new GlbLoader({
+      fetch: (url, init) => fetch(url, init),
+      makeParser: createGltfParser,
+      warn: (msg) => console.warn(msg),
+      registry: this.registry,
+    });
     this.sceneManager = new SceneManager({
       scene: this.scene,
       camera: this.camera,
@@ -83,7 +94,9 @@ export class Engine {
       registry: this.registry,
       events: this.events,
       floors: opts.floors,
+      glb: this.glb,
       fader: this.renderer ? this.fader : undefined,
+      precompile: () => this.renderer?.gl.compile(this.scene, this.camera),
       setInputEnabled: (enabled) => this.setEnabled(enabled),
       reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
@@ -100,6 +113,29 @@ export class Engine {
         isLocked: () => this.controller?.isLocked ?? false,
         isEnabled: () => this.controller?.isEnabled ?? false,
       });
+      const gl = this.renderer.gl;
+      this.debugSink = new DomDebugSink(document, {
+        floors: FLOOR_ORDER,
+        onGoTo: (id) => void this.goTo(id),
+        onUnlockAll: () => this.sceneManager.unlockAllDoors(),
+      });
+      const debug = new DebugOverlay(
+        {
+          // Read after render, so the numbers belong to the frame just drawn.
+          stats: () => ({
+            calls: gl.info.render.calls,
+            triangles: gl.info.render.triangles,
+            geometries: gl.info.memory.geometries,
+            textures: gl.info.memory.textures,
+          }),
+          floorId: () => this.sceneManager.current,
+          counts: () => this.registry.counts(),
+        },
+        this.debugSink,
+      );
+      this.removers.push(attachF3(document, debug));
+      this.debugUpdate = (dtRaw, nowMs) => debug.update(dtRaw, nowMs);
+
       const controller = this.controller;
       const interaction = this.interaction;
       this.controllerUpdate = (dt) => controller.update(dt);
@@ -147,7 +183,9 @@ export class Engine {
     this.interaction?.dispose();
     this.controller?.dispose();
     this.hudView?.dispose();
+    this.debugSink?.dispose();
     this.sceneManager.dispose();
+    this.glb.dispose();
     this.fader?.dispose();
     disposeSharedBumpMap();
     this.renderer?.dispose();

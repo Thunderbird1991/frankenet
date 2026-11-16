@@ -10,7 +10,10 @@
     "node": ">=22"
   },
   "scripts": {
+    "copy:draco": "node scripts/copy-draco.mjs",
+    "predev": "npm run copy:draco",
     "dev": "vite",
+    "prebuild": "npm run copy:draco",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

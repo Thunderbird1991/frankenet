@@ -68,9 +68,8 @@ describe('Prologue layout', () => {
     for (const c of allColliders(L)) {
       expect(circleOverlapsBox(sx, sz, CONFIG.player.radius, c)).toBe(false);
     }
-    // The spawn is not inside the machine zone, so it does not fire trigger-enter at start.
-    const zone = L.zones[0];
-    if (zone) {
+    // The spawn is in no zone, so no trigger-enter fires at start.
+    for (const zone of L.zones) {
       const b = zoneBounds(zone);
       expect(sx >= b.minX && sx <= b.maxX && sz >= b.minZ && sz <= b.maxZ).toBe(false);
     }

@@ -71,8 +71,10 @@ describe('Floor 2 layout', () => {
     expect(L.spawn.yaw).toBe(0);
     expect(sz).toBeGreaterThan(0);
     for (const c of allColliders(L)) expect(circleOverlapsBox(sx, sz, CONFIG.player.radius, c)).toBe(false);
-    const zb = zoneBounds(L.zones[0]!);
-    expect(sx >= zb.minX && sx <= zb.maxX && sz >= zb.minZ && sz <= zb.maxZ).toBe(false);
+    for (const z of L.zones) {
+      const zb = zoneBounds(z);
+      expect(sx >= zb.minX && sx <= zb.maxX && sz >= zb.minZ && sz <= zb.maxZ).toBe(false);
+    }
   });
 });
 

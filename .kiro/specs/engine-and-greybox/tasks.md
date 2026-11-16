@@ -288,64 +288,64 @@ Rules that apply to every task:
 - [x] 9. Checkpoint - Ensure all tests pass
   - Run `npm run typecheck` and `npm test`. Ask the user if questions arise.
 
-- [ ] 10. GLB loader and Draco decoder copy
-  - [ ] 10.1 Add the Draco decoder copy script
+- [x] 10. GLB loader and Draco decoder copy
+  - [x] 10.1 Add the Draco decoder copy script
     - `scripts/copy-draco.mjs`: copies the decoder files from `node_modules/three/examples/jsm/libs/draco/gltf/` to `public/draco/`, creates the folder, fails with a clear message if the source is missing
     - `package.json`: add `copy:draco`, and `predev` and `prebuild` entries that run it. Add `public/draco/` to `.gitignore`
     - _Requirements: 12.1, 12.15_
 
-  - [ ] 10.2 Implement the GlbLoader
+  - [x] 10.2 Implement the GlbLoader
     - `src/engine/glbLoader.ts`: `isGlb` magic check, injected `fetch`, `makeParser` and `warn`, lazy `DRACOLoader` on the first request, queue limited to `CONFIG.glb.maxConcurrent`, only the mounted floor's props requested, one warning per failed prop (404, fetch error, HTML 200, parse error), `swap(propName, object3d)` fitting into the placeholder bounding box, non-clay materials replaced by clay materials keeping `map`, `castShadow` only for hero props, placeholder geometry disposed, registry entries kept, `cancelAll()` aborts and disposes late results
     - _Requirements: 12.1 to 12.14_
 
-  - [ ]* 10.3 Write property test for non-GLB bytes
+  - [x]* 10.3 Write property test for non-GLB bytes
     - **Property 20: Non-GLB bytes never replace a placeholder**
     - File: `src/engine/__tests__/glbLoader.test.ts`
     - **Validates: Requirements 12.7, 12.8**
 
-  - [ ]* 10.4 Write example tests for the GlbLoader
+  - [x]* 10.4 Write example tests for the GlbLoader
     - Swap keeps position, rotation and registrations; missing file and HTML 200 keep the block with one warning; abort on dispose never adds the model; concurrency never exceeds 2; `castShadow` only for hero props; replaced materials keep the base colour map; model resources disposed with the floor
     - _Requirements: 12.5, 12.6, 12.7, 12.9, 12.10, 12.11, 12.12, 12.13, 12.14_
 
-  - [ ] 10.5 Wire the GlbLoader into mount and dispose
+  - [x] 10.5 Wire the GlbLoader into mount and dispose
     - Replace the no-op `glb` in `SceneManager`: start `loadFloor` after a floor mounts, `cancelAll` before dispose; floors' block builder registers placeholders; the Engine builds the loader with real `fetch` and a parser that creates `GLTFLoader` and `DRACOLoader` on first use with `CONFIG.glb.dracoPath`
     - With no `.glb` files present the greybox still shows with only the per-prop warnings
     - _Requirements: 12.2, 12.3, 12.4, 12.16_
 
-- [ ] 11. Debug overlay
-  - [ ] 11.1 Implement the DebugOverlay
+- [x] 11. Debug overlay
+  - [x] 11.1 Implement the DebugOverlay
     - `src/engine/debugOverlay.ts`: `FpsAverager` over `CONFIG.debug.fpsWindow` frames, `DebugOverlay` hidden at start, F3 toggle with `preventDefault` and no pointer lock change, `update` returns on its first line while hidden, text rewritten at most `CONFIG.debug.updateHz` times per second, shows FPS, draw calls, triangles, geometries, textures, floor id and registry counts, `LOW` marker below `CONFIG.debug.lowFps`, `pointer-events: none` on the text region, dev-only buttons for the four floors and `unlockAllDoors()` behind `import.meta.env.DEV`, no telemetry values or provenance badges
     - _Requirements: 13.1 to 13.12_
 
-  - [ ]* 11.2 Write tests for the DebugOverlay logic
+  - [x]* 11.2 Write tests for the DebugOverlay logic
     - `FpsAverager` averages the last window of frames, throttle gives at most the configured updates per second, hidden state performs no formatting call, `LOW` marker appears below the threshold
     - File: `src/engine/__tests__/debugOverlay.test.ts`
     - _Requirements: 13.3, 13.4, 13.6, 13.7_
 
-  - [ ] 11.3 Wire the DebugOverlay into the engine
+  - [x] 11.3 Wire the DebugOverlay into the engine
     - Call `debug.update(dtRaw, now)` last in the loop, report floor id from `SceneManager`, feed `renderer.info` and `registry.counts()`, hook floor jump buttons to `goTo` and the unlock button to `unlockAllDoors()`
     - _Requirements: 2.2, 13.3, 13.5, 13.8, 13.9, 11.7_
 
-- [ ] 12. Performance and leak checks, then docs
-  - [ ]* 12.1 Write source rule tests
+- [x] 12. Performance and leak checks, then docs
+  - [x]* 12.1 Write source rule tests
     - File: `src/engine/__tests__/sourceRules.test.ts`. No `Math.random` in `src/engine/` and `src/floors/` outside lines commented as clay grain; no `any`; prompts come from `strings.ts`; `npm run typecheck` equivalent (`tsc --noEmit`) passes under strict mode
     - _Requirements: 15.1, 15.3, 16.10_
 
-  - [ ]* 12.2 Write leak test over the four real floors
+  - [x]* 12.2 Write leak test over the four real floors
     - Mount and dispose each real floor with a tracking `FloorScope` and a stub ctx, 20 or more `goTo` calls in a fixed order, then assert tracked geometry, material and texture counts equal a single fresh mount of the final floor and every created resource was disposed once, including GLB models swapped in through `swap`
     - File: `src/floors/__tests__/floors.leak.test.ts`
     - _Requirements: 2.3, 2.6, 2.7, 12.10, 16.6_
 
-  - [ ]* 12.3 Write performance budget tests
+  - [x]* 12.3 Write performance budget tests
     - File: `src/floors/__tests__/floors.budget.test.ts`. For each floor, count renderable draw units (non-instanced meshes plus instanced meshes) and assert they are at most `CONFIG.perf.maxDrawCalls`, Floor 1 at most 60; distinct textures per floor at most `CONFIG.perf.maxTexturesPerFloor`; triangle estimate at most `CONFIG.perf.maxTriangles`; only hero props have `castShadow`; instanced groups exist for candles, hanging cables, lanterns and racks
     - _Requirements: 1.3, 8.11, 14.1, 14.2, 14.3, 14.4, 14.6_
 
-  - [ ] 12.4 Record notes in `docs/PROGRESS.md`
+  - [x] 12.4 Record notes in `docs/PROGRESS.md`
     - Add an engine-and-greybox section: what was built, decisions D1 to D4, the design differences listed in design section 1.2, and the manual check list (pointer lock, crosshair hides on `Esc` and returns, walk all four floors, F3 overlay, draw calls and triangles per floor, the 10 second walk at 58 FPS or above on a Mid_Range_Laptop, resize, tab hide and resume, dropping a `.glb` into `public/assets/props/`). Leave the measured results blank for the human to fill in
     - Note the open item: the later Finale spec replaces the `exorcism-lever` `game-complete` stub with the real exorcism
     - _Requirements: 14.5, 16.11_
 
-- [ ] 13. Final checkpoint - Ensure all tests pass
+- [x] 13. Final checkpoint - Ensure all tests pass
   - Run `npm run typecheck`, `npm test` and `npm run build`. Ask the user if questions arise.
 
 ## Notes

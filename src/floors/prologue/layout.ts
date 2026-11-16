@@ -55,6 +55,13 @@ const zones: ZoneSpec[] = [
     center: [0, MACHINE_SIZE[1] / 2, 0],
     size: [MACHINE_SIZE[0] + 2 * ZONE_MARGIN, MACHINE_SIZE[1], MACHINE_SIZE[2] + 2 * ZONE_MARGIN],
   },
+  {
+    // In front of the crypt door, reachable by the player. Entering it while the door is
+    // unlocked starts the transition to Floor 1.
+    name: 'crypt-door-zone',
+    center: [3, 1, -2.8],
+    size: [2, 2, 2],
+  },
 ];
 
 const candleStubs: InstancedItem[] = CANDLE_FLAMES.map((f) => ({

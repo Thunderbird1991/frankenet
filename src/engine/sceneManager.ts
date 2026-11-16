@@ -23,6 +23,7 @@ export function isFloorId(id: string): id is FloorId {
   return (FLOOR_ORDER as readonly string[]).includes(id);
 }
 
+/** Used when no GlbLoader is injected (tests). The Engine passes the real one. */
 export const noopGlb = (): GlbLike => ({ register() {}, loadFloor() {}, cancelAll() {} });
 
 export interface SceneManagerDeps {
@@ -41,6 +42,12 @@ export interface SceneManagerDeps {
   /** Blocks or allows player input. Called with false for the whole exit transition. */
   setInputEnabled?: (enabled: boolean) => void;
   reducedMotion?: boolean;
+  /**
+   * Compiles the shaders of the freshly mounted floor (renderer.compile). Runs right after a
+   * successful mount, so during an exit transition it happens before the fade-in and the
+   * first visible frame does not stall.
+   */
+  precompile?: () => void;
   /** Called after a floor is mounted (debug overlay floor id). */
   onFloorChange?: (id: FloorId | null) => void;
   /** Development builds log slow mounts. */
@@ -250,6 +257,7 @@ export class SceneManager {
       scope.disposeAll();
       rig.dispose();
       this.deps.registry.clear();
+      this.glb.cancelAll(); // forget placeholders the failed mount registered
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
 
@@ -259,6 +267,16 @@ export class SceneManager {
     this.currentId = id;
     this.placeCamera(floor);
     this.deps.onFloorChange?.(id);
+
+    try {
+      this.deps.precompile?.();
+    } catch (err) {
+      // A failed precompile only costs a first-frame stall. The floor is still mounted.
+      this.log(`[frankenet] shader precompile failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    // Only the props of this floor are requested, after it is mounted.
+    this.glb.loadFloor();
 
     const ms = this.now() - start;
     if (this.dev && ms > CONFIG.perf.slowMountMs) {

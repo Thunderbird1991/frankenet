@@ -40,7 +40,8 @@ export function createFinale(): FloorModule {
       }
 
       // The chest sits on the monster and carries the pulse. It is decoration, not a prop.
-      chest = b.visualBox('monster-chest', CHEST_POS, CHEST_SIZE, c.chest, true);
+      // It does not cast a shadow itself: only hero props do, and the monster already does.
+      chest = b.visualBox('monster-chest', CHEST_POS, CHEST_SIZE, c.chest, false);
 
       // Racks and their cables: two InstancedMeshes, each with one shared geometry.
       const unit = ctx.scope.geometry(new THREE.BoxGeometry(1, 1, 1));

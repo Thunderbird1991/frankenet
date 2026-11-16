@@ -147,3 +147,6 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Draco decoder files, copied from three by `npm run copy:draco`
+public/draco/
