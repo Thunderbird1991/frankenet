@@ -26,85 +26,85 @@ Test marking. Only the network-accuracy and RPKI tests are required: design Prop
 ## Tasks
 
 - [ ] 1. Foundation: config, strings, Token_Guard, wording scan
-  - [ ] 1.1 Create the Finale config
+  - [x] 1.1 Create the Finale config
     - `src/floors/finale/config.ts`: frozen `FINALE_CONFIG` as in design section 3.1 with every number. There is no `calmSeconds` key (design F23). The calm keys are `calm: { minSeconds: 8, explainAtSeconds: 0, notLiveRateLineAtSeconds: 5 }` (design F26). Then `finder` (deadline 30, call interval 1, `maxInFlight` 4, `queueSize` 64, `maxConsecutiveFailures` 5, `liveWaitSeconds` 5, `callTimeoutMs`), `rate` (window 5, sample every 1), `pulse` (amplitude 0.06, `holdSteps` 3, `idleSeconds` 2), `glow`, `lever.holdSeconds` 2, `exorcism.seconds` 2, `strap`, `badEnding.lightsOutSeconds` 2, `dawn` (letter 0.5, cues 0/6/15/22, sign, ticker capacity), `tour` offsets (grimoire 3, choose 8, close 8.5, hold 9, autopsy by 25, `dawnScale` 0.5), `rank` thresholds, `trace`, `maxMistakesPerAttempt` 3
     - Export the config type pieces (`FinderConfig`, `RankConfig`, `GlowConfig`) used by later modules
     - The requirement literals of 18.6 (`calm.minSeconds` 8, `finder.deadlineSeconds` 30, `finder.callIntervalSeconds` 1, `lever.holdSeconds` 2, `maxMistakesPerAttempt` 3, and no `calmSeconds` key) are asserted in the required tests that use them: 2.12 (30 s, 1 call per second), 6.11 (8 s, 30 s, no `calmSeconds`), 6.10 (4 pulses per second) and 6.9 (2 s hold, 3 Mistakes)
     - _Requirements: 1.4, 1.5, 18.6, 2.3, 2.4, 3.1, 4.5, 4.7, 4.8, 4.9, 4.10, 4.16, 6.6, 9.2, 10.1, 11.3, 12.4, 13.2_
 
-  - [ ] 1.2 Create format helpers, Doctor lines and the Token_Guard
+  - [x] 1.2 Create format helpers, Doctor lines and the Token_Guard
     - `src/floors/finale/format.ts`: `DoctorLine` and `TokenKind` types, `formatAsn` (null unless a non-negative integer up to 4 294 967 295), `formatLength`, `formatRunTime(ms)` (`m:ss`, unpadded minutes that may exceed 59, `0:00` for negative or non-finite input), `causeWords(cause)`, and `fillTemplate(line, values)` returning the fallback when any declared token is missing, `undefined`, `null`, `NaN`, not finite, not the right kind or an empty string, or when braces remain
     - `src/floors/finale/strings.ts`: `DOCTOR_LINES` (every line of the design table in section 3.14 with its fallback), `FINALE_TEXT` (HUD alert, `CACHED` tag, `ROUTE REJECTED BY ROV`, hold bar label, Grimoire titles and labels, `ROA not reported`, `and {n} more`, `cause not reported`, `Correct answer`, seals, buttons, unavailable text, Autopsy labels, `SKIP`, the Grimoire footer), `PHASE_ANNOUNCEMENTS`. Fallbacks have no digit and no brace
     - _Requirements: 3.5, 3.6, 6.7, 6.8, 7.6, 7.7, 7.8, 7.9, 7.10, 9.8, 9.9, 9.10, 10.3, 11.2, 11.3, 11.4, 11.7, 12.2, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 17.5_
 
-  - [ ] 1.3 Write the Token_Guard test (required, test i)
+  - [x] 1.3 Write the Token_Guard test (required, test i)
     - **Property 9: Token guard**
     - File: `src/floors/finale/__tests__/tokenGuard.pbt.test.ts`. Token values come from a real Possession-shaped source (the real fixtures and captures); the generator removes or corrupts tokens (`undefined`, `null`, `NaN`, `Infinity`, empty string, wrong type). Include the check that every fallback has no digit and no brace
     - **Validates: Requirements 14.2, 14.3, 14.5, 6.8, 9.8**
 
-  - [ ] 1.4 Write the terminology and wording scan (required, test k)
+  - [x] 1.4 Write the terminology and wording scan (required, test k)
     - **Property 11: Terminology and wording**
     - File: `src/floors/finale/__tests__/terminology.test.ts`. Scans every string in `src/floors/finale/strings.ts` and the string literals of `src/ui/finale/` when the folder exists. Checks: no `Sealed` or `Valid` next to an Invalid state, the cause phrase next to every Invalid or Cursed statement (except the listed exceptions), nothing says a router, router config or ROV creates a ROA, the footer says the prefix holder creates a ROA at the registry portal and routers perform ROV, no `BGP hijack` or `BGP route leak` in Doctor lines or fallbacks, `ROUTE REJECTED BY ROV` present, `ORIGIN VALIDATED` and `(SEALED)` absent, Doctor line text only in `strings.ts`
     - **Validates: Requirements 7.6, 7.7, 7.8, 7.9, 7.10, 9.9, 9.10, 14.4, 14.8**
 
 - [ ] 2. Data logic (pure)
-  - [ ] 2.1 Export the adapter helpers the Finale needs
+  - [x] 2.1 Export the adapter helpers the Finale needs
     - `src/adapters/index.ts`: also export `createRisLiveStream`, `parseRisUpdate`, `PULSE_INTERVAL_MS`, `RIS_LIVE_SOURCE`, `RIS_SAMPLE_SNAPSHOT_NAME`, the types `RisLiveStream`, `RisPulse`, `RisUpdate`, `RisStatus`, `RisLiveStats`, and `parseRpkiValidation`, `isIsoUtc` and the type `BundledLoader`. No behaviour change
     - _Requirements: 17.8_
 
-  - [ ] 2.2 Implement the update-rate meter
+  - [x] 2.2 Implement the update-rate meter
     - `src/floors/finale/rateMeter.ts`: `RateSample`, `updatesPerMinute(a, b, windowSeconds)` (null unless both ends are `live` with the same reconnect count, `Math.round(delta * 60 / seconds)`, at least 0), `UpdateRateMeter` with `sample` and `value` as in design section 3.4
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-  - [ ] 2.3 Write the rate meter test (required, test b)
+  - [x] 2.3 Write the rate meter test (required, test b)
     - **Property 2: Honest updates per minute**
     - File: `src/floors/finale/__tests__/rateMeter.pbt.test.ts`. `received` counts come from frame offsets of the real RIS fixture; statuses and timing vary
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4**
 
-  - [ ] 2.4 Implement the data ledger and the stream badge mapping
+  - [x] 2.4 Implement the data ledger and the stream badge mapping
     - `src/floors/finale/ledger.ts`: `LedgerEntry`, `DataLedger` (`add` rejects an empty source or a `capturedAt` that is not ISO 8601 UTC, one entry per `source`, newest `capturedAt` wins, ties keep the earlier, `entries`, `clear`), `ledgerEntryOf(provenance)`
     - `src/ui/dataMode.ts`: `BadgeState` `no-data` gets `detail?: string`, and `badgeDescription` appends it. Existing callers unchanged
     - `src/ui/finale/streamBadge.ts`: pure `streamBadgeState({ hasPulse, status, provenance, lastError })`: `checking` before a pulse, `no-data` with `detail` for replay with no pulse and a `lastError`, otherwise the mode from `toDataMode` with the provenance
     - _Requirements: 3.7, 3.8, 3.9, 3.10, 12.6, 12.7_
 
-  - [ ] 2.5 Write the provenance and ledger test (required, test a)
+  - [x] 2.5 Write the provenance and ledger test (required, test a)
     - **Property 1: Provenance badges and ledger entries**
     - Files: `src/floors/finale/__tests__/ledger.pbt.test.ts` and `src/ui/__tests__/finaleStreamBadge.pbt.test.ts`. Provenance `source` and `capturedAt` values come from the real fixtures and captures; the badge label and order vary
     - **Validates: Requirements 3.7, 3.8, 3.10, 12.6, 12.7**
 
-  - [ ] 2.6 Implement the Possession model, cause judging and Grimoire pages
+  - [x] 2.6 Implement the Possession model, cause judging and Grimoire pages
     - `src/floors/finale/possession.ts`: `Possession`, `CauseChoice`, `buildPossession` (null unless Invalid, ASN equals `originAsn`, and the announced list holds the prefix), `causeOfChoice`, `judgeCause` (`unspecified` accepts both choices, no derivation from lengths or ASNs), the ROA choice rule, `GrimoirePages` and `grimoirePages(p)` that only copies and formats fields
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 8.8, 8.9, 8.10, 8.11, 8.12, 8.13, 8.14, 8.16_
 
-  - [ ] 2.7 Write the cause judging test (required, test g)
+  - [x] 2.7 Write the cause judging test (required, test g)
     - **Property 7: Cause judging**
     - File: `src/floors/finale/__tests__/cause.pbt.test.ts`. Uses the real Invalid fixtures and captures; assigns each of the three `InvalidCause` values and both choices. Checks that `causeWords` returns the three phrases
     - **Validates: Requirements 7.1, 7.2, 7.3, 7.4, 7.5, 7.6**
 
-  - [ ] 2.8 Write the Grimoire page content test (required, test h)
+  - [x] 2.8 Write the Grimoire page content test (required, test h)
     - **Property 8: Grimoire page content equals the data**
     - File: `src/floors/finale/__tests__/grimoire.pbt.test.ts`. Reorders, truncates or empties the real ROA list (structure only). Checks every displayed value against a formatted datum, the ROA choice rule, `moreCount`, `notReported`, and each page's own provenance
     - **Validates: Requirements 8.8, 8.9, 8.10, 8.11, 8.12, 8.13, 8.14, 8.16**
 
-  - [ ] 2.9 Implement the Candidate_Rules module and the queue
+  - [x] 2.9 Implement the Candidate_Rules module and the queue
     - `src/floors/finale/candidateRules.ts` (design 3.5, F24): imports `parseCidr` and `isGloballyRoutable` directly from `src/adapters/normalize/` with the repo's normal extensionless relative imports (both Vite and `tsx` resolve them). Exports `CANDIDATE_RULES` (non-empty description string), `CandidateSource`, `CandidateCore`, `extractCandidates(update)` (empty for `originAsn === null`, skips prefixes whose address part `isGloballyRoutable` rejects, ignores withdrawn prefixes, key `${asn}|${prefix}`) and the generic `CandidateQueue<T extends { key: string }>` (capacity argument, duplicate keys refused including keys already taken, oldest dropped when full, `take()` newest first and each entry at most once)
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 5.1_
 
-  - [ ] 2.10 Write the candidate extraction test (required, test c)
+  - [x] 2.10 Write the candidate extraction test (required, test c)
     - **Property 3: Candidate extraction**
     - File: `src/floors/finale/__tests__/candidateRules.pbt.test.ts`. Imports `extractCandidates` and `CandidateQueue` from `candidateRules.ts`. Real RIS fixture updates (including AS_SET paths and withdrawal-only updates) in any order and repetition. Also an example check that `CANDIDATE_RULES` is non-empty. The scan of `scripts/capture-invalid.ts` is added in task 3.5, after the script exists
     - **Validates: Requirements 4.2, 4.3, 4.4, 4.5, 5.1**
 
-  - [ ] 2.11 Implement the Possession_Finder
+  - [x] 2.11 Implement the Possession_Finder
     - `src/floors/finale/finder.ts`: `PossessionFinder` as in design section 3.5, built on `CandidateQueue<FinderCandidate>` and `extractCandidates` from `candidateRules.ts`: `start`, `offer` (LIVE_STREAM only), `setStreamStatus`, `tick`, `stop`, a generation number so late results are ignored, at most one call started per tick and one per `callIntervalSeconds`, `maxInFlight`, the deadline abort at exactly `start + deadlineSeconds * 1000`, the `no-live` give up after `liveWaitSeconds`, `maxConsecutiveFailures`, acceptance only for `Invalid` with `LIVE_STREAM` and matching ASN and prefix, exactly one `onSettled` report (`accepted` or `gave-up` with reason `deadline`, `failures` or `no-live`), called synchronously from `tick` or from the call completion. RPKI call: `getRpkiValidation({ asn, prefix }, { preferLive: true, initiator: 'floor', timeoutMs, signal })` through an injected `RpkiPort`
     - _Requirements: 4.1, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 1.5_
 
-  - [ ] 2.12 Write the finder rate limit and deadline test (required, test d, finder part)
+  - [x] 2.12 Write the finder rate limit and deadline test (required, test d, finder part)
     - **Property 4: Finder rate limit, deadline and possession start time**
     - File: `src/floors/finale/__tests__/finder.rate.pbt.test.ts`. Fake clock, fake `RpkiPort` that never returns an accepted result. Checks the call spacing, `maxInFlight`, no call at or after the deadline, abort of in-flight calls, and `gave-up` reported exactly once at exactly `start + 30 000 ms` (tolerance 0). Also: 5 consecutive failures report `gave-up` (`failures`) at the moment of the fifth failure, a stream that is not `live` within 5 s reports `gave-up` (`no-live`) at 5 s with no call started, and an accepted result is reported at the moment it is confirmed, never later. Asserts the literals 1 call per second and 30 seconds. The controller part of this property is task 6.11
     - **Validates: Requirements 4.7, 4.8, 4.9, 4.10, 4.16, 4.17, 1.5**
 
-  - [ ] 2.13 Write the finder acceptance test (required, test e)
+  - [x] 2.13 Write the finder acceptance test (required, test e)
     - **Property 5: The finder accepts only RFC 6811 Invalid with LIVE_STREAM**
     - File: `src/floors/finale/__tests__/finder.accept.pbt.test.ts`. The fake port returns the real Valid, NotFound, invalid_asn and invalid_length fixtures for the fixture's own query pair, with any badge attached, plus rejected calls and thrown errors
     - **Validates: Requirements 4.1, 4.9, 4.11, 4.12, 4.14**
@@ -119,11 +119,11 @@ Test marking. Only the network-accuracy and RPKI tests are required: design Prop
     - **Validates: Requirements 3.5, 3.6, 1.4, 14.6, 14.10**
 
 - [ ] 3. Bundled real snapshots and the capture script
-  - [ ] 3.1 Implement snapshot validation and loading
+  - [x] 3.1 Implement snapshot validation and loading
     - `src/floors/finale/snapshot.ts`: `PossessionSnapshot`, `POSSESSION_SNAPSHOT_NAMES`, `validatePossessionSnapshot(file)` (provenance, ISO `capturedAt`, `source`, `raw.rpki` parsed by `parseRpkiValidation` with state `Invalid`, `raw.ris.frame` parsed by `parseRisUpdate` with the prefix announced and `originAsn` equal to the ASN), `loadPossessionSnapshots(bundled)` (skips invalid files, a rejecting loader gives an empty list), deterministic `chooseSnapshot(valid, lastCause)`. Provenance keeps each file's own `capturedAt`
     - _Requirements: 5.6, 5.7, 5.8, 5.9, 5.10_
 
-  - [ ] 3.2 Write the capture script
+  - [x] 3.2 Write the capture script
     - Step 1, add tsx and make `npx tsx scripts/capture-invalid.ts` start (design F27). Run `npm install -D tsx` (the only command that touches dependencies; the workflow rule limits the terminal to npm, npx, node and a few git commands). Create a minimal `scripts/capture-invalid.ts` that only prints a line, run `npx tsx scripts/capture-invalid.ts`, and check that it starts. If `tsx` cannot be installed or cannot run, STOP and ask the user. There is no fallback (no loader, no Vite server, no `.mjs` copy of the rules)
     - `package.json`: `tsx` as a devDependency, and the script `"invalid:capture": "npx tsx scripts/capture-invalid.ts"`. `tsconfig.json`: add `scripts/capture-invalid.ts` to `include` so `npm run typecheck` checks it. The script must compile under strict mode
     - `scripts/capture-invalid.ts`: imports `CANDIDATE_RULES`, `extractCandidates` and `CandidateQueue` from `../src/floors/finale/candidateRules`, `FINALE_CONFIG` (for `finder.queueSize`) from `../src/floors/finale/config`, and `parseRisUpdate` from the RIS adapter, with the repo's normal extensionless imports (`tsx` resolves them). It has no routable-range table, no dedupe set and no queue of its own, and prints `CANDIDATE_RULES` at start. It connects to RIS Live, takes the newest frame at most once per 250 ms, at most one RIPEstat request per 1000 ms and four in flight, saves the first `invalid_asn` and the first `invalid_length` result as `data/cache/finale/<stamp>__finale-possession-invalid-asn.json` and `...-invalid-length.json` in the `SnapshotFile` shape with `raw: { rpki, ris: { source, capturedAt, frame } }` from untouched responses, `--max-seconds` (default 600) and `--only`, prints statistics, exits 1 and names the missing cause when one is not found, keeps files already written

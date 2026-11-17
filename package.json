@@ -20,7 +20,8 @@
     "test": "vitest run",
     "audit:submit": "node scripts/audit-submission.mjs",
     "ghosts:capture": "node scripts/capture-ghosts.mjs",
-    "fixtures:capture": "node scripts/capture-fixtures.mjs"
+    "fixtures:capture": "node scripts/capture-fixtures.mjs",
+    "invalid:capture": "npx tsx scripts/capture-invalid.ts"
   },
   "dependencies": {
     "three": "^0.187.0"
@@ -29,6 +30,7 @@
     "@types/node": "^26.6.6",
     "@types/three": "^0.187.0",
     "fast-check": "^4.10.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.0"

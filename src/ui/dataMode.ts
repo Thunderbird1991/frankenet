@@ -20,7 +20,7 @@ export function toDataMode(b: ProvenanceBadge): DataMode {
 export type BadgeState =
   | { kind: 'checking' }
   | { kind: 'mode'; mode: DataMode; provenance: Provenance }
-  | { kind: 'no-data' };
+  | { kind: 'no-data'; detail?: string };
 
 export type Probe = (signal: AbortSignal) => Promise<TelemetryResult<unknown>>;
 
@@ -139,6 +139,7 @@ export function formatUtc(iso: string): string {
 /** Tooltip and accessible description: the mode, its source, when it was captured, and the note. */
 export function badgeDescription(s: BadgeState): string {
   const head = `${BADGE.prefix} ${badgeText(s)}.`;
+  if (s.kind === 'no-data') return s.detail ? `${head} ${s.detail}` : head;
   if (s.kind !== 'mode') return head;
   const p = s.provenance;
   const parts = [head, `Source: ${p.source}.`, `Captured ${formatUtc(p.capturedAt)}.`];

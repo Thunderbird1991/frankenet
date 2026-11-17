@@ -2,7 +2,10 @@
 // Nothing else is exported. Extend it when a later group adds an adapter.
 
 // Adapters
-export { getRpkiValidation } from './ripestatRpki';
+export { getRpkiValidation, parseRpkiValidation } from './ripestatRpki';
+export { createRisLiveStream, parseRisUpdate, PULSE_INTERVAL_MS, RIS_LIVE_SOURCE, RIS_SAMPLE_SNAPSHOT_NAME } from './risLive';
+export type { RisLiveStream, RisPulse, RisUpdate, RisStatus, RisLiveStats } from './risLive';
+export { isIsoUtc } from './cache/snapshot';
 export type { InvalidCause, RoaRecord, RpkiGameLabel, RpkiState, RpkiValidation } from './ripestatRpki';
 
 // Context (adapter functions take an optional one, so tests and tools can inject fakes)
@@ -38,5 +41,5 @@ export type { Target, TargetProblem } from './normalize/target';
 
 // Ghost loader
 export { findGhost, listGhostEvents } from './ghosts';
-export type { GhostManifest } from './cache/bundled';
+export type { BundledLoader, GhostManifest } from './cache/bundled';
 export type { SnapshotFile } from './cache/snapshot';
