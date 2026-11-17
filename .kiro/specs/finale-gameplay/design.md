@@ -2,7 +2,7 @@
 
 ## Overview
 
-This spec turns the greybox Finale into the playable climax. It adds pure logic in `src/floors/finale/`, 3D presentation in `src/floors/finale/index.ts`, DOM components in `src/ui/finale/`, a few small engine seams in `src/engine/`, and a few UI seams in `src/ui/`. Network access stays in `src/adapters/`. The only new script is `scripts/capture-invalid.mjs`.
+This spec turns the greybox Finale into the playable climax. It adds pure logic in `src/floors/finale/`, 3D presentation in `src/floors/finale/index.ts`, DOM components in `src/ui/finale/`, a few small engine seams in `src/engine/`, and a few UI seams in `src/ui/`. Network access stays in `src/adapters/`. The only new script is `scripts/capture-invalid.ts`, run with `npx tsx` (decision F27).
 
 Design rules, in priority order (from `product.md` and `network-accuracy.md`):
 
@@ -22,8 +22,8 @@ Design rules, in priority order (from `product.md` and `network-accuracy.md`):
 | F3 | `createFinale(deps?)` builds all meshes in both modes. With no deps it creates no controller, no stream and no timer, and keeps the greybox lever stub (it unlocks the grimoire and lever and listens for `interact` and `hold-complete` on `exorcism-lever`). | Requirement 16.13. `FLOORS.finale` stays `createFinale`, so the existing floor tests still mount it. The App overrides the entry. |
 | F4 | The RIS stream comes from `deps.createStream()`. The controller creates it in `mount()` and closes it in `dispose()`. | Requirement 1.3, 1.6 and the steering rule that the stream is closed when the Finale unmounts. |
 | F5 | The Possession_Finder is a tick-driven class with injected rpki function and clock. It starts calls, never waits. A generation number makes results from before `stop()` harmless. | Requirement 4.14. |
-| F6 | The bundled snapshot is loaded in the background at mount, in parallel with the live search. | The possession must start no later than 30 s (1.5). When the finder settles without a live hit, the snapshot is already there, so the possession can start on the same frame. |
-| F7 | A queued Candidate carries the RIS update and provenance that produced it. The shared `candidateRules.ts` only knows `{ asn, prefix, key }`; the finder adds `update` and `provenance` around it (see F24). | The Possession needs the RIS update (Grimoire right page, ledger entry) without a second lookup, and the shared module must not import adapter types. |
+| F6 | The bundled snapshot is loaded in the background at mount, in parallel with the live search. | The possession must start no later than 30 s (1.5). When the finder settles without a live hit, the snapshot is already there, so the possession can start on the same frame (at the later of the settle moment and 8 s, F26). |
+| F7 | A queued Candidate carries the RIS update and provenance that produced it. The shared `candidateRules.ts` only knows `{ asn, prefix, key }`; the finder adds `update` and `provenance` around it (see F24). | The Possession needs the RIS update (Grimoire right page, ledger entry) without a second lookup, and the shared module stays free of finder and provenance concerns. |
 | F8 | The rate meter samples `stats()` and `status()` at 1 Hz from `tick`, not per frame. | `stats()` allocates a new object on every call (requirement 2.11, 17.2). |
 | F9 | Cable glow is one shared clay material (`emissive` colour on the `rack-cables` material). A pure `glowStep` limits the change rate and the direction changes. It applies in every flash mode. | Requirement 2.6, 2.7 and 15.4. Requirement 15.4 says "in any setting", so one behaviour is simpler than two. |
 | F10 | Chest scale per pulse is `1 + amplitude` for an update with announcements and `1 - amplitude` for a withdrawal-only update. | Stays inside `1 ± 0.06` (2.3), and the direction is real data. No invented intensity. |
@@ -36,16 +36,18 @@ Design rules, in priority order (from `product.md` and `network-accuracy.md`):
 | F17 | The Grimoire is built from a view model `grimoirePages(possession)` that only copies and formats fields. | Property 8 can then check that every displayed value comes from the data. |
 | F18 | The Data_Ledger keys entries by exact `source` string. The capture script writes the RIS source as the adapter constant `RIS_LIVE_SOURCE`, so live pulses and a bundled capture merge into one RIS line. | Requirement 12.7 (at most one entry per source). |
 | F19 | The App builds `FinaleDeps` lazily, overrides `floors.finale`, and resets the session in the `returnToTitle` port. The `GameHost` keeps its `Engine` instance when the player returns to the title and re-enters the Prologue on the next START. | One WebGL context for the whole page. |
-| F20 | Retry reuses the Possession. The new controller enters `calm` and moves to `possession` in the same frame, with no search and no calm lines. | Searching again after a bad ending would punish the player for a mistake they already paid for. |
+| F20 | Retry reuses the Possession. The new controller enters `calm` and moves to `possession` on the first tick, with no search, no calm lines and no minimum calm (F26). | Searching again after a bad ending would punish the player for a mistake they already paid for. |
 | F21 | The Judge Tour compresses the dawn by `FINALE_CONFIG.tour.dawnScale` (0.5). The dawn starts at the moment of the exorcism, overlapping the 2 s red drain. | Requirement 13.2: dawn from 11 s to 22 s, Autopsy by 25 s. |
 | F22 | `BadgeState` gets an optional `detail` on the `no-data` kind. | Requirement 3.9 needs the `lastError()` text in the tooltip. Existing callers are unchanged. |
-| F23 | **Possession start rule (replaces the old "possession at max(20 s, finder settled)" rule, which is removed).** There is no minimum calm and no `calmSeconds` config value. The finder starts at mount. The possession starts on the same frame the finder settles: (a) it confirms a live Invalid with `LIVE_STREAM` provenance, or (b) it settles without one (30 s deadline, 5 consecutive failures, or stream not live within 5 s), and the bundled snapshot is used, or `unavailable` when none is valid. The Calm_Phase is therefore at most `FINALE_CONFIG.finder.deadlineSeconds` (30 s). The phase reducer takes one event, `finder-settled`, carrying either a Possession or a fallback request. | Requirements 1.3 to 1.5, 4.16, 4.17. One rule, no second timer that could delay or advance the possession. |
-| F24 | **Candidate_Rules live in one module, `src/floors/finale/candidateRules.ts`**, used by the finder and by `scripts/capture-invalid.mjs`. It has zero imports, uses only erasable TypeScript (no enums, no parameter properties, no namespaces), and receives `parseCidr` and `isGloballyRoutable` as a parameter (`CandidateHelpers`). The script loads the module with Node's built-in type stripping. Fallback: a dependency-free `candidateRules.mjs` with JSDoc types, re-exported by TypeScript through `candidateRules.d.mts` (section 3.5). | Requirement 5.1 and the glossary entry for Candidate_Rules: one rule set, one implementation. The adapter normalize files use extensionless relative imports, so Node cannot load them directly (see 3.5). |
-| F25 | Calm Doctor lines are scheduled by a pure `CalmLineScheduler` driven by calm elapsed time and by the rate meter. It is cancelled on `finder-settled`. | Requirement 14.10 and 3.5, 3.6. A rate needs a live window of at least 5 s, so the rate line cannot come first. |
+| F23 | **Possession start rule (replaces the old "possession at max(20 s, finder settled)" rule, which is removed; refined by F26).** There is no `calmSeconds` config value. The finder starts at mount. It settles when (a) it confirms a live Invalid with `LIVE_STREAM` provenance, or (b) it settles without one (30 s deadline, 5 consecutive failures, or stream not live within 5 s), and the bundled snapshot is used, or `unavailable` when none is valid. The first rule "possession on the same frame the finder settles" is refined by F26: the possession starts on the same frame at the LATER of the settle moment and `FINALE_CONFIG.calm.minSeconds` (8 s) after mount. The Calm_Phase is at least 8 s and at most `FINALE_CONFIG.finder.deadlineSeconds` (30 s). The single event `finder-settled` is stored in the controller as `settled` and read by the pure `calmExit` rule (section 3.3). | Requirements 1.3 to 1.5, 4.16, 4.17. One rule, no second timer that could delay or advance the possession beyond the two bounds. |
+| F24 | **Candidate_Rules live in one module, `src/floors/finale/candidateRules.ts`**, used by the finder and by `scripts/capture-invalid.ts`. The module imports `parseCidr` and `isGloballyRoutable` directly from `src/adapters/normalize/` with the repo's normal extensionless relative imports. The script runs under `tsx` (F27), which resolves those imports, so no helper parameter, no second file and no fallback format exists. | Requirement 5.1 and the glossary entry for Candidate_Rules: one rule set, one implementation. |
+| F25 | Calm Doctor lines are scheduled by a pure `CalmLineScheduler` driven by calm elapsed time and by the rate meter. It is cancelled when the possession starts. | Requirement 14.10 and 3.5, 3.6. A rate needs a live window of at least 5 s, so the rate line cannot come first. It is cancelled when the possession starts (not when the finder settles, because a settled finder can be waiting for 8 s, F26). |
+| F26 | **Minimum calm 8 s, hold early confirmation.** `FINALE_CONFIG.calm.minSeconds = 8`. The finder settles as in F23, but the controller records the result as `settled` (with its payload) and starts the possession on the first tick where `settled && elapsed >= minSeconds`, or on the settle frame when that is already past 8 s. A live Invalid confirmed before 8 s is HELD: the finder stops and aborts other calls, reports the Possession once, and the controller keeps it in `heldPossession` and shows nothing for it (no HUD, no ledger entry, no Doctor line). An early give-up before 8 s (stream not live within 5 s, 5 consecutive failures) also waits until 8 s and then uses the bundled snapshot or `unavailable`. The Judge Tour and a retry skip the Calm_Phase and the minimum (retry reuses the Possession and starts the possession on the first frame after remount). A new search after the first possession start (`restartSearch()`) has no minimum, because the calm already played. | Requirements 1.4, 1.5, 1.8, 4.11, 4.17, 14.6, 14.10. The BGP explanation line (about 8 s long at subtitle pace) must play in full before the scare. The held Possession is still real and still `LIVE_STREAM`. |
+| F27 | **Capture script runs under `tsx`.** `scripts/capture-invalid.ts` is run by the npm script `invalid:capture` as `npx tsx scripts/capture-invalid.ts`. `tsx` is added as a devDependency (`npm install -D tsx`) and is used by this one script only, never by the app bundle. The script imports `candidateRules.ts`, `parseCidr`, `isGloballyRoutable` and `parseRisUpdate` directly. `tsconfig.json` `include` gets `scripts/capture-invalid.ts` so `npm run typecheck` checks it. | Requirement 5.1. One implementation of the rules and no loader tricks. The workflow rule limits terminal use to npm, npx, node and a few git commands, and `npx tsx` fits it. |
 
 ### 1.2 Honest expectations
 
-RPKI Invalid announcements are rare in the global table. The finder takes pulses at most 4 times per second, checks Candidates newest first, and starts at most one RIPEstat call per second. An uncached RIPEstat query took about 6.5 s in the fixture captures (`TIMEOUTS.RIPESTAT` is 10 s), so with at most 4 calls in flight the finder completes about 4 checks per 6.5 s, roughly 15 to 20 checks inside the 30 s window. A live hit is therefore possible but not the normal case. The bundled capture is the expected path, and the HUD, the Doctor and the Autopsy label it `CACHED_SNAPSHOT` with its own `capturedAt`. The search starts at mount and the possession starts the moment the finder settles (F23), so a lucky early hit can start the possession within seconds, and a run with no hit reaches the possession at the 30 s deadline at the latest (or earlier on 5 consecutive failures, or when the stream is not live within 5 s).
+RPKI Invalid announcements are rare in the global table. The finder takes pulses at most 4 times per second, checks Candidates newest first, and starts at most one RIPEstat call per second. An uncached RIPEstat query took about 6.5 s in the fixture captures (`TIMEOUTS.RIPESTAT` is 10 s), so with at most 4 calls in flight the finder completes about 4 checks per 6.5 s, roughly 15 to 20 checks inside the 30 s window. A live hit is therefore possible but not the normal case. The bundled capture is the expected path, and the HUD, the Doctor and the Autopsy label it `CACHED_SNAPSHOT` with its own `capturedAt`. The search starts at mount and the possession starts the moment the finder settles (F23), so a lucky early hit is held until 8 s and then starts the possession (F26), and a run with no hit reaches the possession at the 30 s deadline at the latest (or at 8 s after 5 consecutive failures or when the stream is not live within 5 s, since an early give-up also waits for the minimum calm).
 
 ## Architecture
 
@@ -107,8 +109,8 @@ Phases (requirement 1.1). `bad-ending` to `calm` is in the table and used only b
 ```mermaid
 stateDiagram-v2
   [*] --> calm: mount
-  calm --> possession: finder-settled with a Possession (live hit, or bundled snapshot)
-  calm --> unavailable: finder-settled with no live hit and no valid snapshot
+  calm --> possession: settled with a Possession (live hit, or bundled snapshot) and elapsed at least 8 s
+  calm --> unavailable: settled with no live hit and no valid snapshot, and elapsed at least 8 s
   unavailable --> calm: TRY AGAIN
   possession --> exorcised: correct try
   possession --> bad_ending: third wrong try
@@ -141,7 +143,7 @@ sequenceDiagram
   C->>P: tick(now) starts at most one RIPEstat call
 ```
 
-Calm timeline (F23). There is no fixed calm length. The possession starts on the frame the finder settles.
+Calm timeline (F23, F26). The calm lasts at least 8 s (the floor) and at most 30 s (the finder deadline). The possession starts at the later of the settle moment and 8 s after mount.
 
 ```mermaid
 sequenceDiagram
@@ -151,16 +153,28 @@ sequenceDiagram
   participant B as Snapshot loader
   C->>P: start(now) at mount
   C->>B: load snapshots in the background
-  C->>L: start(now): BGP explanation at calm 0 s
-  Note over L: rate line when the meter first has a number (about 5 s at the earliest), or the recorded-sample line at about 5 s when the stream is not live
-  alt live Invalid confirmed (LIVE_STREAM) at time t
+  C->>L: start(now): BGP explanation at calm 0 s, plays in full before 8 s
+  Note over L: rate line when the meter first has a number (about 5 s, live stream), or the recorded-sample line at 5 s when the stream is not live
+  alt live Invalid confirmed at t before 8 s (held)
+    P-->>C: accepted (finder stops, other calls aborted)
+    C->>C: settled = possession, heldPossession kept, nothing visible
+    Note over C: calm elapsed reaches 8 s
+    C->>L: cancel()
+    C->>C: possession starts at exactly 8 s
+  else live Invalid confirmed at t at or after 8 s
     P-->>C: accepted
     C->>L: cancel()
-    C->>C: finder-settled(possession) on the same frame, possession starts
-  else deadline 30 s, 5 failures, or not live within 5 s
+    C->>C: possession starts on the confirmation frame
+  else early give-up before 8 s (not live within 5 s, 5 failures)
+    P-->>C: gave-up
+    C->>C: settled = fallback, wait
+    Note over C: calm elapsed reaches 8 s
+    C->>L: cancel()
+    C->>C: possession starts at 8 s with the bundled snapshot, or unavailable
+  else deadline 30 s
     P-->>C: gave-up
     C->>L: cancel()
-    C->>C: finder-settled(fallback), bundled snapshot or unavailable, same frame
+    C->>C: possession starts on that frame with the bundled snapshot, or unavailable
   end
 ```
 
@@ -173,8 +187,7 @@ src/floors/finale/
   format.ts          formatAsn, formatLength, formatRunTime, causeWords, fillTemplate
   phase.ts           FinalePhase, canTransition, PhaseMachine
   possession.ts      Possession, buildPossession, causeOfChoice, judgeCause, grimoirePages
-  candidateRules.ts  CANDIDATE_RULES, extractCandidates, CandidateQueue (zero imports, erasable TS, single source of the Candidate_Rules)
-  candidateHelpers.ts  CandidateHelpers bound to the adapters (parseCidr, isGloballyRoutable) for the TypeScript side
+  candidateRules.ts  CANDIDATE_RULES, extractCandidates, CandidateQueue (imports parseCidr and isGloballyRoutable from the adapters normalizers; single source of the Candidate_Rules, also imported by the capture script)
   calmLines.ts       CalmLineScheduler
   finder.ts          PossessionFinder
   rateMeter.ts       updatesPerMinute, UpdateRateMeter
@@ -203,7 +216,7 @@ src/engine/
   hold.ts            HoldTracker (pure class, no DOM)
 src/ui/finaleDeps.ts buildFinaleDeps(app parts) used by App
 scripts/
-  capture-invalid.mjs
+  capture-invalid.ts   run with `npx tsx` (F27), listed in tsconfig `include`
   (no candidate rules copy: the script imports src/floors/finale/candidateRules.ts)
 data/cache/finale/<stamp>__finale-possession-invalid-asn.json
 data/cache/finale/<stamp>__finale-possession-invalid-length.json
@@ -233,6 +246,8 @@ Each is backward compatible. Where a requirement list names the seam, the number
 | `src/ui/gameHost.ts` | `GameHost.returnToTitle()`. A parked host resumes and re-enters the Prologue in `start`. | 12.9, 16.10 |
 | `src/ui/app.ts` | Builds `FinaleDeps`, overrides `floors.finale`, wires the new flow ports. | 16.13 |
 | `src/ui/style.css` | `fn-finale-*` classes. | |
+| `package.json` | New script `invalid:capture` (`npx tsx scripts/capture-invalid.ts`), devDependency `tsx` (`npm install -D tsx`). | 5.1 |
+| `tsconfig.json` | `include` gets `scripts/capture-invalid.ts`. | 5.1 |
 
 ## Components and Interfaces
 
@@ -242,8 +257,9 @@ One frozen object. The numbers are the requirement values. Rank thresholds are s
 
 ```ts
 export const FINALE_CONFIG = Object.freeze({
-  // No calmSeconds: the possession starts when the finder settles (F23). Calm is at most finder.deadlineSeconds.
-  calm: { explainAtSeconds: 0, notLiveRateLineAtSeconds: 5 },
+  // No calmSeconds. The possession starts at the later of calm.minSeconds and the finder settling (F23, F26).
+  // Calm is at least calm.minSeconds and at most finder.deadlineSeconds.
+  calm: { minSeconds: 8, explainAtSeconds: 0, notLiveRateLineAtSeconds: 5 },
   finder: {
     deadlineSeconds: 30, callIntervalSeconds: 1, maxInFlight: 4, queueSize: 64,
     maxConsecutiveFailures: 5, liveWaitSeconds: 5, callTimeoutMs: 10_000,
@@ -358,18 +374,27 @@ export class PhaseMachine {
 }
 ```
 
-The `calm` to `possession` and `calm` to `unavailable` transitions have exactly one trigger, the `finder-settled` event (F23). A pure reducer maps the event to a phase request:
+The `calm` to `possession` and `calm` to `unavailable` transitions have exactly one trigger, the `finder-settled` event (F23), and fire no earlier than `calm.minSeconds` after mount (F26). The controller stores the event in its state as `settled` (the payload included, `null` until the finder settles). A pure function decides whether the transition is due:
 
 ```ts
 export type FinderSettled =
-  | { kind: 'possession'; possession: Possession }      // live hit, or the chosen bundled snapshot
+  | { kind: 'possession'; possession: Possession }      // live hit (held), or the chosen bundled snapshot
   | { kind: 'fallback-unavailable' };                    // no live hit and no valid snapshot
 
-/** calm + possession event gives 'possession'; calm + fallback gives 'unavailable'; any other phase gives null (ignored). */
-export function reduceFinderSettled(phase: FinalePhase, e: FinderSettled): 'possession' | 'unavailable' | null;
+/**
+ * Pure. The transition out of calm. `elapsedMs` is nowMs minus the mount time on the injected clock.
+ * - phase is not 'calm', or settled is null: null (nothing due)
+ * - elapsedMs < minMs: null (settled results are held, nothing visible)
+ * - otherwise settled.kind 'possession' gives 'possession', 'fallback-unavailable' gives 'unavailable'
+ */
+export function calmExit(
+  phase: FinalePhase, settled: FinderSettled | null, elapsedMs: number, minMs: number,
+): 'possession' | 'unavailable' | null;
 ```
 
-No timer, no `calmSeconds`, no `max(...)` appears in the reducer. When the finder gives up and the snapshot is still loading, the controller turns the give-up into a `FinderSettled` as soon as the load resolves (same frame as the load result, never later).
+Tick rule. `FinaleController.tick` evaluates `calmExit(phase, settled, now - mountMs, calm.minSeconds * 1000)` once per tick, after `finder.tick` and after any settle callback in the same tick. The first non-null value is applied (`request(...)`, then `startPossession` or the unavailable panel) in that same tick. So the possession starts on the first tick where `settled && elapsed >= minSeconds`: exactly at the 8 s tick for a result that settled earlier, and on the settle frame for a result that settles at or after 8 s. The function has no timer, no `calmSeconds` and no `max(...)`. Because the check runs on ticks, a result held before 8 s starts the possession on the first tick at or after 8 s; the fake-clock tests step the clock to exactly 8 000 ms (tolerance 0). When the finder gives up and the snapshot is still loading, the controller sets `settled` as soon as the load resolves (same frame as the load result, never later), and the minimum applies as above.
+
+Scope. The minimum applies to the first search of a fresh run only. `restartSearch()` (TRY AGAIN from `unavailable`) runs a new search with no minimum, because the calm already played (`unavailable` is entered only after at least 8 s, and no Possession was shown) (F26): the controller passes `minMs = 0` for it. The Judge Tour and a retry never enter this path (section 3.12).
 
 The machine owns the phase and nothing else. Mistakes, attempts and time live in the session, so a rejected request cannot touch them (1.2). The App never reaches `autopsy` from `ending` without `showAutopsy` and `completeGame`, because the controller performs the transition and both effects in one method.
 
@@ -382,9 +407,9 @@ tick(nowMs: number): void {
   if (this.disposed) return;
   if (this.phase !== 'autopsy') this.readPulseOnce(nowMs);   // 2.1, 2.10
   this.sampleRate(nowMs);                                    // 1 Hz
-  this.finder?.tick(nowMs);                                  // may settle: possession starts inside this call (F23)
+  this.finder?.tick(nowMs);                                  // may settle: records `settled`, shows nothing (F26)
   this.showCalmLines(nowMs);                                 // CalmLineScheduler.tick, only while phase is calm
-  this.advanceTimeline(nowMs);                               // calm, possession, ending, tour
+  this.advanceTimeline(nowMs);                               // calmExit rule (possession starts here), possession, ending, tour
   this.visuals.setFlashMode(this.deps.flashMode());
 }
 
@@ -431,22 +456,22 @@ export class CalmLineScheduler {
   start(nowMs: number): void;
   /** Lines due now, at most one per call, each at most once. Empty after cancel(). */
   tick(nowMs: number, rate: number | null, streamStatus: RisStatus): readonly CalmLineId[];
-  /** Called on finder-settled. Drops every line not yet shown; nothing is shown afterwards. */
+  /** Called when the possession starts (not when the finder settles, F26). Drops every line not yet shown; nothing is shown afterwards. */
   cancel(): void;
   readonly cancelled: boolean;
 }
 ```
 
-Behaviour: `calm.explain` is due at calm elapsed 0 s. `calm.rate` is due on the first tick where `rate !== null` (the meter needs a live window of at least `rate.windowSeconds`, so this is about 5 s after mount at the earliest). If the stream is not `live` when calm elapsed reaches `notLiveRateLineAtSeconds` (5 s) and the meter has no number, `calm.rate.recorded` (the recorded-sample variant) is due instead. At most one of the two rate lines is ever shown. Once `cancel()` has run (the possession started), every pending line is dropped and `tick` returns `[]`; the controller also calls `subtitles.clear()` for a calm line still on screen when the possession line is shown (14.10). An early confirmation can start the possession before the rate line is due, and then the rate line is simply never shown. That is fine and honest: no number is invented to fill the gap.
+Behaviour: `calm.explain` is due at calm elapsed 0 s and always plays in full before the possession, because the calm lasts at least 8 s (F26, 14.6). `calm.rate` is due on the first tick where `rate !== null` (the meter needs a live window of at least `rate.windowSeconds`, so with a live stream it appears at about 5 s after mount, inside the 8 s minimum). If the stream is not `live` when calm elapsed reaches `notLiveRateLineAtSeconds` (5 s) and the meter has no number, `calm.rate.recorded` (the recorded-sample variant) is due instead. At most one of the two rate lines is ever shown. Once `cancel()` has run (the possession started), every pending line is dropped and `tick` returns `[]`; the controller also calls `subtitles.clear()` for a calm line still on screen when the possession line is shown (14.10). A confirmation before 8 s is held and does not cancel anything, so both calm lines can play. The rate line can still be missing when the meter has no number and the stream is live but the window has not closed by the time the possession starts (possible only if the possession starts before the 5 s window closes, which the 8 s minimum prevents for a live stream); then the line is simply never shown. No number is invented to fill the gap.
 
 ### 3.5 Candidates and the finder
 
-**Candidate_Rules, stated once (F24, requirements 4.2 to 4.5, 5.1).** The whole rule set lives in `src/floors/finale/candidateRules.ts`. The Possession_Finder and `scripts/capture-invalid.mjs` both import this one file. No other file contains the rules.
+**Candidate_Rules, stated once (F24, requirements 4.2 to 4.5, 5.1).** The whole rule set lives in `src/floors/finale/candidateRules.ts`. The Possession_Finder and `scripts/capture-invalid.ts` both import this one file. No other file contains the rules. The module imports `parseCidr` and `isGloballyRoutable` from `src/adapters/normalize/` with the repo's normal extensionless relative imports; both the app (Vite) and the script (`tsx`) resolve them.
 
 ```ts
 // src/floors/finale/candidateRules.ts
-// Zero imports. Erasable TypeScript only: no enums, no parameter properties, no namespaces,
-// no `import` of any file (types are declared here, structurally). Node strips the types itself.
+import { parseCidr } from '../../adapters/normalize/cidr';
+import { isGloballyRoutable } from '../../adapters/normalize/ip';
 
 /** Short description, printed by the capture script and shown in tests. */
 export const CANDIDATE_RULES: string =
@@ -456,18 +481,10 @@ export const CANDIDATE_RULES: string =
 /** Structural subset of RisUpdate that the rules read. */
 export interface CandidateSource { readonly originAsn: number | null; readonly announced: readonly string[] }
 
-/** The two adapter helpers the rules need. Passed in, so this file imports nothing. */
-export interface CandidateHelpers {
-  /** Canonical CIDR text, or null when the text is not a valid prefix (a wrapper over adapters parseCidr). */
-  canonicalPrefix(text: string): string | null;
-  /** The adapters isGloballyRoutable, called with the address part (before the slash). */
-  isGloballyRoutable(address: string): boolean;
-}
-
 export interface CandidateCore { readonly asn: number; readonly prefix: string; readonly key: string }
 
 /** Rules 4.2 to 4.4 for one update. Empty when originAsn is null. Withdrawn prefixes are never read. */
-export function extractCandidates(update: CandidateSource, helpers: CandidateHelpers): CandidateCore[];
+export function extractCandidates(update: CandidateSource): CandidateCore[];
 
 /** Rule 4.5. Generic so the finder can queue its own wrapper (candidate core plus update and provenance). */
 export class CandidateQueue<T extends { readonly key: string }> {
@@ -480,23 +497,11 @@ export class CandidateQueue<T extends { readonly key: string }> {
 }
 ```
 
-Rule details: `originAsn === null` gives `[]` and is not a failure (4.2). Each `announced` prefix goes through `helpers.canonicalPrefix`; a null result, or a false `helpers.isGloballyRoutable(canonical.split('/')[0])`, skips it (4.3). The key is `${asn}|${prefix}`. The queue remembers every key it has handed out, so a prefix announced again later is not checked twice (4.4). The `seen` set is bounded by the 30 s deadline (at most about 120 pulses; the capture script is bounded by its own deadline and 1 call per second). Order is a pure function of the input order, with no `Math.random()` (4.5). The class uses a normal field declaration plus an explicit constructor body, not a parameter property, so type stripping works.
+Rule details: `originAsn === null` gives `[]` and is not a failure (4.2). Each `announced` prefix goes through `parseCidr` (canonical text is `value.canonical` on an `ok` result); a failed parse, or a false `isGloballyRoutable(canonical.split('/')[0])`, skips it (4.3). The key is `${asn}|${prefix}`. The queue remembers every key it has handed out, so a prefix announced again later is not checked twice (4.4). The `seen` set is bounded by the 30 s deadline (at most about 120 pulses; the capture script is bounded by its own deadline and 1 call per second). Order is a pure function of the input order, with no `Math.random()` (4.5).
 
 The finder wraps the core: `FinderCandidate = CandidateCore & { update: RisUpdate; provenance: Provenance }`, queued in `CandidateQueue<FinderCandidate>`.
 
-**How the TypeScript side supplies the helpers.** `src/floors/finale/candidateHelpers.ts` exports `adapterHelpers: CandidateHelpers`, built from `parseCidr` and `isGloballyRoutable` of `src/adapters/normalize/` (the canonical text is `parseCidr(text).value.canonical` on an `ok` result, otherwise `null`). This file is TypeScript-only and is never loaded by the script.
-
-**How the script loads the rules (decision F24).** The repo requires Node 22 or later (`engines`) and the machine in use runs Node 24, where `.ts` files run without a flag. `scripts/capture-invalid.mjs` therefore does:
-
-```js
-import { CANDIDATE_RULES, extractCandidates, CandidateQueue } from '../src/floors/finale/candidateRules.ts';
-```
-
-The explicit `.ts` extension is required by Node. The module is dependency-free for that reason: it is the only file in the import chain that Node must resolve. A task must run `node --version` first and confirm type stripping works: Node 22.18 or later runs `.ts` with no flag; an older 22.x needs `--experimental-strip-types`, which the npm script `invalid:capture` passes (`node --experimental-strip-types scripts/capture-invalid.mjs`; harmless on newer Node, where it is the default). Under `tsc`, importing a `.ts` extension from a `.mjs` file is not checked (scripts are not part of the TypeScript program), so no `allowImportingTsExtensions` change is needed.
-
-**How the script gets `parseCidr` and `isGloballyRoutable`.** The adapter normalize files (`cidr.ts`, `ip.ts`, `../types`) use extensionless relative imports (`'./cidr'`, `'../types'`), and Node's type stripping does not resolve extensionless specifiers. So the script cannot import them directly, and the design does not edit the adapters to add `.ts` extensions. The script gets the same functions through Vite, which is already a dev dependency: it starts a throwaway `createServer({ appType: 'custom', server: { middlewareMode: true } })`, calls `server.ssrLoadModule('/src/adapters/normalize/cidr.ts')` and `'/src/adapters/normalize/ip.ts'`, and closes the server before it exits. It builds `CandidateHelpers` from these two modules (a few lines, no rule logic) and passes them to `extractCandidates`. Rules are in `candidateRules.ts`; the helpers are the adapters' own code; the script has no copy of either. If `ssrLoadModule` proves unreliable in the task, the second route is to give `cidr.ts`, `ip.ts` and `types.ts` explicit `.ts` import extensions plus `allowImportingTsExtensions` in `tsconfig.json`, and import them natively. That route is a change to existing adapter files and is only taken if the first one fails.
-
-**Fallback if type stripping does not work** (for example Node below 22.6, or an unsupported syntax slipping in): keep one source, a dependency-free `candidateRules.mjs` (plain ESM, JSDoc types) in `src/floors/finale/`, and add `candidateRules.d.mts` with the declarations above. The TypeScript code imports `./candidateRules.mjs`, and the script imports the same `.mjs`. There is still a single implementation and the required test (c) still imports the file the script imports. The tasks pick the `.ts` route unless the `node --version` check fails.
+**How the script uses the rules (F24, F27).** `scripts/capture-invalid.ts` imports `CANDIDATE_RULES`, `extractCandidates` and `CandidateQueue` from `../src/floors/finale/candidateRules` and `parseRisUpdate` from the adapters, with the repo's normal extensionless imports. `tsx` resolves them, so the script needs no loader code. Details are in section 3.7.
 
 ```ts
 export type FinderOutcome =
@@ -532,14 +537,14 @@ A call result is handled as `settle(generation, call, result)`:
 
 The `asn` and `prefix` equality check is a guard. The adapter already refuses payloads for another query, so it never fails in practice. `preferLive: true` still allows a fall back to cache or a bundled file inside the adapter, and those results carry `CACHED_SNAPSHOT`, so they are dropped by the badge test.
 
-On `accepted`, the controller builds the Possession and adds two ledger entries (RIPEstat `provenance`, and the Candidate's RIS `provenance`) (4.15).
+On `accepted`, the controller builds the Possession and keeps it as `heldPossession` until the possession starts. The two ledger entries (RIPEstat `provenance`, and the Candidate's RIS `provenance`, 4.15) are added in `startPossession`, so a held Possession leaves no visible trace before 8 s.
 
-Settling and possession start (F23, 1.3 to 1.5, 4.16, 4.17). `onSettled` is called exactly once, from inside `tick` or from a call completion, and the controller handles it synchronously:
+Settling and possession start (F23, F26, 1.3 to 1.5, 4.16, 4.17). `onSettled` is called exactly once, from inside `tick` or from a call completion. The controller does not start the possession inside the callback. It records the result as `settled` and the next check (in the same call when already past 8 s) applies the tick rule of section 3.3:
 
-- `accepted`: `CalmLineScheduler.cancel()`, build the Possession, `reduceFinderSettled('calm', { kind: 'possession', possession })`, and `startPossession(p)` run in that same call. The possession starts on the frame the Invalid is confirmed.
-- `gave-up` (`deadline`, `failures` or `no-live`): `CalmLineScheduler.cancel()`, then `chooseSnapshot` on the already loaded list gives either `startPossession(bundled)` or the `unavailable` phase in the same call. If the snapshot load has not finished, the controller keeps `pendingGiveUp` and completes it on the frame the load resolves.
+- `accepted`: build the Possession and store `settled = { kind: 'possession', possession }` and `heldPossession`. Nothing visible happens before the possession starts. The finder has already stopped and aborted the other calls, so nothing else is in flight.
+- `gave-up` (`deadline`, `failures` or `no-live`): store `settled = { kind: 'fallback' }`. When the possession is due, `chooseSnapshot` on the already loaded list gives either `startPossession(bundled)` or the `unavailable` phase. If the snapshot load has not finished, the controller keeps `pendingGiveUp` and completes it on the frame the load resolves, or on the frame the minimum calm ends, whichever is later.
 
-No other timer exists in `calm`. The finder's own 30 s deadline, the 5 consecutive failures rule and the 5 s live wait are the only things that end the search, so the Calm_Phase is at most `finder.deadlineSeconds`. With fake ports and the injected clock, a never-confirming finder gives up at exactly `start + 30 000 ms` (tolerance 0) and the possession starts on that tick.
+The two bounds are the only timing rules. The Calm_Phase is at least `calm.minSeconds` (8 s) and at most `finder.deadlineSeconds` (30 s). With fake ports and the injected clock: a confirmation at `t < 8 s` starts the possession at exactly 8 s; a confirmation at `t >= 8 s` starts it on the confirmation frame; a never-confirming finder gives up at exactly `start + 30 000 ms` (tolerance 0) and the possession starts on that tick with the snapshot; an early give-up before 8 s starts it at 8 s with the snapshot.
 
 ### 3.6 Possession model (`possession.ts`)
 
@@ -642,16 +647,16 @@ export function chooseSnapshot(valid: readonly PossessionSnapshot[], lastCause: 
 
 `loadPossessionSnapshots` asks `find` for each name (the loader returns the newest file per name), validates each, and returns the valid ones in the order of `POSSESSION_SNAPSHOT_NAMES`. A name whose newest file is invalid is skipped; older files of the same name are not tried because `find` returns only the newest. A loader that rejects gives an empty list. `chooseSnapshot` is deterministic: with two valid snapshots, it takes the first whose `validation.invalidCause` differs from `lastCause`; otherwise the first valid one; `null` when the list is empty. `lastCause` comes from `session.lastBundledCause`, which survives `session.reset()`, so a second run in the same page alternates between Wrong Origin and Too Specific.
 
-Capture script `scripts/capture-invalid.mjs` (style of `capture-fixtures.mjs`: Node 22 global `WebSocket`, `SAVED` and `FAILED` lines, plain JS, `process.exit` code):
+Capture script `scripts/capture-invalid.ts` (output style of `capture-fixtures.mjs`: `SAVED` and `FAILED` lines, `process.exit` code). It uses Node 22's global `WebSocket` and `fetch`, and it must compile under strict mode with the repo's `types: ["vite/client", "node"]`. `tsx` is used by this one script only and is not part of the app bundle. Terminal use stays inside the workflow rule (npm, npx, node, and a few git commands): `npx tsx` fits it.
 
-- Usage: `npm run invalid:capture` and `npm run invalid:capture -- --max-seconds 900 --only length`. New `package.json` script `"invalid:capture": "node scripts/capture-invalid.mjs"` (with `--experimental-strip-types` added only if the `node --version` check in 3.5 finds Node 22 older than 22.18).
-- Loading (see 3.5): the script imports `CANDIDATE_RULES`, `extractCandidates` and `CandidateQueue` from `../src/floors/finale/candidateRules.ts` through Node type stripping, and obtains `parseCidr`, `isGloballyRoutable` and `parseRisUpdate` from the adapters through a throwaway Vite `ssrLoadModule` (the adapter files use extensionless imports). It prints `CANDIDATE_RULES` at start. It contains no routable-range table, no dedupe set and no queue of its own.
+- Usage: `npm run invalid:capture` and `npm run invalid:capture -- --max-seconds 900 --only length`. New `package.json` script `"invalid:capture": "npx tsx scripts/capture-invalid.ts"`, and `tsx` added as a devDependency with `npm install -D tsx` (F27). `tsconfig.json` `include` gets `scripts/capture-invalid.ts`, so `npm run typecheck` checks the script.
+- Imports: the script imports `CANDIDATE_RULES`, `extractCandidates` and `CandidateQueue` from `../src/floors/finale/candidateRules`, and `parseRisUpdate` (and any other adapter function it needs) from the adapters, with the repo's normal extensionless relative imports. `tsx` resolves them, so there is no loader, no Vite server and no `.ts` extension in any import. It prints `CANDIDATE_RULES` at start. It contains no routable-range table, no `parseCidr` or `isGloballyRoutable` copy, no dedupe set and no queue of its own.
 - Connects to the RIS Live URL and sends the same subscribe message as `RIS_SUBSCRIBE_MESSAGE` (`host: rrc00`, `type: UPDATE`, acknowledge). Waits for `ris_subscribe_ok`.
-- Takes the newest frame at most once per 250 ms (the same cap as the game), parses it with the adapter `parseRisUpdate`, and applies the Candidate_Rules (4.2 to 4.5, requirement 5.1) by calling `extractCandidates` and a `CandidateQueue` with capacity `FINALE_CONFIG.finder.queueSize` from the shared module. The script reads `queueSize` from the same config through the Vite loader.
+- Takes the newest frame at most once per 250 ms (the same cap as the game), parses it with the adapter `parseRisUpdate`, and applies the Candidate_Rules (4.2 to 4.5, requirement 5.1) by calling `extractCandidates` and a `CandidateQueue` with capacity `FINALE_CONFIG.finder.queueSize` from the shared module. The script imports `FINALE_CONFIG` from `src/floors/finale/config` for `queueSize`.
 - Starts at most one RIPEstat request per 1000 ms, at most 4 in flight, URL pattern `https://stat.ripe.net/data/rpki-validation/data.json?resource=AS<asn>&prefix=<prefix>&sourceapp=frankenet`, 30 s timeout.
 - On a response whose `data.status` is `invalid_asn` or `invalid_length` and for which no file was written yet, writes the file shape above and prints `SAVED  finale-possession-invalid-asn (AS... prefix, ROA AS... max /N)`. A status of `invalid` (unspecified) is not saved.
 - Stops when both are saved or at `--max-seconds` (default 600). It prints statistics on exit: frames seen, Candidates queued, RIPEstat calls, Valid, NotFound, Invalid counts, and the Cause or Causes still missing. Exit code 0 when both are saved, 1 otherwise, with files for a found Cause kept (5.5). It writes nothing that did not come from a response.
-- Proof of single source (requirement 5.1): a required-test companion (Property 3, see Testing Strategy) scans `scripts/capture-invalid.mjs` for the import of `candidateRules` and checks that the script has no copy of the rules: no `isGloballyRoutable` definition, no `BlockList`, no `${asn}|${prefix}` key construction, and no queue or `seen` set of its own. The parity test of the earlier design is gone, because there is nothing to compare.
+- Proof of single source (requirement 5.1): a required-test companion (Property 3, see Testing Strategy) reads `scripts/capture-invalid.ts` as text (no execution, so no network and no `tsx` needed in the test) and checks that it contains an import of `candidateRules` and has no copy of the rules: no `isGloballyRoutable` definition, no `BlockList`, no `${asn}|${prefix}` key construction, and no queue or `seen` set of its own. There is nothing to compare at run time, because there is only one implementation.
 
 ### 3.8 Session, ledger and autopsy
 
@@ -842,19 +847,19 @@ export class FinaleController {
 
 1. If `session.runStartMs === null`, set it to `now()` and `attempts = 1`. Otherwise the controller is a retry or a remount and `session.attempts` was already increased by `retry()`.
 2. Create the stream with `deps.createStream()` and `start()` it. Create `PhaseMachine` at `calm`. Announce `calm`. Lock grimoire and lever. Send the first HUD view.
-3. If `session.possession` exists (retry, F20): `request('possession')` in the same call and run the possession sequence. Done.
-4. Judge Tour: start the snapshot load only. No finder, no calm phase, no RIPEstat call (13.1). When the snapshot loads, `startPossession()` runs and the tour runner starts with `startMs = now`. No valid snapshot: `unavailable` and no script (13.6).
-5. Normal: there is no calm timer and no `calmEndMs`. Start the finder at once (`start(now)`, 4.16). In parallel `loadPossessionSnapshots(bundled)` fills `snapshotResult`. Start the `CalmLineScheduler` (`start(now)`); its lines are shown from `tick` while the phase is `calm` (section 3.4).
+3. If `session.possession` exists (retry, F20, F26): skip the Calm_Phase and the minimum. On the first `tick` after the remount, `request('possession')` and the possession sequence run. No finder, no calm lines.
+4. Judge Tour: start the snapshot load only. No finder, no Calm_Phase, no minimum, no RIPEstat call (13.1). When the snapshot loads, `startPossession()` runs and the tour runner starts with `startMs = now`. No valid snapshot: `unavailable` and no script (13.6).
+5. Normal: store `mountMs = now`. Start the finder at once (`start(now)`, 4.16). In parallel `loadPossessionSnapshots(bundled)` fills `snapshotResult`. Start the `CalmLineScheduler` (`start(now)`); its lines are shown from `tick` while the phase is `calm` (section 3.4). The only calm timer is the `calmExit` rule of section 3.3 on the injected clock; there is no `setTimeout`.
 
-Settling (1.3 to 1.5, 4.17, F23). The finder's `onSettled` callback is the only way out of `calm`, and the controller handles it in the same call, not on a later tick:
+Settling (1.3 to 1.5, 4.11, 4.17, F23, F26). The finder's `onSettled` callback does not leave `calm` by itself. It only records the result, and the `calmExit` rule of section 3.3 leaves `calm` on the first tick where `settled && elapsed >= calm.minSeconds`:
 
-- `accepted` (live Invalid with `LIVE_STREAM`): `calmLines.cancel()`, `buildPossession`, then `reduceFinderSettled('calm', { kind: 'possession', possession })` gives `possession` and `startPossession(p)` runs on that frame (1.5).
-- `gave-up` (deadline, 5 consecutive failures, or stream not live within 5 s): `calmLines.cancel()`, then the controller takes the loaded snapshot list through `chooseSnapshot`. A chosen snapshot gives `startPossession(bundled)`; none gives `reduceFinderSettled('calm', { kind: 'fallback-unavailable' })` and the `unavailable` phase. If the snapshot load is still pending, the controller stores `pendingGiveUp` and completes the same step on the frame the load resolves; for the bundled loader that is the same task, so the possession still starts at the deadline frame in the fake-port tests.
+- `accepted` (live Invalid with `LIVE_STREAM`): `buildPossession`, store `heldPossession = p` and `settled = { kind: 'possession', possession: p }`. Nothing visible happens: no HUD, no ledger entry, no Doctor line, no mood change. Before 8 s the calm lines keep playing; at or after 8 s, `calmExit` returns `'possession'` on the same tick (the confirmation frame) and `startPossession(p)` runs (1.5).
+- `gave-up` (deadline, 5 consecutive failures, or stream not live within 5 s): take the loaded snapshot list through `chooseSnapshot`. A chosen snapshot gives `settled = { kind: 'possession', possession: bundled }`; none gives `settled = { kind: 'fallback-unavailable' }`. If the snapshot load is still pending, the controller stores `pendingGiveUp` and sets `settled` on the frame the load resolves. A give-up before 8 s therefore waits for 8 s. At the 30 s deadline `elapsed >= 8 s` already holds, so the possession (or the unavailable panel) starts on the give-up tick.
 - If `buildPossession` returns null for an accepted result, the result is treated as not accepted and the search continues until the deadline (Error Handling).
 
-The Calm_Phase is therefore at most `finder.deadlineSeconds` (30 s). On the injected clock, with fake ports that resolve at once, a finder that never confirms gives up and the possession starts exactly at `start + 30 000 ms` (tolerance 0), and a confirmation at any earlier time starts the possession on the frame of the confirmation.
+The Calm_Phase is at least `calm.minSeconds` (8 s) and at most `finder.deadlineSeconds` (30 s). On the injected clock with fake ports that resolve at once: a confirmation at `t < 8 s` starts the possession at exactly 8 s; a confirmation at `t >= 8 s` starts it on the confirmation frame; a finder that never confirms gives up and the possession starts exactly at `start + 30 000 ms` (tolerance 0) with the snapshot; an early give-up before 8 s starts it at 8 s with the snapshot (or the unavailable panel).
 
-`startPossession(p)`: `session.possession = p`; when `p.origin === 'bundled'` store `session.lastBundledCause`; add the ledger entries; `visuals.setPossessed(true)` (mood, eyes, CRT wild, chest flash, glow tint `cursed`); unlock the grimoire; HUD alert `RPKI STATE: INVALID (CURSED) - <causeWords>` with the `CACHED` tag for a bundled Possession; show the possession line and, for a bundled one, the recorded-capture line. All in one call, so they happen in the same frame as the phase change (6.1).
+`startPossession(p)`: `calmLines.cancel()` and `subtitles.clear()` for a calm line still on screen (14.10); `heldPossession = null`; `session.possession = p`; when `p.origin === 'bundled'` store `session.lastBundledCause`; add the ledger entries; `visuals.setPossessed(true)` (mood, eyes, CRT wild, chest flash, glow tint `cursed`); unlock the grimoire; HUD alert `RPKI STATE: INVALID (CURSED) - <causeWords>` with the `CACHED` tag for a bundled Possession; show the possession line and, for a bundled one, the recorded-capture line. All in one call, so they happen in the same frame as the phase change (6.1).
 
 `openGrimoire()`: only in `possession`. Calls `deps.engine.suspendInput()`, `ui.openGrimoire(view, handlers)` where `view` has `grimoirePages(p)`, the footer text, and `highlight` (the correct choice, only while the Judge Tour runs). Shows `grimoire.open` once per opening (14.7).
 
@@ -881,7 +886,7 @@ The cumulative `session.mistakes` already holds the three Mistakes of a bad endi
 
 `dispose()`: sets `disposed`, stops the finder, closes the stream, clears subtitles, closes the Grimoire (and `resumeInput()` if it was open), calls `ui.dispose()`. Every async continuation checks `disposed` first (1.6, 17.7).
 
-`restartSearch()` (TRY AGAIN): only in `unavailable`. `request('calm')`, a new finder started at once with a new 30 s window, a new `CalmLineScheduler`, and the snapshot is loaded again. The possession starts on the frame the new finder settles. In the Judge Tour only the snapshot load repeats.
+`restartSearch()` (TRY AGAIN): only in `unavailable`. `request('calm')`, a new finder started at once with a new 30 s window, and the snapshot is loaded again. This new search has no minimum calm, because the calm already played before `unavailable` was entered (F26): the controller sets `mountMs` to the restart time but passes `minMs = 0` to `calmExit`, starts no `CalmLineScheduler` (the calm lines were already shown), and the possession starts on the frame the new finder settles. In the Judge Tour only the snapshot load repeats.
 
 ### 3.13 Judge Tour (`tourScript.ts`)
 
@@ -1069,13 +1074,13 @@ For any sequence of `RateSample`s whose `received` values are counts derived fro
 
 ### Property 3: Candidate extraction (REQUIRED, test c)
 
-For any ordering and repetition of the real RIS fixture updates (including the updates whose path ends in an AS_SET and the withdrawal-only updates), using the single module `src/floors/finale/candidateRules.ts` (the same file `scripts/capture-invalid.mjs` imports, with the adapter helpers from `candidateHelpers.ts`): `extractCandidates` returns no Candidate for an update with `originAsn === null`; returns no Candidate for a prefix whose address part `isGloballyRoutable` rejects; every returned Candidate has `asn === update.originAsn`, a prefix that is in `update.announced` and the key `${asn}|${prefix}`; a `CandidateQueue` never holds two Candidates with the same key and never holds more than `finder.queueSize`; when full it drops the oldest; `take()` returns the newest first and each Candidate at most once; and two runs over the same input give the same sequence. The test file also carries three example checks for the single source: `scripts/capture-invalid.mjs` contains an import of `candidateRules` and `CANDIDATE_RULES` is exported and non-empty; the script contains no definition or copy of the rules (no `isGloballyRoutable` function body, no `BlockList`, no `${asn}|${prefix}` key construction, no `new Set` for seen keys); `candidateRules.ts` has no `import` line and no `enum`, `namespace` or constructor parameter property, so Node type stripping can load it.
+For any ordering and repetition of the real RIS fixture updates (including the updates whose path ends in an AS_SET and the withdrawal-only updates), using the single module `src/floors/finale/candidateRules.ts` (the same file `scripts/capture-invalid.ts` imports): `extractCandidates` returns no Candidate for an update with `originAsn === null`; returns no Candidate for a prefix whose address part `isGloballyRoutable` rejects; every returned Candidate has `asn === update.originAsn`, a prefix that is in `update.announced` and the key `${asn}|${prefix}`; a `CandidateQueue` never holds two Candidates with the same key and never holds more than `finder.queueSize`; when full it drops the oldest; `take()` returns the newest first and each Candidate at most once; and two runs over the same input give the same sequence. The test file also carries two example checks for the single source, both reading the script as text (no execution): `scripts/capture-invalid.ts` contains an import of `candidateRules` and `CANDIDATE_RULES` is exported and non-empty; the script contains no definition or copy of the rules (no `isGloballyRoutable` function body, no `BlockList`, no `${asn}|${prefix}` key construction, no `new Set` for seen keys).
 
 **Validates: Requirements 4.2, 4.3, 4.4, 4.5, 5.1**
 
-### Property 4: Finder rate limit and deadline (REQUIRED, test d)
+### Property 4: Finder rate limit, deadline and possession start time (REQUIRED, test d)
 
-For any tick schedule on an injected clock (any step sizes from 1 ms up to the frame delta of the engine, any arrival times of real fixture pulses, any RIPEstat latency) with a finder whose port never returns an Invalid LIVE_STREAM result: the start times of any two calls differ by at least `finder.callIntervalSeconds * 1000`; at most `finder.maxInFlight` calls are in flight at once; no call starts at or after `finder.deadlineSeconds * 1000` ms after `start`; at that moment every in-flight call's signal is aborted and the finder reports `gave-up` exactly once; with the literal values 1 call per second and 30 seconds (18.6) the same holds. The same test drives the controller with fake ports and proves the possession start time: for any confirmation time `t` before the deadline, the possession starts on the same frame as the confirmation (start time equals `t`, never later); for any run with no confirmation (including 5 consecutive failures and a stream that is never `live`), the possession starts on the frame the finder gives up, which for the deadline case is exactly `start + 30 000 ms` (tolerance 0), using the bundled snapshot; in every case the possession start time equals the earlier of the confirmation and the settle moment, no timer other than the injected clock is involved, and `FINALE_CONFIG` has no `calmSeconds` key. The Calm_Phase never exceeds `finder.deadlineSeconds`.
+For any tick schedule on an injected clock (any step sizes from 1 ms up to the frame delta of the engine, any arrival times of real fixture pulses, any RIPEstat latency) with a finder whose port never returns an Invalid LIVE_STREAM result: the start times of any two calls differ by at least `finder.callIntervalSeconds * 1000`; at most `finder.maxInFlight` calls are in flight at once; no call starts at or after `finder.deadlineSeconds * 1000` ms after `start`; at that moment every in-flight call's signal is aborted and the finder reports `gave-up` exactly once; with the literal values 1 call per second and 30 seconds (18.6) the same holds. The same test drives the controller with fake ports on the injected clock (tolerance 0 ms) and proves the possession start time `s`, measured from mount, in four cases (requirement 18.3 (d)): (1) a live Invalid confirmed at any `t < 8 s`: the Possession is held (nothing visible: no HUD, no ledger entry, no mood change before `s`) and `s` is exactly 8 s; (2) a live Invalid confirmed at any `t >= 8 s` and before the deadline: `s = t`, the confirmation frame; (3) never confirmed: `s` is exactly 30 s (the deadline), with the bundled snapshot; (4) an early give-up before 8 s (stream not live within 5 s, or 5 consecutive failures): `s` is exactly 8 s, with the bundled snapshot. In every case `s` equals the later of 8 s and the settle moment, no timer other than the injected clock is involved, `FINALE_CONFIG.calm.minSeconds` is 8 and `FINALE_CONFIG` has no `calmSeconds` key. The Calm_Phase is never shorter than `calm.minSeconds` and never longer than `finder.deadlineSeconds`. A retry and the Judge Tour are separate examples: both start the possession without the minimum (first frame after remount, snapshot load frame), and `restartSearch()` after `unavailable` starts the possession on the settle frame with no minimum.
 
 **Validates: Requirements 1.3, 1.4, 1.5, 4.7, 4.8, 4.16, 4.17**
 
@@ -1201,7 +1206,7 @@ For any elapsed time and scale: `dawnState` is monotone in `litLetters`, lights 
 
 ### Property 25: Calm lines are cancelled when the possession starts (OPTIONAL)
 
-For any tick schedule on an injected clock, any confirmation or give-up time, and any rate meter value sequence (numbers taken from the real fixture counts, or `null`): `CalmLineScheduler` returns `calm.explain` once at calm 0 s; returns `calm.rate` only on a tick where the meter has a number, and `calm.rate.recorded` only at or after calm 5 s while the stream is not `live` and the meter has no number; never returns both rate lines; never returns the same line twice; and after `cancel()` (the possession started) every later `tick` returns `[]`, so no calm line is shown after the possession line. A possession that starts before the rate line is due leaves the rate line unshown.
+For any tick schedule on an injected clock, any confirmation or give-up time, and any rate meter value sequence (numbers taken from the real fixture counts, or `null`): `CalmLineScheduler` returns `calm.explain` once at calm 0 s and, when the possession starts at or after 8 s, before the possession starts (the line always plays before the scare); returns `calm.rate` only on a tick where the meter has a number, and `calm.rate.recorded` only at or after calm 5 s while the stream is not `live` and the meter has no number; never returns both rate lines; never returns the same line twice; and after `cancel()` (the possession started) every later `tick` returns `[]`, so no calm line is shown after the possession line. With a live stream the rate line is due at about 5 s and the recorded-sample line at 5 s for a stream that is not live, both before the 8 s minimum, so a held or early result never cuts them. A scheduler cancelled before a rate line is due (only possible without the minimum, which no first search has) leaves that line unshown.
 
 **Validates: Requirements 3.5, 3.6, 14.10**
 
@@ -1218,8 +1223,9 @@ For any tick schedule on an injected clock, any confirmation or give-up time, an
 | A snapshot fails validation | Rejected, the next name is tried, no value from it is used (5.7). |
 | No valid snapshot and no live hit | `unavailable` panel with TRY AGAIN and TITLE and the unavailable Doctor line. No Possession is invented (5.10, 17.5). |
 | Finder gives up while the snapshot is still loading | The controller keeps `pendingGiveUp` and starts the possession (or `unavailable`) on the frame the load resolves. For the bundled loader that is the same task as the give-up. |
-| Live Invalid confirmed within the first seconds | The possession starts on that frame (F23). The calm lines not yet due are dropped by `CalmLineScheduler.cancel()` and a calm line on screen is cleared (14.10). No minimum calm exists. |
-| Capture script cannot load `candidateRules.ts` (Node too old for type stripping) | The `invalid:capture` script passes `--experimental-strip-types` on Node 22 before 22.18. If that still fails, the fallback of F24 (`candidateRules.mjs` plus `candidateRules.d.mts`) is used, still as the single source. |
+| Live Invalid confirmed before 8 s | The Possession is held in `heldPossession` and nothing is shown for it. The possession starts at exactly 8 s (F26). The calm lines keep playing until then and are dropped by `CalmLineScheduler.cancel()` when the possession starts (14.10). |
+| Early give-up before 8 s (stream not live within 5 s, 5 consecutive failures) | The result waits until 8 s, then the bundled snapshot is used, or the `unavailable` panel when none is valid (F26). |
+| `tsx` missing or failing to run the capture script | npm reports the error (`npx tsx` exit code). The task stops and asks the user to fix or run the script. No hand-written capture file is added, and no loader fallback exists. |
 | Token missing in a Doctor line | The fallback variant is shown (14.5). |
 | Subtitles off | No Doctor line is shown. HUD and Grimoire text stay (15.2). |
 | `readPulse` throws | The tick catches it, counts it once in a debug counter, and continues with no pulse. |
@@ -1234,7 +1240,7 @@ For any tick schedule on an injected clock, any confirmation or give-up time, an
 
 ## Performance Notes
 
-- The search runs during the whole Calm_Phase (at most 30 s) and ends the moment it settles. After that no finder, queue or `seen` set is alive, and the `CalmLineScheduler` is dropped.
+- The search runs from mount and ends the moment it settles, which can be before the 8 s minimum calm. The finder stops and aborts its calls then, so a held Possession costs nothing during the remaining wait: the only work in that time is the pulse pipeline and one `calmExit` check per tick (a few comparisons, no allocation). After the possession starts no finder, queue or `seen` set is alive, and the `CalmLineScheduler` is dropped. `tsx` is a devDependency used by one script and adds nothing to the app bundle.
 - Per frame the Finale does one `readPulse`, one phase check, a few comparisons and, at 12 Hz, the chest, glow and CRT writes. `stats()` runs once per second. The Interaction system adds one tracker step, with no allocation.
 - Draw calls added: 3 straps, 2 eyes and the CRT screen, six meshes. The Finale was about 20, so it stays well under the 80 limit. Racks and cables stay `InstancedMesh`. Straps and eyes share box geometries and one or two materials.
 - The CRT is 128 by 64 RGBA, 32 KB. `texture.needsUpdate` is set only when the stop-motion tick changed. Texture total: shared bump map plus the CRT texture.
@@ -1261,7 +1267,7 @@ Generators vary order, duplication, timing, which results arrive and which badge
 
 The required finder tests use a fake clock and a fake `RpkiPort` that returns the real fixture bodies parsed by `parseRpkiValidation` with the fixture's own `resource` and `prefix` as the requested pair. The Candidates for those tests are the fixture query pairs, wrapped in a real RIS update from the fixture or capture. A fixture whose pair does not match a Candidate is never used for it, so the finder's consistency guard does not fire in tests.
 
-The literal requirement values are asserted in one example test each (18.6): 30 s deadline (which is also the longest Calm_Phase), 1 call per second, 2 s hold, 4 pulses per second, 3 Mistakes.
+The literal requirement values are asserted in one example test each (18.6): 8 s minimum calm, 30 s deadline (which is also the longest Calm_Phase), 1 call per second, 2 s hold, 4 pulses per second, 3 Mistakes.
 
 `data/cache/finale/` must contain at least one valid capture for Property 6 to pass. The capture task therefore comes before the tests that read it. If `npm run invalid:capture` cannot finish, the implementer asks the user to run it with more time, and no hand-written file is added.
 
@@ -1272,8 +1278,8 @@ The literal requirement values are asserted in one example test each (18.6): 30 
 | `src/floors/finale/__tests__/ledger.pbt.test.ts` | Property 1 (ledger, badge mapping) | REQUIRED (a) |
 | `src/ui/__tests__/finaleStreamBadge.pbt.test.ts` | Property 1 (`streamBadgeState`, `toDataMode`) | REQUIRED (a) |
 | `src/floors/finale/__tests__/rateMeter.pbt.test.ts` | Property 2 | REQUIRED (b) |
-| `src/floors/finale/__tests__/candidateRules.pbt.test.ts` | Property 3: imports `candidateRules.ts`, the same file the capture script imports; includes the script scan (import present, no copy of the rules, no imports or non-erasable syntax in the module) | REQUIRED (c) |
-| `src/floors/finale/__tests__/finder.rate.pbt.test.ts` | Property 4: rate limit, deadline, and possession start time (earlier of confirmation and settle moment, exactly the deadline with the snapshot when never confirmed) | REQUIRED (d) |
+| `src/floors/finale/__tests__/candidateRules.pbt.test.ts` | Property 3: imports `candidateRules.ts`, the same file the capture script imports; includes the scan of `scripts/capture-invalid.ts` read as text (import of `candidateRules` present, no copy of the dedupe key or `isGloballyRoutable` logic) | REQUIRED (c) |
+| `src/floors/finale/__tests__/finder.rate.pbt.test.ts` | Property 4: rate limit, deadline, and possession start time in four injected-clock cases (confirmed before 8 s: exactly 8 s; confirmed at or after 8 s: the confirmation frame; never confirmed: exactly 30 s with the snapshot; early give-up before 8 s: 8 s with the snapshot) | REQUIRED (d) |
 | `src/floors/finale/__tests__/finder.accept.pbt.test.ts` | Property 5 | REQUIRED (e) |
 | `src/floors/finale/__tests__/snapshot.pbt.test.ts` | Property 6, including every file of `data/cache/finale/` | REQUIRED (f) |
 | `src/floors/finale/__tests__/cause.pbt.test.ts` | Property 7 | REQUIRED (g) |
@@ -1307,16 +1313,15 @@ For review before tasks are written:
 1. **Marking step omitted.** Storyboard section 8 step 5 (tap the fake ASN or the offending prefix) is out of scope in the requirements. The Grimoire has no mark control. The seal choice is the only answer input.
 2. **Tour uses the bundled capture and still runs the stream.** The tour never calls RIPEstat. The breathing, the badge and the ticker still use the RIS stream (live or replay). The Autopsy lists the capture as `CACHED_SNAPSHOT`.
 3. **Compressed dawn.** In the tour the dawn cues are at 0, 3, 7.5 and 11 s after the exorcism, and the Doctor lines are cut by the next cue because a subtitle page lasts at least 2 s and about 7 s for a long line. The full lines show in a normal run.
-4. **Retry.** Mistakes and run time accumulate across retries, the Possession is reused, and a retry skips the search and the calm lines. Rank therefore punishes the slow, failing runs only through the time and the mistakes. If the team wants retries to show a fresh Possession instead, the session would clear `possession`.
+4. **Retry.** Mistakes and run time accumulate across retries, the Possession is reused, and a retry skips the search, the calm lines and the 8 s minimum calm. Rank therefore punishes the slow, failing runs only through the time and the mistakes. If the team wants retries to show a fresh Possession instead, the session would clear `possession`.
 5. **Success HUD wording.** `ROUTE REJECTED BY ROV` replaces the storyboard text, and the announcement is stated to be still Invalid (Cursed) with its cause.
-6. **rrc00 wording.** The calm line says the number is the rate seen at the RIPE rrc00 collector. The calm Doctor lines are ordered explanation first (at calm 0 s) and rate line second (when the meter first has a number, about 5 s after mount at the earliest, or the recorded-sample variant at 5 s when the stream is not live), because a rate needs at least a 5 s live window. If the possession starts first, the rate line is dropped.
+6. **rrc00 wording.** The calm line says the number is the rate seen at the RIPE rrc00 collector. The calm Doctor lines are ordered explanation first (at calm 0 s) and rate line second (when the meter first has a number, about 5 s after mount at the earliest, or the recorded-sample variant at 5 s when the stream is not live), because a rate needs at least a 5 s live window. Both lines fall inside the 8 s minimum calm, so neither is cut by an early Invalid, which is held until 8 s.
 7. **Live success is rare.** About 15 to 20 RIPEstat checks fit in the 30 s window at the observed latency. The design expects the bundled capture on most runs. The judges' video should say so honestly.
 8. **The capture script needs network and may take minutes.** It stops after 600 s by default. If it fails to find both Causes, the implementer asks the user to run it again (possibly with `--max-seconds`) instead of editing files.
 9. **World map stand-in.** The bad ending uses a CSS panel (`fn-finale-map`) until a clay map asset exists.
-10. **No minimum calm.** If an Invalid is confirmed within the first seconds, the possession can start almost at once and the Doctor's first calm line may be cut. A `FINALE_CONFIG.calm.minSeconds` floor (default 0) is NOT included; add it if the opening feels abrupt.
-11. **Requirement 7.8 on verbatim lines.** The Doctor lines of 14.7 and 9.10 are verbatim and do not themselves say that routers perform Route Origin Validation and that the prefix holder creates the ROA. The design adds the statement in the Grimoire footer and in the sentence after the exorcism line, and the terminology test checks that no string says a router creates a ROA. Please confirm that this satisfies 7.8.
-12. **ROA fallback.** When no ROA has the verdict for the cause, the Grimoire shows the first ROA of the list (a real record). With real RIPEstat data an `invalid_asn` or `invalid_length` status always comes with such a ROA, so this is a defensive rule.
-13. **Bundled loader limit.** `BundledLoader.find` returns only the newest file per name. If the newest file for a name is invalid, older files of that name are not tried. The next name is tried.
-14. **New seams beyond the requirement list.** `LightingRig.fadeLights` and `setFlashMode`, `HudView.setHidden`, `SceneManager.unmountCurrent`, `Interaction.update(dt)`, the `BadgeState` `detail` field, the barrel exports of the RIS and snapshot helpers, and the `PROMPTS` additions. All are optional parameters or additions.
-15. **No sound and no SHARE.** Both are out of scope. The Doctor appears only in the Subtitle_Bar.
-16. **Rank thresholds** (360, 480, 600 s with 0, 1, 2 mistakes) are placeholders in the Config_Module for a play test.
+10. **Requirement 7.8 on verbatim lines.** The Doctor lines of 14.7 and 9.10 are verbatim and do not themselves say that routers perform Route Origin Validation and that the prefix holder creates the ROA. The design adds the statement in the Grimoire footer and in the sentence after the exorcism line, and the terminology test checks that no string says a router creates a ROA. Please confirm that this satisfies 7.8.
+11. **ROA fallback.** When no ROA has the verdict for the cause, the Grimoire shows the first ROA of the list (a real record). With real RIPEstat data an `invalid_asn` or `invalid_length` status always comes with such a ROA, so this is a defensive rule.
+12. **Bundled loader limit.** `BundledLoader.find` returns only the newest file per name. If the newest file for a name is invalid, older files of that name are not tried. The next name is tried.
+13. **New seams beyond the requirement list.** `LightingRig.fadeLights` and `setFlashMode`, `HudView.setHidden`, `SceneManager.unmountCurrent`, `Interaction.update(dt)`, the `BadgeState` `detail` field, the barrel exports of the RIS and snapshot helpers, and the `PROMPTS` additions. All are optional parameters or additions.
+14. **No sound and no SHARE.** Both are out of scope. The Doctor appears only in the Subtitle_Bar.
+15. **Rank thresholds** (360, 480, 600 s with 0, 1, 2 mistakes) are placeholders in the Config_Module for a play test.
