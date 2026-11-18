@@ -50,7 +50,7 @@ export class Engine {
 
   /** Per-frame hooks, set by later tasks (controller, interaction, debug overlay). */
   controllerUpdate: ((dt: number) => void) | null = null;
-  interactionUpdate: (() => void) | null = null;
+  interactionUpdate: ((dt: number) => void) | null = null;
   debugUpdate: ((dtRaw: number, nowMs: number) => void) | null = null;
 
   private rafId = 0;
@@ -58,6 +58,12 @@ export class Engine {
   private hidden = false;
   private contextLost = false;
   private started = false;
+  private paused = false;
+  private lastNow: number | null = null;
+  /** Time of the last frame before a pause, or null when not waiting for the first frame after one. */
+  private pausedAt: number | null = null;
+  /** Total time spent paused. The clock ticks with `now - pausedTotalMs`, so elapsed time has no jump. */
+  private pausedTotalMs = 0;
   private readonly removers: Array<() => void> = [];
 
   constructor(private readonly opts: EngineOptions) {
@@ -138,7 +144,7 @@ export class Engine {
       const controller = this.controller;
       const interaction = this.interaction;
       this.controllerUpdate = (dt) => controller.update(dt);
-      this.interactionUpdate = () => interaction.update();
+      this.interactionUpdate = (dt) => interaction.update(dt);
     }
   }
 
@@ -174,6 +180,29 @@ export class Engine {
     return this.sceneManager.goTo(id);
   }
 
+  /** Stops the frame loop and hides the HUD. The floor stays mounted. */
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    this.cancelFrame();
+    this.pausedAt = this.lastNow;
+    this.hudView?.setHidden(true);
+  }
+
+  /** Restarts the loop. The time spent paused is removed from the clock. */
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.last = null;
+    this.hudView?.setHidden(false);
+    this.scheduleFrame();
+  }
+
+  /** Disposes the mounted floor and leaves no floor mounted. */
+  unmountFloor(): void {
+    this.sceneManager.unmountCurrent();
+  }
+
   dispose(): void {
     this.cancelFrame();
     this.started = false;
@@ -191,7 +220,7 @@ export class Engine {
   }
 
   private scheduleFrame(): void {
-    if (this.rafId !== 0 || this.hidden || this.contextLost || !this.started) return;
+    if (this.rafId !== 0 || this.hidden || this.contextLost || this.paused || !this.started) return;
     this.rafId = requestAnimationFrame(this.frame);
   }
 
@@ -202,14 +231,19 @@ export class Engine {
 
   private readonly frame = (now: number): void => {
     this.rafId = 0;
+    if (this.pausedAt !== null) {
+      this.pausedTotalMs += Math.max(0, now - this.pausedAt);
+      this.pausedAt = null;
+    }
     const dtRaw = this.last === null ? 0 : (now - this.last) / 1000;
     this.last = now;
+    this.lastNow = now;
     const dt = clampDelta(dtRaw);
 
-    this.clock.tick(now);
+    this.clock.tick(now - this.pausedTotalMs);
     this.controllerUpdate?.(dt);
     this.sceneManager.update();
-    this.interactionUpdate?.();
+    this.interactionUpdate?.(dt);
     this.renderer?.render(this.scene, this.camera);
     this.debugUpdate?.(dtRaw, now);
 

@@ -17,6 +17,7 @@ export type Action =
   | { type: 'game-ready' }
   | { type: 'game-failed'; reason: string }
   | { type: 'open-possessed' }
+  | { type: 'return-to-title' }
   | { type: 'back' }
   | { type: 'quit' }
   | { type: 'farewell-done' }
@@ -39,7 +40,7 @@ export function initialState(opts: { judgeTour?: boolean } = {}): ScreenState {
 }
 
 /** Actions a person causes. They are ignored while busy or while the settings dialog is open. */
-const USER_ACTIONS: ReadonlySet<Action['type']> = new Set(['start', 'open-possessed', 'quit', 'back', 'toggle-tour', 'open-settings']);
+const USER_ACTIONS: ReadonlySet<Action['type']> = new Set(['start', 'open-possessed', 'return-to-title', 'quit', 'back', 'toggle-tour', 'open-settings']);
 
 /** Pure. A disallowed action returns the same state object. Never throws. */
 export function reduce(s: ScreenState, a: Action): ScreenState {
@@ -56,7 +57,9 @@ export function reduce(s: ScreenState, a: Action): ScreenState {
     case 'game-failed':
       return s.screen === 'loading-game' ? { ...s, screen: 'title', notice: a.reason } : s;
     case 'open-possessed':
-      return s.screen === 'title' ? { ...s, screen: 'possessed-placeholder' } : s;
+      return s.screen === 'title' || s.screen === 'game' ? { ...s, screen: 'possessed-placeholder' } : s;
+    case 'return-to-title':
+      return s.screen === 'game' ? { ...s, screen: 'title', settingsOpen: false, notice: null } : s;
     case 'back':
       return s.screen === 'possessed-placeholder' ? { ...s, screen: 'title' } : s;
     case 'quit':

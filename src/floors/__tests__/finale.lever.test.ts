@@ -5,6 +5,7 @@ import { Registry } from '../../engine/registry';
 import { SceneManager } from '../../engine/sceneManager';
 import { StopMotionClock } from '../../engine/stopMotion';
 import { createFinale } from '../finale';
+import { FINALE_CONFIG } from '../finale/config';
 
 async function mounted() {
   const scene = new THREE.Scene();
@@ -17,46 +18,47 @@ async function mounted() {
     registry,
     events,
     dev: false,
-    floors: { finale: createFinale },
+    floors: { finale: () => createFinale() },
   });
   expect((await manager.goTo('finale')).ok).toBe(true);
   return { manager, events, registry, scene };
 }
 
-describe('exorcism-lever stub', () => {
-  it('is registered as an interactable named exorcism-lever', async () => {
+describe('exorcism-lever in the inert (no deps) mount', () => {
+  it('is a hold interactable named exorcism-lever', async () => {
     const { registry } = await mounted();
     const lever = registry.interactables.find((i) => i.name === 'exorcism-lever');
     expect(lever).toBeDefined();
     expect(lever?.enabled).toBe(true);
+    expect(lever?.holdSeconds).toBe(FINALE_CONFIG.lever.holdSeconds);
+    // The greybox stub unlocks the lever and the grimoire.
     expect(lever?.locked).toBe(false);
+    expect(registry.interactables.find((i) => i.name === 'grimoire')?.locked).toBe(false);
   });
 
-  it('activating the lever calls completeGame once', async () => {
+  it('hold-complete on the lever calls completeGame once', async () => {
     const { manager, events } = await mounted();
     const spy = vi.spyOn(manager, 'completeGame');
-    events.emit('interact', { name: 'exorcism-lever' });
+    const goTo = vi.spyOn(manager, 'goTo');
+    const done = vi.fn();
+    events.on('game-complete', done);
+    events.emit('hold-complete', { name: 'exorcism-lever' });
     expect(spy).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(goTo).not.toHaveBeenCalled();
+    expect(manager.current).toBe('finale');
   });
 
-  it('other interactables do not complete the game', async () => {
+  it('other interactables and other hold events do not complete the game', async () => {
     const { events } = await mounted();
     const done = vi.fn();
     events.on('game-complete', done);
     events.emit('interact', { name: 'grimoire' });
     events.emit('interact', { name: 'monster' });
+    events.emit('hold-start', { name: 'exorcism-lever' });
+    events.emit('hold-cancel', { name: 'exorcism-lever' });
+    events.emit('hold-complete', { name: 'monster' });
     expect(done).not.toHaveBeenCalled();
-  });
-
-  it('emits game-complete through the scene manager and never calls goTo', async () => {
-    const { manager, events } = await mounted();
-    const goTo = vi.spyOn(manager, 'goTo');
-    const done = vi.fn();
-    events.on('game-complete', done);
-    events.emit('interact', { name: 'exorcism-lever' });
-    expect(done).toHaveBeenCalledTimes(1);
-    expect(goTo).not.toHaveBeenCalled();
-    expect(manager.current).toBe('finale');
   });
 
   it('stops listening once the floor is disposed', async () => {
@@ -64,7 +66,7 @@ describe('exorcism-lever stub', () => {
     const done = vi.fn();
     events.on('game-complete', done);
     manager.disposeCurrent();
-    events.emit('interact', { name: 'exorcism-lever' });
+    events.emit('hold-complete', { name: 'exorcism-lever' });
     expect(done).not.toHaveBeenCalled();
   });
 });

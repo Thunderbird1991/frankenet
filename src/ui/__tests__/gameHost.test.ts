@@ -13,12 +13,24 @@ function deps(createEngine?: (o: EngineOptions) => Engine) {
 
 function fakeEngine(over: Partial<{ renderer: unknown; start: () => Promise<unknown>; dispose: () => void }> = {}) {
   const dispose = over.dispose ?? vi.fn();
+  const order: string[] = [];
   const engine = {
     renderer: 'renderer' in over ? over.renderer : {},
     start: over.start ?? (async () => ({ ok: true, floor: 'prologue' })),
     dispose,
+    pause: () => void order.push('pause'),
+    resume: () => void order.push('resume'),
+    unmountFloor: () => void order.push('unmountFloor'),
+    goTo: async (id: string) => {
+      order.push(`goTo:${id}`);
+      return { ok: true, floor: id };
+    },
+    controller: {
+      setEnabled: (e: boolean) => void order.push(`setEnabled:${e}`),
+      unlock: () => void order.push('unlock'),
+    },
   };
-  return { engine: engine as unknown as Engine, dispose };
+  return { engine: engine as unknown as Engine, dispose, order };
 }
 
 describe('EngineGameHost', () => {
@@ -88,5 +100,22 @@ describe('EngineGameHost', () => {
     );
     expect((await host.start({ judgeTour: false })).ok).toBe(false);
     expect((await host.start({ judgeTour: false })).ok).toBe(true);
+  });
+
+  it('returnToTitle parks the engine, and the next start resumes and re-enters the prologue', async () => {
+    const f = fakeEngine();
+    const make = vi.fn(() => f.engine);
+    const host = new EngineGameHost(deps(make));
+    host.returnToTitle(); // no engine yet: does nothing
+    await host.start({ judgeTour: false });
+    f.order.length = 0;
+    host.returnToTitle();
+    expect(f.order).toEqual(['pause', 'unmountFloor', 'setEnabled:true', 'unlock']);
+    f.order.length = 0;
+    await expect(host.start({ judgeTour: false })).resolves.toEqual({ ok: true });
+    expect(f.order).toEqual(['resume', 'goTo:prologue']);
+    expect(make).toHaveBeenCalledTimes(1);
+    await host.start({ judgeTour: false }); // not parked: no second resume
+    expect(f.order).toEqual(['resume', 'goTo:prologue']);
   });
 });

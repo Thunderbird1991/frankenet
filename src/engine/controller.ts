@@ -79,6 +79,11 @@ export class Controller {
     if (!enabled) this.clearKeys();
   }
 
+  /** Releases pointer lock. The pointer stays free until the player clicks the canvas. */
+  unlock(): void {
+    this.controls.unlock();
+  }
+
   get isEnabled(): boolean {
     return this.enabled;
   }

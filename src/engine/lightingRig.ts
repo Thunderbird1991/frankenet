@@ -5,7 +5,45 @@ import { flickerFactor, tickOf } from './flicker';
 import { selectCandleLights } from './lightSelection';
 import { PALETTE } from './palette';
 
-export type Mood = 'calm';
+export type Mood = 'calm' | 'possessed';
+export type FlashMode = 'strobe' | 'pulse';
+
+/**
+ * Throb factor for the possessed mood, 1 is full tint. Pure.
+ * strobe: square wave, 4 ticks at 1 then 4 ticks at 0.6 (period 8 ticks, 1.5 Hz at 12 fps).
+ * pulse: stepped sine, one cycle in 12 ticks (1 Hz).
+ */
+export function moodThrob(tick: number, mode: FlashMode): number {
+  if (mode === 'strobe') {
+    const phase = ((Math.floor(tick) % 8) + 8) % 8;
+    return phase < 4 ? 1 : 0.6;
+  }
+  return 0.8 + 0.2 * Math.sin((2 * Math.PI * tick) / 12);
+}
+
+interface ColorTint {
+  light: THREE.Light;
+  base: THREE.Color;
+  tint: THREE.Color;
+  /** Hemisphere ground colour pair, when the light has one. */
+  baseGround?: THREE.Color;
+  tintGround?: THREE.Color;
+}
+
+interface Ramp {
+  from: number;
+  to: number;
+  seconds: number;
+  start: number | null;
+}
+
+function rampValue(r: Ramp, clockTime: number): number {
+  const start = r.start ?? clockTime;
+  const elapsed = clockTime - start;
+  if (elapsed >= r.seconds) return r.to;
+  if (elapsed <= 0) return r.from;
+  return r.from + (r.to - r.from) * (elapsed / r.seconds);
+}
 
 export interface RigBuildOptions {
   /** Candle positions. The nearest to the spawn get real point lights. */
@@ -27,7 +65,16 @@ export class LightingRig {
   private readonly lights: THREE.Light[] = [];
   private readonly extras: THREE.Object3D[] = [];
   private flames: THREE.InstancedMesh | null = null;
+  private readonly tints: ColorTint[] = [];
+  /** Non-flickering lights and their base intensity, for the fade multiplier. */
+  private readonly fixed: Array<{ light: THREE.Light; base: number }> = [];
   private mood: Mood = 'calm';
+  private blend = 0;
+  private blendRamp: Ramp | null = null;
+  private fade = 1;
+  private fadeRamp: Ramp | null = null;
+  private flashMode: FlashMode = 'strobe';
+  private dirty = false;
   private disposed = false;
   private lastTick = Number.NaN;
 
@@ -52,6 +99,7 @@ export class LightingRig {
       }
       this.addLight(light);
       this.flickering.push({ light, base: L.candleIntensity });
+      this.registerTint(light, PALETTE.cursedRed);
     });
 
     // Rim light stays dimmer than the combined candle intensity.
@@ -68,9 +116,19 @@ export class LightingRig {
     this.addLight(rim);
     this.parent.add(rim.target);
     this.extras.push(rim.target);
+    this.fixed.push({ light: rim, base: rimIntensity });
+    this.registerTint(rim, PALETTE.cursedRed);
 
     const hemi = new THREE.HemisphereLight(PALETTE.bone, PALETTE.bruisedPurple, Math.min(L.ambientIntensity, L.ambientMax));
     this.addLight(hemi);
+    this.fixed.push({ light: hemi, base: hemi.intensity });
+    this.tints.push({
+      light: hemi,
+      base: hemi.color.clone(),
+      tint: new THREE.Color(PALETTE.driedBlood),
+      baseGround: hemi.groundColor.clone(),
+      tintGround: new THREE.Color(PALETTE.driedBlood),
+    });
 
     // Candles beyond the light budget become emissive flames, with no light.
     if (emissiveOnly.length > 0) {
@@ -95,27 +153,106 @@ export class LightingRig {
   addCandleLight(light: THREE.PointLight): void {
     this.addLight(light);
     this.flickering.push({ light, base: light.intensity });
+    this.registerTint(light, PALETTE.cursedRed);
   }
 
-  setMood(mood: Mood): void {
+  /**
+   * Tints the lights toward the mood colour. Colour only, intensities are unchanged.
+   * With `transitionSeconds` 0 the colours are written in this call. Otherwise the blend moves
+   * linearly and reaches the target exactly `transitionSeconds` after the next `update`.
+   */
+  setMood(mood: Mood, transitionSeconds = 0): void {
     this.mood = mood;
+    const target = mood === 'possessed' ? 1 : 0;
+    if (!(transitionSeconds > 0) || !Number.isFinite(transitionSeconds)) {
+      this.blendRamp = null;
+      this.blend = target;
+      this.applyNow();
+      return;
+    }
+    this.blendRamp = { from: this.blend, to: target, seconds: transitionSeconds, start: null };
+    this.dirty = true;
   }
 
   get currentMood(): Mood {
     return this.mood;
   }
 
+  /** 0 calm, 1 possessed. */
+  get moodBlend(): number {
+    return this.blend;
+  }
+
+  /** Multiplies every light intensity, after the flicker factor. `level` is 0..1. */
+  fadeLights(level: number, seconds: number): void {
+    const target = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1;
+    if (!(seconds > 0) || !Number.isFinite(seconds)) {
+      this.fadeRamp = null;
+      this.fade = target;
+      this.applyNow();
+      return;
+    }
+    this.fadeRamp = { from: this.fade, to: target, seconds, start: null };
+    this.dirty = true;
+  }
+
+  setFlashMode(mode: FlashMode): void {
+    if (mode === this.flashMode) return;
+    this.flashMode = mode;
+    this.dirty = true;
+  }
+
   /** Stepped flicker. `clockTime` is the Stop_Motion_Clock time in seconds. */
   update(clockTime: number): void {
     if (this.disposed) return;
     const tick = tickOf(clockTime);
-    // The factor only changes when the stop-motion tick changes (12 times a second).
-    if (tick === this.lastTick) return;
+    let moving = false;
+    if (this.blendRamp) {
+      this.blendRamp.start ??= clockTime;
+      this.blend = rampValue(this.blendRamp, clockTime);
+      if (this.blend === this.blendRamp.to) this.blendRamp = null;
+      moving = true;
+    }
+    if (this.fadeRamp) {
+      this.fadeRamp.start ??= clockTime;
+      this.fade = rampValue(this.fadeRamp, clockTime);
+      if (this.fade === this.fadeRamp.to) this.fadeRamp = null;
+      moving = true;
+    }
+    // Without a mood change the factor only changes when the stop-motion tick changes (12 times a second).
+    if (tick === this.lastTick && !moving && !this.dirty) return;
     this.lastTick = tick;
+    this.dirty = false;
+    this.apply(tick);
+  }
+
+  private applyNow(): void {
+    this.apply(Number.isFinite(this.lastTick) ? this.lastTick : 0);
+  }
+
+  private apply(tick: number): void {
+    const fade = this.fade;
     for (let i = 0; i < this.flickering.length; i++) {
       const f = this.flickering[i] as FlickerLight;
-      f.light.intensity = f.base * flickerFactor(tick, i);
+      f.light.intensity = f.base * flickerFactor(tick, i) * fade;
     }
+    for (let i = 0; i < this.fixed.length; i++) {
+      const f = this.fixed[i] as { light: THREE.Light; base: number };
+      f.light.intensity = f.base * fade;
+    }
+    const t = this.blend > 0 ? this.blend * moodThrob(tick, this.flashMode) : 0;
+    for (let i = 0; i < this.tints.length; i++) {
+      const c = this.tints[i] as ColorTint;
+      const light = c.light as THREE.Light & { groundColor?: THREE.Color };
+      light.color.copy(c.base).lerp(c.tint, t);
+      if (c.baseGround && c.tintGround && light.groundColor) {
+        light.groundColor.copy(c.baseGround).lerp(c.tintGround, t);
+      }
+    }
+  }
+
+  private registerTint(light: THREE.Light, tint: number): void {
+    this.tints.push({ light, base: light.color.clone(), tint: new THREE.Color(tint) });
   }
 
   /** Test and debug view of the lights the rig owns. */
@@ -137,6 +274,8 @@ export class LightingRig {
     }
     this.lights.length = 0;
     this.flickering.length = 0;
+    this.fixed.length = 0;
+    this.tints.length = 0;
     for (const o of this.extras) this.parent.remove(o);
     this.extras.length = 0;
     if (this.flames) {

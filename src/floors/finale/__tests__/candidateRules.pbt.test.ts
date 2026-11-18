@@ -135,6 +135,23 @@ describe('candidate rules', () => {
   });
 
   // Feature: finale-gameplay, Property 3: Candidate extraction
+  it('Property 3: scripts/capture-invalid.ts holds no copy of the rules and no RIS Live code', () => {
+    const text = readFileSync(new URL('../../../../scripts/capture-invalid.ts', import.meta.url), 'utf8');
+    // The rules exist once, in candidateRules.ts and the adapters.
+    expect(text).not.toMatch(/function\s+isGloballyRoutable/);
+    expect(text).not.toMatch(/BlockList/);
+    expect(text).not.toContain('${asn}|${prefix}');
+    expect(text).not.toMatch(/\$\{[^}]*\}\|\$\{[^}]*\}/);
+    expect(text).not.toMatch(/new\s+Set\b/);
+    expect(text).not.toMatch(/class\s+\w*Queue\b/);
+    // No RIS Live: RIPEstat only.
+    expect(text).not.toMatch(/WebSocket/);
+    expect(text).not.toMatch(/ris_subscribe/);
+    // Node's happy-eyeballs default is too short on the path to stat.ripe.net.
+    expect(text).toMatch(/setDefaultAutoSelectFamilyAttemptTimeout\(/);
+  });
+
+  // Feature: finale-gameplay, Property 3: Candidate extraction
   it('Property 3: two runs over the same input give the same sequence', () => {
     fc.assert(
       fc.property(updatesArb, (updates) => {

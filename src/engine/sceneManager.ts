@@ -178,6 +178,16 @@ export class SceneManager {
     }
   }
 
+  /** Disposes the mounted floor and leaves no floor mounted. Safe to call repeatedly. */
+  unmountCurrent(): void {
+    try {
+      this.disposeCurrent();
+    } finally {
+      this.currentId = null;
+      this.deps.onFloorChange?.(null);
+    }
+  }
+
   /** Disposes the mounted floor, if any. Safe to call repeatedly. */
   disposeCurrent(): void {
     const floor = this.floor;

@@ -43,6 +43,7 @@ Design rules, in priority order (from `product.md` and `network-accuracy.md`):
 | F24 | **Candidate_Rules live in one module, `src/floors/finale/candidateRules.ts`**, used by the finder and by `scripts/capture-invalid.ts`. The module imports `parseCidr` and `isGloballyRoutable` directly from `src/adapters/normalize/` with the repo's normal extensionless relative imports. The script runs under `tsx` (F27), which resolves those imports, so no helper parameter, no second file and no fallback format exists. | Requirement 5.1 and the glossary entry for Candidate_Rules: one rule set, one implementation. |
 | F25 | Calm Doctor lines are scheduled by a pure `CalmLineScheduler` driven by calm elapsed time and by the rate meter. It is cancelled when the possession starts. | Requirement 14.10 and 3.5, 3.6. A rate needs a live window of at least 5 s, so the rate line cannot come first. It is cancelled when the possession starts (not when the finder settles, because a settled finder can be waiting for 8 s, F26). |
 | F26 | **Minimum calm 8 s, hold early confirmation.** `FINALE_CONFIG.calm.minSeconds = 8`. The finder settles as in F23, but the controller records the result as `settled` (with its payload) and starts the possession on the first tick where `settled && elapsed >= minSeconds`, or on the settle frame when that is already past 8 s. A live Invalid confirmed before 8 s is HELD: the finder stops and aborts other calls, reports the Possession once, and the controller keeps it in `heldPossession` and shows nothing for it (no HUD, no ledger entry, no Doctor line). An early give-up before 8 s (stream not live within 5 s, 5 consecutive failures) also waits until 8 s and then uses the bundled snapshot or `unavailable`. The Judge Tour and a retry skip the Calm_Phase and the minimum (retry reuses the Possession and starts the possession on the first frame after remount). A new search after the first possession start (`restartSearch()`) has no minimum, because the calm already played. | Requirements 1.4, 1.5, 1.8, 4.11, 4.17, 14.6, 14.10. The BGP explanation line (about 8 s long at subtitle pace) must play in full before the scare. The held Possession is still real and still `LIVE_STREAM`. |
+| F28 | **The bundled Possession is the RIPE NCC RPKI test beacon 93.175.147.0/24, captured from RIPEstat only.** The first capture run searched RIS Live for 900 s and found no Invalid (Valid 637, NotFound 179, Invalid 0 of 872 calls), because most networks drop Invalid routes. The beacon is a permanent, deliberately Invalid announcement (https://ris.ripe.net/docs/routing-beacons, no schedule). The script reads the origin from a looking-glass call and validates that origin with rpki-validation (observed AS12654, ROA AS196615, `invalid_asn`). Only the `invalid_asn` snapshot is bundled; `invalid_length` comes only from live finds. `Possession.beacon` and `PossessionSnapshot.beacon` mark it, `grimoirePages(...).beaconNote` and `beaconDoctorLine` carry the label (Property 26). The finder and the stream adapter are unchanged and do not subscribe to the beacons. The Possession's announcement data is an `ObservedAnnouncement` (`{ originAsn, announced }`), which a live `RisUpdate` also satisfies. The script sets `setDefaultAutoSelectFamilyAttemptTimeout(1000)` because Node's 250 ms default failed on the path to stat.ripe.net. | Requirements 5.1 to 5.6, 5.13, 8.20, 14.11. The user's decision after the first run. |
 | F27 | **Capture script runs under `tsx`.** `scripts/capture-invalid.ts` is run by the npm script `invalid:capture` as `npx tsx scripts/capture-invalid.ts`. `tsx` is added as a devDependency (`npm install -D tsx`) and is used by this one script only, never by the app bundle. The script imports `candidateRules.ts`, `parseCidr`, `isGloballyRoutable` and `parseRisUpdate` directly. `tsconfig.json` `include` gets `scripts/capture-invalid.ts` so `npm run typecheck` checks it. | Requirement 5.1. One implementation of the rules and no loader tricks. The workflow rule limits terminal use to npm, npx, node and a few git commands, and `npx tsx` fits it. |
 
 ### 1.2 Honest expectations
@@ -217,9 +218,8 @@ src/engine/
 src/ui/finaleDeps.ts buildFinaleDeps(app parts) used by App
 scripts/
   capture-invalid.ts   run with `npx tsx` (F27), listed in tsconfig `include`
-  (no candidate rules copy: the script imports src/floors/finale/candidateRules.ts)
-data/cache/finale/<stamp>__finale-possession-invalid-asn.json
-data/cache/finale/<stamp>__finale-possession-invalid-length.json
+  (RIPEstat only: looking-glass then rpki-validation of the RIPE NCC RPKI test beacon, F28; no RIS Live, no Candidate_Rules)
+data/cache/finale/<stamp>__finale-possession-beacon-invalid-asn.json
 ```
 
 ### 2.2 New seams in existing files
@@ -608,30 +608,33 @@ File shape (the existing `SnapshotFile` with a structured `raw`):
 
 ```json
 {
-  "name": "finale-possession-invalid-asn",
-  "source": "https://stat.ripe.net/data/rpki-validation/data.json?resource=AS...&prefix=...&sourceapp=frankenet",
-  "capturedAt": "2026-11-16T10:21:07.113Z",
+  "name": "finale-possession-beacon-invalid-asn",
+  "source": "https://stat.ripe.net/data/rpki-validation/data.json?resource=AS12654&prefix=93.175.147.0%2F24&sourceapp=frankenet",
+  "capturedAt": "2026-11-18T13:25:32.113Z",
   "provenance": "CACHED_SNAPSHOT",
   "raw": {
-    "rpki": { "...untouched RIPEstat body..." },
-    "ris": { "source": "wss://ris-live.ripe.net/v1/ws/", "capturedAt": "2026-11-16T10:20:41.402Z", "frame": "{\"type\":\"ris_message\",...}" }
+    "rpki": { "...untouched RIPEstat rpki-validation body..." },
+    "routing": { "source": "https://stat.ripe.net/data/looking-glass/data.json?resource=93.175.147.0%2F24&sourceapp=frankenet", "capturedAt": "2026-11-18T13:25:29.311Z", "response": { "...untouched RIPEstat looking-glass body..." } }
   }
 }
 ```
 
-`capturedAt` of the file is the RIPEstat response time. `ris.capturedAt` is the `timestamp` of the RIS frame in ISO form. `ris.frame` is the untouched text. The file is named `<stamp>__<name>.json` where `<stamp>` is `capturedAt` with `:` and `.` replaced by `-`, which is what `nameFromFileName` and the Vite glob (`data/cache/**/*.json`) already expect. A Node run reads the same files through `bundled.node.ts`.
+(F28) The bundled Possession is the RIPE NCC RPKI test beacon 93.175.147.0/24, a permanent and deliberately Invalid announcement (https://ris.ripe.net/docs/routing-beacons, section "Resource Certification (RPKI) Routing Beacons"; it has no announce or withdraw schedule). The values above are the real capture: observed origin AS12654 (48 collector peers), ROA for AS196615, `invalid_asn`. `capturedAt` of the file is the `rpki-validation` response time. `routing.capturedAt` is the `looking-glass` response time. Only the `invalid_asn` snapshot is bundled; an `invalid_length` Possession can only come from a live find. The file is named `<stamp>__<name>.json` where `<stamp>` is `capturedAt` with `:` and `.` replaced by `-`, which is what `nameFromFileName` and the Vite glob (`data/cache/**/*.json`) already expect. A Node run reads the same files through `bundled.node.ts`.
 
 ```ts
 export interface PossessionSnapshot {
   readonly name: string;
   readonly validation: RpkiValidation;
-  readonly update: RisUpdate;
+  readonly update: ObservedAnnouncement;     // { originAsn, announced: [prefix] } from the looking-glass response
   readonly rpkiProvenance: Provenance;        // { badge: 'CACHED_SNAPSHOT', source: file.source, capturedAt: file.capturedAt }
-  readonly risProvenance: Provenance;         // { badge: 'CACHED_SNAPSHOT', source: ris.source, capturedAt: ris.capturedAt }
+  readonly risProvenance: Provenance;         // { badge: 'CACHED_SNAPSHOT', source: routing.source, capturedAt: routing.capturedAt }
+  readonly beacon: boolean;                   // the prefix is a listed RIPE NCC RPKI test beacon
 }
 export type SnapshotProblem = { code: string; message: string };
 
-export const POSSESSION_SNAPSHOT_NAMES = ['finale-possession-invalid-asn', 'finale-possession-invalid-length'] as const;
+export const POSSESSION_SNAPSHOT_NAMES = ['finale-possession-beacon-invalid-asn'] as const;
+export const RPKI_TEST_BEACONS: readonly { prefix: string; cause: InvalidCause }[];   // 93.175.147.0/24, unauthorized-origin-asn
+export function observedOrigin(body: unknown, prefix: string): Result<{ originAsn: number; peers: number }, SnapshotProblem>;
 
 export function validatePossessionSnapshot(file: SnapshotFile): Result<PossessionSnapshot, SnapshotProblem>;
 export function loadPossessionSnapshots(b: Pick<BundledLoader, 'find'>): Promise<PossessionSnapshot[]>;
@@ -641,22 +644,22 @@ export function chooseSnapshot(valid: readonly PossessionSnapshot[], lastCause: 
 `validatePossessionSnapshot` (5.6, 5.7), all must hold, otherwise an error and no value is used:
 
 1. `provenance === 'CACHED_SNAPSHOT'`, `isIsoUtc(capturedAt)`, non-empty `source`.
-2. `raw` is an object with `rpki` (object) and `ris` (`source` non-empty string, `capturedAt` ISO UTC, `frame` string).
+2. `raw` is an object with `rpki` (object) and `routing` (`source` non-empty string, `capturedAt` ISO UTC, `response` the looking-glass body).
 3. `rpki.data.resource` goes through `normalizeAsn` and `rpki.data.prefix` through `parseCidr`. These two values are the "requested" pair for `parseRpkiValidation(rpki, { asn, prefix })`. It must succeed and `state === 'Invalid'`.
-4. `parseRisUpdate(ris.frame)` succeeds, one `announced` prefix has `parseCidr(...).canonical === prefix`, and `originAsn === asn`.
+4. `observedOrigin(routing.response, prefix)` succeeds (status `ok`; at least one collector peer carries the canonical prefix; every such peer has the same single origin ASN, parsed with `normalizeAsn`), and the origin equals `asn`.
+5. If the prefix is in `RPKI_TEST_BEACONS`, the validation's `invalidCause` equals the listed cause, otherwise the snapshot is rejected. `beacon` is true exactly when the prefix is listed.
 
 `loadPossessionSnapshots` asks `find` for each name (the loader returns the newest file per name), validates each, and returns the valid ones in the order of `POSSESSION_SNAPSHOT_NAMES`. A name whose newest file is invalid is skipped; older files of the same name are not tried because `find` returns only the newest. A loader that rejects gives an empty list. `chooseSnapshot` is deterministic: with two valid snapshots, it takes the first whose `validation.invalidCause` differs from `lastCause`; otherwise the first valid one; `null` when the list is empty. `lastCause` comes from `session.lastBundledCause`, which survives `session.reset()`, so a second run in the same page alternates between Wrong Origin and Too Specific.
 
-Capture script `scripts/capture-invalid.ts` (output style of `capture-fixtures.mjs`: `SAVED` and `FAILED` lines, `process.exit` code). It uses Node 22's global `WebSocket` and `fetch`, and it must compile under strict mode with the repo's `types: ["vite/client", "node"]`. `tsx` is used by this one script only and is not part of the app bundle. Terminal use stays inside the workflow rule (npm, npx, node, and a few git commands): `npx tsx` fits it.
+Capture script `scripts/capture-invalid.ts` (output style of `capture-fixtures.mjs`: `SAVED` and `FAILED` lines, `process.exit` code). It uses Node's global `fetch` against RIPEstat only (no RIS Live, no WebSocket), and it must compile under strict mode with the repo's `types: ["vite/client", "node"]`. `tsx` is used by this one script only and is not part of the app bundle. Terminal use stays inside the workflow rule (npm, npx, node, and a few git commands): `npx tsx` fits it.
 
-- Usage: `npm run invalid:capture` and `npm run invalid:capture -- --max-seconds 900 --only length`. New `package.json` script `"invalid:capture": "npx tsx scripts/capture-invalid.ts"`, and `tsx` added as a devDependency with `npm install -D tsx` (F27). `tsconfig.json` `include` gets `scripts/capture-invalid.ts`, so `npm run typecheck` checks the script.
-- Imports: the script imports `CANDIDATE_RULES`, `extractCandidates` and `CandidateQueue` from `../src/floors/finale/candidateRules`, and `parseRisUpdate` (and any other adapter function it needs) from the adapters, with the repo's normal extensionless relative imports. `tsx` resolves them, so there is no loader, no Vite server and no `.ts` extension in any import. It prints `CANDIDATE_RULES` at start. It contains no routable-range table, no `parseCidr` or `isGloballyRoutable` copy, no dedupe set and no queue of its own.
-- Connects to the RIS Live URL and sends the same subscribe message as `RIS_SUBSCRIBE_MESSAGE` (`host: rrc00`, `type: UPDATE`, acknowledge). Waits for `ris_subscribe_ok`.
+- Usage: `npm run invalid:capture` (no arguments). New `package.json` script `"invalid:capture": "npx tsx scripts/capture-invalid.ts"`, and `tsx` added as a devDependency with `npm install -D tsx` (F27). `tsconfig.json` `include` gets `scripts/capture-invalid.ts`, so `npm run typecheck` checks the script.
+- Imports: `parseRpkiValidation` from the adapters, and `POSSESSION_SNAPSHOT_NAMES`, `RPKI_TEST_BEACONS` and `observedOrigin` from `../src/floors/finale/snapshot`, with the repo's normal extensionless relative imports (`tsx` resolves them). It calls `setDefaultAutoSelectFamilyAttemptTimeout(1000)` from `node:net` at the top (F28, and the entry in `docs/AGENT_CATCHES.md`). It contains no Candidate_Rules copy and no RIS Live code.
+- Step 1, routing: GET `https://stat.ripe.net/data/looking-glass/data.json?resource=<beacon prefix>&sourceapp=frankenet`. `observedOrigin` reads the origin from the `rrcs[].peers[].asn_origin` of the peers whose `prefix` is the beacon. No peer, an unreadable origin or disagreeing origins: stop with the reason, write nothing.
 - Takes the newest frame at most once per 250 ms (the same cap as the game), parses it with the adapter `parseRisUpdate`, and applies the Candidate_Rules (4.2 to 4.5, requirement 5.1) by calling `extractCandidates` and a `CandidateQueue` with capacity `FINALE_CONFIG.finder.queueSize` from the shared module. The script imports `FINALE_CONFIG` from `src/floors/finale/config` for `queueSize`.
-- Starts at most one RIPEstat request per 1000 ms, at most 4 in flight, URL pattern `https://stat.ripe.net/data/rpki-validation/data.json?resource=AS<asn>&prefix=<prefix>&sourceapp=frankenet`, 30 s timeout.
-- On a response whose `data.status` is `invalid_asn` or `invalid_length` and for which no file was written yet, writes the file shape above and prints `SAVED  finale-possession-invalid-asn (AS... prefix, ROA AS... max /N)`. A status of `invalid` (unspecified) is not saved.
-- Stops when both are saved or at `--max-seconds` (default 600). It prints statistics on exit: frames seen, Candidates queued, RIPEstat calls, Valid, NotFound, Invalid counts, and the Cause or Causes still missing. Exit code 0 when both are saved, 1 otherwise, with files for a found Cause kept (5.5). It writes nothing that did not come from a response.
-- Proof of single source (requirement 5.1): a required-test companion (Property 3, see Testing Strategy) reads `scripts/capture-invalid.ts` as text (no execution, so no network and no `tsx` needed in the test) and checks that it contains an import of `candidateRules` and has no copy of the rules: no `isGloballyRoutable` definition, no `BlockList`, no `${asn}|${prefix}` key construction, and no queue or `seen` set of its own. There is nothing to compare at run time, because there is only one implementation.
+- Step 2, validation: GET `https://stat.ripe.net/data/rpki-validation/data.json?resource=AS<observed origin>&prefix=<prefix>&sourceapp=frankenet` (60 s timeout). The origin is never assumed. The result must parse with `parseRpkiValidation` as `Invalid` with the beacon's documented Cause (`invalid_asn`); otherwise stop with the reason and write nothing.
+- Writes the file shape above (both untouched bodies, each with its own source and `capturedAt`) and prints `SAVED  <path> (AS<origin> <prefix>, <cause>)`. Exit code 0 on success, 1 otherwise. It writes nothing that did not come from a response.
+- Single source (requirement 5.1, F24): the Candidate_Rules stay in the finder only. A required-test companion (Property 3) reads `scripts/capture-invalid.ts` as text (no execution, no network, no `tsx` in the test) and checks that it contains no copy of the rules (no `isGloballyRoutable` definition, no `BlockList`, no `${asn}|${prefix}` key construction, no queue or `seen` set) and no RIS Live code (no `WebSocket`, no `ris_subscribe`), and that it calls `setDefaultAutoSelectFamilyAttemptTimeout`.
 
 ### 3.8 Session, ledger and autopsy
 
@@ -1058,7 +1061,7 @@ The persisted state is none. The Finale adds no `localStorage` key. Bundled data
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system, a formal statement about what the system should do. Properties are the bridge between human-readable requirements and machine-verifiable correctness guarantees.*
 
-Properties 1 to 12 are REQUIRED: they are the tests (a) to (l) of requirement 18.3 and block completion if they fail. Properties 13 to 25 are OPTIONAL (requirement 18.4). All properties read their limits from `FINALE_CONFIG`, `CONFIG` and `UI_CONFIG`, except where a requirement value itself is asserted (18.6). Telemetry values in generated inputs always come from the real fixtures and captures named in the Testing Strategy. Generators vary structure only (order, duplicates, timing, which results arrive, which badge label is attached).
+Properties 1 to 12 and Property 26 are REQUIRED: they are the tests (a) to (m) of requirement 18.3 and block completion if they fail. Properties 13 to 25 are OPTIONAL (requirement 18.4). All properties read their limits from `FINALE_CONFIG`, `CONFIG` and `UI_CONFIG`, except where a requirement value itself is asserted (18.6). Telemetry values in generated inputs always come from the real fixtures and captures named in the Testing Strategy. Generators vary structure only (order, duplicates, timing, which results arrive, which badge label is attached).
 
 ### Property 1: Provenance badges and ledger entries (REQUIRED, test a)
 
@@ -1074,7 +1077,7 @@ For any sequence of `RateSample`s whose `received` values are counts derived fro
 
 ### Property 3: Candidate extraction (REQUIRED, test c)
 
-For any ordering and repetition of the real RIS fixture updates (including the updates whose path ends in an AS_SET and the withdrawal-only updates), using the single module `src/floors/finale/candidateRules.ts` (the same file `scripts/capture-invalid.ts` imports): `extractCandidates` returns no Candidate for an update with `originAsn === null`; returns no Candidate for a prefix whose address part `isGloballyRoutable` rejects; every returned Candidate has `asn === update.originAsn`, a prefix that is in `update.announced` and the key `${asn}|${prefix}`; a `CandidateQueue` never holds two Candidates with the same key and never holds more than `finder.queueSize`; when full it drops the oldest; `take()` returns the newest first and each Candidate at most once; and two runs over the same input give the same sequence. The test file also carries two example checks for the single source, both reading the script as text (no execution): `scripts/capture-invalid.ts` contains an import of `candidateRules` and `CANDIDATE_RULES` is exported and non-empty; the script contains no definition or copy of the rules (no `isGloballyRoutable` function body, no `BlockList`, no `${asn}|${prefix}` key construction, no `new Set` for seen keys).
+For any ordering and repetition of the real RIS fixture updates (including the updates whose path ends in an AS_SET and the withdrawal-only updates), using the single module `src/floors/finale/candidateRules.ts` (the same file `scripts/capture-invalid.ts` imports): `extractCandidates` returns no Candidate for an update with `originAsn === null`; returns no Candidate for a prefix whose address part `isGloballyRoutable` rejects; every returned Candidate has `asn === update.originAsn`, a prefix that is in `update.announced` and the key `${asn}|${prefix}`; a `CandidateQueue` never holds two Candidates with the same key and never holds more than `finder.queueSize`; when full it drops the oldest; `take()` returns the newest first and each Candidate at most once; and two runs over the same input give the same sequence. The test file also carries example checks for the single source: `CANDIDATE_RULES` is exported and non-empty; and, reading `scripts/capture-invalid.ts` as text (no execution), the script contains no definition or copy of the rules (no `isGloballyRoutable` function body, no `BlockList`, no `${asn}|${prefix}` key construction, no `new Set` for seen keys), contains no RIS Live code (no `WebSocket`, no `ris_subscribe`), and calls `setDefaultAutoSelectFamilyAttemptTimeout`.
 
 **Validates: Requirements 4.2, 4.3, 4.4, 4.5, 5.1**
 
@@ -1092,7 +1095,7 @@ For any order of results for Candidates built from the real fixture query pairs 
 
 ### Property 6: Snapshot validation and the bundled captures (REQUIRED, test f)
 
-For any snapshot file built from the real captures in `data/cache/finale/` by removing or swapping one part with a real part of another real fixture (the `rpki` part replaced by the Valid or NotFound RIPEstat fixture, the RIS frame replaced by an unrelated frame of the RIS fixture, `source`, `capturedAt`, `provenance` or `raw` removed, `provenance` changed to `HISTORICAL_GHOST`): `validatePossessionSnapshot` returns an error and no value is used. Every file in `data/cache/finale/` (there is at least one) passes, its `rpkiProvenance.capturedAt` equals the file's own `capturedAt` and its `risProvenance.capturedAt` equals `raw.ris.capturedAt`; `loadPossessionSnapshots` skips invalid files and still returns the valid ones; `chooseSnapshot` is deterministic and returns `null` only for an empty list; a bundled Possession is recorded in the ledger with `CACHED_SNAPSHOT`, its source and its original `capturedAt`, never the read time.
+For any snapshot file built from the real captures in `data/cache/finale/` by removing or swapping one part with a real part of another real fixture (the `rpki` part replaced by the Valid or NotFound RIPEstat fixture, the looking-glass `routing.response` replaced by the same response with the peers' origin changed to another real ASN from the capture or with the peers removed, `source`, `capturedAt`, `provenance` or `raw` removed, `provenance` changed to `HISTORICAL_GHOST`): `validatePossessionSnapshot` returns an error and no value is used. Every file in `data/cache/finale/` (there is at least one) passes, its `rpkiProvenance.capturedAt` equals the file's own `capturedAt` and its `risProvenance.capturedAt` equals `raw.routing.capturedAt`, `beacon` is true and the observed origin equals the ASN of the `rpki` part; `loadPossessionSnapshots` skips invalid files and still returns the valid ones; `chooseSnapshot` is deterministic and returns `null` only for an empty list; a bundled Possession is recorded in the ledger with `CACHED_SNAPSHOT`, its source and its original `capturedAt`, never the read time.
 
 **Validates: Requirements 5.2, 5.3, 5.6, 5.7, 5.8, 5.9, 5.12**
 
@@ -1131,6 +1134,12 @@ For every string, template and fallback in `src/floors/finale/strings.ts` and `s
 For every `.ts` file under `src/floors/finale/` and `src/ui/finale/` (comments removed), the source contains no call to `Math.random`, and the finale files use no `any` type.
 
 **Validates: Requirements 17.9, 2.9**
+
+### Property 26: The beacon label is shown whenever the beacon snapshot is used (REQUIRED, test m)
+
+For the real bundled snapshot in `data/cache/finale/`: `loadPossessionSnapshots` gives a snapshot with `beacon === true`; the Possession built from it has `beacon === true`, `grimoirePages(p).beaconNote` equals `FINALE_TEXT.grimoire.beaconNote` and `beaconDoctorLine(p)` is non-null and contains `RIPE NCC RPKI test beacon` and the word `Invalid`. For the same Possession with `beacon` false (a live Possession, built from the real fixtures), `beaconNote` and `beaconDoctorLine` are both null. The controller part (task 6.12) drives the `FinaleController` with fake ports and the real snapshot: in a normal run, in the Judge Tour and after a retry, the fake UI receives the beacon Doctor line and the Grimoire view carries the beacon note; with a live Possession it receives neither. Removing the label from any one of these places makes the test fail.
+
+**Validates: Requirements 5.13, 8.20, 14.11**
 
 ### Property 13: Phase transitions (OPTIONAL)
 

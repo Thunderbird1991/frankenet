@@ -40,6 +40,9 @@ function fake(opts: { start?: () => Promise<StartResult>; throwOn?: string } = {
         startArgs.push(a);
         return opts.start ? opts.start() : { ok: true };
       },
+      returnToTitle: () => {
+        calls.push('game.returnToTitle');
+      },
     },
     wait: async (s) => {
       calls.push(`wait:${s}`);
@@ -49,6 +52,37 @@ function fake(opts: { start?: () => Promise<StartResult>; throwOn?: string } = {
 }
 
 const onTitle = () => reduce(initialState(), { type: 'boot-done' });
+const inGame = () => ({ ...onTitle(), screen: 'game' as const });
+
+describe('AppFlow from the game', () => {
+  it('returnToTitle covers, parks the game, shows the title and reveals', async () => {
+    const f = fake();
+    const flow = new AppFlow(f.ports, inGame());
+    await flow.returnToTitle();
+    expect(f.calls).toEqual(['cover', 'game.returnToTitle', 'show:title', 'reveal']);
+    expect(flow.state.screen).toBe('title');
+    expect(flow.state.busy).toBe(false);
+  });
+
+  it('openPossessedFromGame covers, parks the game, shows the placeholder and reveals', async () => {
+    const f = fake();
+    const flow = new AppFlow(f.ports, inGame());
+    await flow.openPossessedFromGame();
+    expect(f.calls).toEqual(['cover', 'game.returnToTitle', 'show:possessed-placeholder', 'reveal']);
+    expect(flow.state.screen).toBe('possessed-placeholder');
+  });
+
+  it('both do nothing and clear busy when the port fails or the screen is not the game', async () => {
+    const f = fake({ throwOn: 'cover' });
+    const flow = new AppFlow(f.ports, inGame());
+    await flow.returnToTitle();
+    expect(flow.state.busy).toBe(false);
+    const g = fake();
+    const onTitleFlow = new AppFlow(g.ports, onTitle());
+    await onTitleFlow.returnToTitle();
+    expect(g.calls).toEqual([]);
+  });
+});
 
 describe('AppFlow', () => {
   // Feature: ui-kit-and-title, Property 12: START and QUIT flow order

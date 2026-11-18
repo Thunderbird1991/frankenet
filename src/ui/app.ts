@@ -1,4 +1,7 @@
 import { FLOORS } from '../floors';
+import { createFinale } from '../floors/finale';
+import type { FinaleDeps } from '../floors/finale/deps';
+import { createFinaleSession } from '../floors/finale/session';
 import type { FloorId } from '../floors/types';
 import type { FloorModule } from '../engine/floorContext';
 import { SensitivityStore } from '../engine/sensitivity';
@@ -7,6 +10,7 @@ import { PreloadCounter, bootAssetList, preloadAssets, probePlate } from './asse
 import { setPlateImage } from './clayButton';
 import { ClaySmear } from './claySmear';
 import { DataModeMonitor, defaultProbe } from './dataMode';
+import { buildFinaleDeps } from './finaleDeps';
 import { AppFlow, type Ports } from './flow';
 import { EngineGameHost, type GameHost } from './gameHost';
 import { initialState, parseTourParam, type ScreenId, type ScreenState } from './screenState';
@@ -52,6 +56,9 @@ export class App {
   private lockOff: (() => void) | null = null;
   private bootScreen: LoadingScreen | null = null;
   private readonly offs: Array<() => void> = [];
+  /** One session for the whole run: it survives a retry (the floor is remounted) and is reset on the way to the title. */
+  private readonly finaleSession = createFinaleSession();
+  private finaleDepsCache: FinaleDeps | null = null;
 
   constructor(opts: AppOptions) {
     this.doc = opts.doc ?? document;
@@ -85,13 +92,22 @@ export class App {
         canvas: opts.canvas,
         sensitivity: this.sensitivity,
         fader: this.smear,
-        floors: opts.floors ?? FLOORS,
+        floors: {
+          ...(opts.floors ?? FLOORS),
+          ...(opts.floors?.finale ? {} : { finale: () => createFinale(this.finaleDeps()) }),
+        },
       });
 
     const ports: Ports = {
       showScreen: (id, state) => this.show(id, state),
       smear: { cover: () => this.smear.cover(), reveal: () => this.smear.reveal() },
-      game: { start: (o) => this.host.start(o) },
+      game: {
+        start: (o) => this.host.start(o),
+        returnToTitle: () => {
+          this.host.returnToTitle();
+          this.finaleSession.reset(); // a new run starts clean; `lastBundledCause` is kept by reset()
+        },
+      },
       wait: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
     };
     this.flow = new AppFlow(ports, initialState({ judgeTour: parseTourParam(this.win.location.search) }));
@@ -128,6 +144,25 @@ export class App {
     this.smear.dispose();
     for (const off of this.offs) off();
     this.offs.length = 0;
+  }
+
+  /** The Finale ports, built on first use and shared by every mount of the Finale (a retry remounts it). */
+  private finaleDeps(): FinaleDeps {
+    this.finaleDepsCache ??= buildFinaleDeps({
+      doc: this.doc,
+      session: this.finaleSession,
+      host: () => this.host,
+      settings: () => this.settings.get(),
+      overlay: () => this.overlay?.element ?? null,
+      subtitles: () => this.subtitles,
+      prefersReducedMotion: () =>
+        typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      navigation: {
+        returnToTitle: () => void this.flow.returnToTitle(),
+        openPossessed: () => void this.flow.openPossessedFromGame(),
+      },
+    });
+    return this.finaleDepsCache;
   }
 
   private onState(s: ScreenState): void {

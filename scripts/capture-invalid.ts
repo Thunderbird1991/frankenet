@@ -1,200 +1,85 @@
-// FRANKENET Possession capture (finale-gameplay design 3.7, F27). Saves REAL API responses.
-// Run manually: npm run invalid:capture [-- --max-seconds 900 --only length]
-// Watches RIS Live (rrc00), applies the shared Candidate_Rules, asks RIPEstat for RFC 6811 validation
-// and saves the first `invalid_asn` and the first `invalid_length` result. Nothing is hand written.
-// The Candidate_Rules live only in src/floors/finale/candidateRules.ts. This file imports them.
+// FRANKENET Possession capture (finale-gameplay design 3.7, F27, F28). Saves REAL API responses.
+// Run manually: npm run invalid:capture
+//
+// The bundled Possession is a RIPE NCC RPKI test beacon (a permanent, deliberately Invalid announcement,
+// https://ris.ripe.net/docs/routing-beacons). RIPEstat only, no RIS Live:
+//   1. looking-glass for the beacon prefix: the origin ASN the route collectors see in BGP right now.
+//   2. rpki-validation for that observed origin ASN and the prefix: must be `invalid_asn`.
+// Both untouched responses are saved with their source and capturedAt. Nothing is hand written, and the
+// origin ASN is never assumed. If the routing data shows no announcement, or the validation is not
+// `invalid_asn`, the script writes nothing and exits 1 with the reason.
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { join } from 'node:path';
-import { CANDIDATE_RULES, CandidateQueue, extractCandidates } from '../src/floors/finale/candidateRules';
-import type { CandidateCore } from '../src/floors/finale/candidateRules';
-import { FINALE_CONFIG } from '../src/floors/finale/config';
-import { parseRisUpdate } from '../src/adapters/risLive';
-import { RIS_LIVE_SOURCE, RIS_LIVE_URL, RIS_SUBSCRIBE_MESSAGE, PULSE_INTERVAL_MS } from '../src/adapters/risLive';
 import { parseRpkiValidation } from '../src/adapters/ripestatRpki';
-import type { InvalidCause } from '../src/adapters/ripestatRpki';
+import { POSSESSION_SNAPSHOT_NAMES, RPKI_TEST_BEACONS, observedOrigin } from '../src/floors/finale/snapshot';
 
-type Kind = 'asn' | 'length';
-
-interface KindInfo {
-  readonly status: 'invalid_asn' | 'invalid_length';
-  readonly cause: InvalidCause;
-  readonly name: string;
-}
-
-const KINDS: Readonly<Record<Kind, KindInfo>> = {
-  asn: { status: 'invalid_asn', cause: 'unauthorized-origin-asn', name: 'finale-possession-invalid-asn' },
-  length: { status: 'invalid_length', cause: 'max-length-violation', name: 'finale-possession-invalid-length' },
-};
-
-interface Candidate extends CandidateCore {
-  readonly frame: string;
-  readonly timestampMs: number;
-}
+// Node tries IPv6 and IPv4 in turn ("happy eyeballs") and gives each attempt only 250 ms by default.
+// On a high-latency path to stat.ripe.net that is too short, so fetch fails with ETIMEDOUT.
+setDefaultAutoSelectFamilyAttemptTimeout(1000);
 
 const OUT = join('data', 'cache', 'finale');
-const REQUEST_INTERVAL_MS = 1000;
-const MAX_IN_FLIGHT = 4;
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 60_000;
+const NAME = POSSESSION_SNAPSHOT_NAMES[0];
 
-function parseArgs(argv: readonly string[]): { maxSeconds: number; wanted: Kind[] } {
-  let maxSeconds = 600;
-  let wanted: Kind[] = ['asn', 'length'];
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--max-seconds') {
-      const n = Number(argv[++i]);
-      if (!Number.isFinite(n) || n <= 0) throw new Error('--max-seconds needs a positive number');
-      maxSeconds = n;
-    } else if (a === '--only') {
-      const v = argv[++i];
-      if (v !== 'asn' && v !== 'length') throw new Error('--only needs asn or length');
-      wanted = [v];
-    } else {
-      throw new Error(`unknown argument ${String(a)}`);
-    }
-  }
-  return { maxSeconds, wanted };
-}
+const listed = RPKI_TEST_BEACONS[0];
+if (listed === undefined) throw new Error('no test beacon listed');
+const beacon: { readonly prefix: string; readonly cause: string } = listed;
 
-const { maxSeconds, wanted } = parseArgs(process.argv.slice(2));
-const missing = new Set<Kind>(wanted);
-
-const stats = { frames: 0, malformed: 0, queued: 0, calls: 0, valid: 0, notFound: 0, invalidAsn: 0, invalidLength: 0, invalidOther: 0, failed: 0 };
-
-const queue = new CandidateQueue<Candidate>(FINALE_CONFIG.finder.queueSize);
-let latestFrame: string | null = null;
-let inFlight = 0;
-let ws: WebSocket | null = null;
-let finished = false;
-
-console.log(`Candidate_Rules: ${CANDIDATE_RULES}`);
-console.log(`Looking for: ${wanted.map((k) => KINDS[k].status).join(', ')} (max ${maxSeconds} s)\n`);
-
-function save(kind: Kind, c: Candidate, source: string, capturedAt: string, rpki: unknown): void {
-  const info = KINDS[kind];
-  const stamp = capturedAt.replace(/[:.]/g, '-');
-  mkdirSync(OUT, { recursive: true });
-  const file = {
-    name: info.name,
-    source,
-    capturedAt,
-    provenance: 'CACHED_SNAPSHOT',
-    raw: {
-      rpki,
-      ris: { source: RIS_LIVE_SOURCE, capturedAt: new Date(c.timestampMs).toISOString(), frame: c.frame },
-    },
-  };
-  writeFileSync(join(OUT, `${stamp}__${info.name}.json`), JSON.stringify(file, null, 2));
-  missing.delete(kind);
-  console.log(`SAVED  ${info.name} (AS${c.asn} ${c.prefix})`);
-}
-
-async function check(c: Candidate): Promise<void> {
-  const source = `https://stat.ripe.net/data/rpki-validation/data.json?resource=AS${c.asn}&prefix=${encodeURIComponent(c.prefix)}&sourceapp=frankenet`;
-  stats.calls++;
+async function getJson(url: string): Promise<{ body: unknown; capturedAt: string }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(source, { signal: ctrl.signal, headers: { accept: 'application/json' } });
+    const res = await fetch(url, { signal: ctrl.signal, headers: { accept: 'application/json' } });
     const capturedAt = new Date().toISOString();
-    if (!res.ok) {
-      stats.failed++;
-      return;
-    }
-    const body: unknown = await res.json();
-    const parsed = parseRpkiValidation(body, { asn: c.asn, prefix: c.prefix });
-    if (!parsed.ok) {
-      stats.failed++;
-      return;
-    }
-    const v = parsed.value;
-    if (v.state === 'Valid') stats.valid++;
-    else if (v.state === 'NotFound') stats.notFound++;
-    else if (v.invalidCause === 'unauthorized-origin-asn') stats.invalidAsn++;
-    else if (v.invalidCause === 'max-length-violation') stats.invalidLength++;
-    else stats.invalidOther++; // `invalid` with no cause is never saved
-    if (v.state !== 'Invalid') return;
-    for (const kind of missing) {
-      if (v.invalidCause === KINDS[kind].cause) {
-        save(kind, c, source, capturedAt, body);
-        break;
-      }
-    }
-  } catch {
-    stats.failed++;
+    if (!res.ok) throw new Error(`HTTP ${res.status} from ${url}`);
+    return { body: (await res.json()) as unknown, capturedAt };
   } finally {
     clearTimeout(timer);
-    inFlight--;
   }
 }
 
-function connect(): void {
-  if (finished) return;
-  const sock = new WebSocket(RIS_LIVE_URL);
-  ws = sock;
-  sock.onopen = () => sock.send(RIS_SUBSCRIBE_MESSAGE);
-  sock.onmessage = (ev: MessageEvent) => {
-    const data: unknown = ev.data;
-    if (typeof data !== 'string') return;
-    stats.frames++;
-    latestFrame = data;
-  };
-  sock.onclose = () => {
-    if (!finished) setTimeout(connect, 1000);
-  };
-  sock.onerror = () => {
-    // onclose follows and reconnects.
-  };
-}
-
-function finish(): void {
-  if (finished) return;
-  finished = true;
-  clearInterval(sampleTimer);
-  clearInterval(requestTimer);
-  clearInterval(doneTimer);
-  clearTimeout(deadlineTimer);
-  ws?.close();
-  console.log(
-    `\nframes ${stats.frames}, malformed ${stats.malformed}, candidates queued ${stats.queued}, RIPEstat calls ${stats.calls}, ` +
-      `failed ${stats.failed}, Valid ${stats.valid}, NotFound ${stats.notFound}, ` +
-      `Invalid asn ${stats.invalidAsn} / length ${stats.invalidLength} / unspecified ${stats.invalidOther}`,
-  );
-  if (missing.size === 0) {
-    console.log('Both requested captures saved.');
-    process.exit(0);
-  }
-  for (const kind of missing) console.log(`MISSING ${KINDS[kind].name} (${KINDS[kind].status})`);
+function stop(message: string): never {
+  console.error(`FAILED  ${NAME}: ${message}`);
   process.exit(1);
 }
 
-// Newest frame, at most once per PULSE_INTERVAL_MS (the same cap as the game).
-const sampleTimer = setInterval(() => {
-  const frame = latestFrame;
-  latestFrame = null;
-  if (frame === null) return;
-  const u = parseRisUpdate(frame);
-  if (!u.ok) {
-    stats.malformed++;
-    return;
+async function main(): Promise<void> {
+  const q = encodeURIComponent(beacon.prefix);
+  const routingSource = `https://stat.ripe.net/data/looking-glass/data.json?resource=${q}&sourceapp=frankenet`;
+  console.log(`Beacon ${beacon.prefix} (RIPE NCC RPKI test beacon)`);
+  console.log(`Routing lookup: ${routingSource}`);
+  const routing = await getJson(routingSource);
+  const seen = observedOrigin(routing.body, beacon.prefix);
+  if (!seen.ok) stop(`routing data: ${seen.error.message}`);
+  const { originAsn, peers } = seen.value;
+  console.log(`Observed origin AS${originAsn} from ${peers} collector peers`);
+
+  const rpkiSource = `https://stat.ripe.net/data/rpki-validation/data.json?resource=AS${originAsn}&prefix=${q}&sourceapp=frankenet`;
+  console.log(`RPKI validation: ${rpkiSource}`);
+  const rpki = await getJson(rpkiSource);
+  const parsed = parseRpkiValidation(rpki.body, { asn: originAsn, prefix: beacon.prefix });
+  if (!parsed.ok) stop(`validation did not parse: ${parsed.error.message}`);
+  const v = parsed.value;
+  if (v.state !== 'Invalid' || v.invalidCause !== beacon.cause) {
+    stop(`expected Invalid (${beacon.cause}) but RIPEstat reports ${v.state}${v.invalidCause ? ` (${v.invalidCause})` : ''}`);
   }
-  for (const core of extractCandidates(u.value)) {
-    if (queue.add({ ...core, frame, timestampMs: u.value.timestampMs })) stats.queued++;
-  }
-}, PULSE_INTERVAL_MS);
 
-// At most one RIPEstat request per second, at most four in flight.
-const requestTimer = setInterval(() => {
-  if (inFlight >= MAX_IN_FLIGHT) return;
-  const c = queue.take();
-  if (c === null) return;
-  inFlight++;
-  void check(c);
-}, REQUEST_INTERVAL_MS);
+  const stamp = rpki.capturedAt.replace(/[:.]/g, '-');
+  mkdirSync(OUT, { recursive: true });
+  const file = {
+    name: NAME,
+    source: rpkiSource,
+    capturedAt: rpki.capturedAt,
+    provenance: 'CACHED_SNAPSHOT',
+    raw: {
+      rpki: rpki.body,
+      routing: { source: routingSource, capturedAt: routing.capturedAt, response: routing.body },
+    },
+  };
+  const path = join(OUT, `${stamp}__${NAME}.json`);
+  writeFileSync(path, JSON.stringify(file, null, 2) + '\n');
+  console.log(`SAVED  ${path} (AS${originAsn} ${beacon.prefix}, ${v.invalidCause})`);
+}
 
-const doneTimer = setInterval(() => {
-  if (missing.size === 0) finish();
-}, 250);
-const deadlineTimer = setTimeout(finish, maxSeconds * 1000);
-
-connect();
+main().catch((e: unknown) => stop(e instanceof Error ? `${e.message}${e.cause instanceof Error ? ` (${e.cause.message})` : ''}` : String(e)));

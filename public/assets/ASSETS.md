@@ -38,3 +38,4 @@ If a web font is added, record its name and licence here first, and only bundle 
 3. The heart machine for the Prologue.
 4. A clay hourglass for the loading screen (a stepped CSS indicator of three clay dots stands in for it).
 5. A cracked look for disabled buttons (disabled buttons are desaturated with CSS for now).
+6. A clay world map for the Finale bad ending. Until it exists, the bad ending uses the CSS stand-in `fn-finale-map`.

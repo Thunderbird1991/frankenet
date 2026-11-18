@@ -163,3 +163,156 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 .fn-game-overlay { position: absolute; inset: 0; pointer-events: none; }
 .fn-game-overlay .fn-game-settings { position: absolute; right: 1rem; bottom: 1rem; pointer-events: auto; }
 .fn-game-overlay .fn-game-settings[hidden] { display: none; }
+
+/* ---- Finale ---- */
+/* Every text sits on a charcoal plate: bone on charcoal is about 11:1 and amber on charcoal about 8:1 (both above 7:1).
+   Nothing here changes brightness more than 3 times a second: no strobe, and every step animation is slower than that. */
+.fn-finale-display { font-family: var(--fn-font-display); }
+.fn-finale-number { font-family: var(--fn-font-body); font-variant-numeric: tabular-nums; }
+
+/* HUD: transparent, clicks go through to the canvas except on the SKIP button. */
+.fn-finale-hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--fn-font-body); color: var(--fn-bone); }
+.fn-finale-hud[hidden] { display: none; }
+.fn-finale-badge { position: absolute; top: 1rem; left: 1rem; }
+.fn-finale-alert {
+  position: absolute; top: 1rem; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 0.6rem; box-sizing: border-box; max-width: min(92vw, 52rem);
+  padding: 0.5rem 1rem; background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 3px solid var(--fn-blood); border-radius: 12px 16px 10px 14px; font-size: 1.1rem; font-weight: 700;
+}
+.fn-finale-alert[hidden], .fn-finale-result[hidden], .fn-finale-hold[hidden], .fn-finale-skip[hidden] { display: none; }
+.fn-finale-alert-icon { display: inline-flex; color: var(--fn-amber); }
+.fn-finale-cached-tag {
+  padding: 0.05rem 0.5rem; border: 2px dashed var(--fn-bone); border-radius: 8px; font-size: 0.9rem; letter-spacing: 0.06em;
+}
+.fn-finale-cached-tag[hidden] { display: none; }
+.fn-finale-result {
+  position: absolute; top: 28%; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem; box-sizing: border-box; max-width: min(92vw, 44rem);
+  padding: 0.7rem 1.4rem; background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 3px solid var(--fn-amber); border-radius: 14px 18px 12px 16px; text-align: center;
+}
+.fn-finale-result-text { font-family: var(--fn-font-display); font-size: 1.6rem; letter-spacing: 0.06em; color: var(--fn-amber); }
+.fn-finale-result-detail { font-size: 1.1rem; }
+.fn-finale-straps {
+  position: absolute; top: 1rem; right: 1rem; display: flex; gap: 0.4rem; padding: 0.35rem 0.6rem;
+  background: var(--fn-charcoal); color: var(--fn-bone); border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px;
+}
+.fn-finale-strap { display: inline-flex; }
+.fn-finale-strap[data-broken="true"] { color: var(--fn-amber); }
+.fn-finale-hold {
+  position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.7rem; box-sizing: border-box; width: min(90vw, 26rem);
+  padding: 0.5rem 0.9rem; background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 2px solid var(--fn-amber); border-radius: 12px 16px 10px 14px;
+}
+.fn-finale-hold-label { font-size: 1rem; }
+.fn-finale-hold-track { flex: 1; height: 0.8rem; border: 2px solid var(--fn-bone); border-radius: 6px; overflow: hidden; }
+.fn-finale-hold-fill { height: 100%; width: 0; background: var(--fn-amber); }
+.fn-finale-hold-value { min-width: 3rem; text-align: right; font-weight: 700; font-family: var(--fn-font-body); }
+.fn-finale-skip { position: absolute; left: 1rem; bottom: 1rem; width: auto; pointer-events: auto; }
+
+/* Full-screen layers: dawn, bad ending, unavailable panel, Autopsy. */
+.fn-finale-layer { position: absolute; inset: 0; z-index: 5; pointer-events: auto; overflow: hidden; background: var(--fn-charcoal); }
+.fn-finale-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+.fn-finale-actions[hidden] { display: none; }
+.fn-finale-actions .fn-btn.fn-plate { width: auto; }
+.fn-finale-unavailable-layer { background: rgba(0, 0, 0, 0.7); }
+.fn-finale-unavailable .fn-panel-text { font-size: 1.3rem; }
+
+/* Grimoire */
+.fn-finale-grimoire { width: min(94vw, 52rem); max-height: 92vh; overflow: auto; text-align: left; align-items: stretch; }
+.fn-finale-grimoire .fn-panel-title { text-align: center; }
+.fn-finale-pages { display: flex; flex-wrap: wrap; gap: 1rem; }
+.fn-finale-page { flex: 1 1 14rem; box-sizing: border-box; padding: 0.8rem 1rem; background: var(--fn-charcoal); border: 2px solid var(--fn-bone); border-radius: 12px 16px 10px 14px; }
+.fn-finale-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.fn-finale-page-title { margin: 0; font-size: 1.15rem; color: var(--fn-amber); }
+.fn-finale-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.7rem 0 0; font-size: 1.1rem; }
+.fn-finale-facts dt { color: var(--fn-bone); }
+.fn-finale-facts dd { margin: 0; font-weight: 700; color: var(--fn-bone); }
+.fn-finale-not-reported, .fn-finale-more, .fn-finale-cause-note, .fn-finale-not-recorded { margin: 0.6rem 0 0; font-size: 1.05rem; color: var(--fn-bone); }
+.fn-finale-seals { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+.fn-finale-seal {
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.2rem; font: inherit; color: var(--fn-bone);
+  background: var(--fn-charcoal); border: 3px solid var(--fn-bone); border-radius: 14px 18px 12px 16px; cursor: var(--fn-cursor, pointer);
+}
+.fn-finale-seal-icon { display: inline-flex; visibility: hidden; }
+.fn-finale-seal-label { font-size: 1.2rem; letter-spacing: 0.04em; }
+.fn-finale-seal[aria-pressed="true"] { border-color: var(--fn-amber); color: var(--fn-amber); border-style: solid; box-shadow: 0 0 0 3px var(--fn-amber); }
+.fn-finale-seal[aria-pressed="true"] .fn-finale-seal-icon { visibility: visible; }
+.fn-finale-seal[data-correct="true"] { outline: 3px dashed var(--fn-amber); outline-offset: 5px; }
+.fn-finale-correct-label { font-weight: 700; font-size: 0.95rem; color: var(--fn-amber); }
+.fn-finale-correct-label[hidden] { display: none; }
+.fn-finale-seal:focus { outline: none; }
+.fn-finale-seal:focus-visible { outline: 3px solid var(--fn-amber); outline-offset: 4px; }
+.fn-finale-seal[data-correct="true"] .fn-finale-seal-icon { visibility: visible; }
+.fn-finale-seal[data-correct="true"]:focus { outline: 3px dashed var(--fn-amber); outline-offset: 5px; }
+.fn-finale-grimoire-footer { font-size: 1rem; line-height: 1.4; text-align: center; }
+.fn-finale-footer-text, .fn-finale-beacon-note { margin: 0.2rem 0; color: var(--fn-bone); }
+
+/* Dawn */
+.fn-finale-dawn { background: #000; }
+.fn-finale-dawn-scene { position: absolute; inset: 0; transform: translateY(calc(var(--fn-dawn-rise, 0) * 6%)); }
+.fn-finale-dawn-backdrop { position: absolute; inset: 0; }
+.fn-finale-cable { position: absolute; left: 0; right: 0; top: 62%; height: 0.7rem; background: var(--fn-verdigris, #4f7d6b); border-top: 2px solid var(--fn-bone); border-bottom: 2px solid #000; }
+.fn-finale-sign { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); display: flex; gap: 0.35rem; }
+.fn-finale-sign-letter {
+  display: inline-block; min-width: 1.6rem; padding: 0.3rem 0.45rem; text-align: center; font-size: clamp(1.4rem, 4vw, 2.6rem);
+  background: var(--fn-charcoal); color: var(--fn-bone); border: 2px dashed var(--fn-bone); border-radius: 8px 10px 7px 9px;
+}
+.fn-finale-sign-letter.is-lit { color: var(--fn-amber); border-style: solid; border-color: var(--fn-amber); }
+.fn-finale-ticker {
+  position: absolute; left: 1rem; right: 1rem; bottom: 18%; box-sizing: border-box; max-height: 30%; overflow: hidden;
+  padding: 0.5rem 1rem; background: var(--fn-charcoal); color: var(--fn-bone); border: 2px solid var(--fn-bone); border-radius: 12px 16px 10px 14px;
+}
+.fn-finale-ticker[hidden] { display: none; }
+.fn-finale-ticker-list { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; padding: 0; list-style: none; font-size: 1rem; }
+.fn-finale-ticker-item { display: inline-flex; align-items: center; gap: 0.5rem; }
+.fn-finale-ticker-kind { font-size: 0.9rem; }
+.fn-finale-dawn-skip { position: absolute; left: 1rem; bottom: 1rem; width: auto; }
+.fn-finale-mode { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.05rem 0.45rem; border: 2px solid var(--fn-bone); border-radius: 8px; font-size: 0.9rem; font-weight: 700; letter-spacing: 0.05em; }
+.fn-finale-mode[data-kind="live"] { border-color: var(--fn-amber); color: var(--fn-amber); }
+.fn-finale-mode[data-kind="ghost"] { border-style: dashed; }
+.fn-finale-mode-icon { display: inline-flex; }
+
+/* Bad ending: a CSS stand-in for the clay world map. The region grows in steps (4 per second at most), no strobe. */
+.fn-finale-bad { background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; }
+.fn-finale-map {
+  position: relative; box-sizing: border-box; width: min(86vw, 44rem); aspect-ratio: 2 / 1; overflow: hidden;
+  background: var(--fn-charcoal); border: 3px solid var(--fn-bone); border-radius: 14px 18px 12px 16px;
+}
+.fn-finale-map-grid {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(var(--fn-bone) 1px, transparent 1px), linear-gradient(90deg, var(--fn-bone) 1px, transparent 1px);
+  background-size: 12.5% 25%; opacity: 0.25;
+}
+.fn-finale-map-spread {
+  position: absolute; left: 30%; top: 40%; width: 20%; height: 30%; border-radius: 50%; background: var(--fn-blood);
+  transform-origin: 50% 50%; animation: fn-finale-spread 6s steps(24, end) forwards;
+}
+@keyframes fn-finale-spread { from { transform: scale(0.2); } to { transform: scale(4.5); } }
+
+/* Autopsy */
+.fn-finale-autopsy-layer { background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; overflow: auto; }
+.fn-finale-autopsy {
+  box-sizing: border-box; width: min(94vw, 46rem); max-height: 94vh; overflow: auto; padding: 1.4rem 1.8rem;
+  display: flex; flex-direction: column; gap: 1rem; background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 4px solid var(--fn-amber); border-radius: 16px 20px 14px 18px;
+}
+.fn-finale-autopsy-title { margin: 0; text-align: center; font-size: 1.8rem; color: var(--fn-amber); letter-spacing: 0.06em; }
+.fn-finale-data-title { margin: 0 0 0.4rem; font-size: 1.2rem; color: var(--fn-amber); }
+.fn-finale-table { width: 100%; border-collapse: collapse; font-size: 1.05rem; }
+.fn-finale-table caption { text-align: left; font-family: var(--fn-font-display); font-size: 1.2rem; color: var(--fn-amber); padding-bottom: 0.3rem; }
+.fn-finale-table th, .fn-finale-table td { text-align: left; padding: 0.3rem 0.6rem; border-bottom: 1px solid var(--fn-bone); color: var(--fn-bone); word-break: break-word; }
+.fn-finale-possession-note, .fn-finale-no-sources { margin: 0; font-size: 1.05rem; color: var(--fn-bone); }
+
+/* Focus rings */
+.fn-finale-layer .fn-btn:focus-visible, .fn-finale-grimoire .fn-btn:focus-visible { outline: 3px solid var(--fn-amber); outline-offset: 4px; }
+
+/* Reduced motion and reduced flashing: no stepped growth, no camera rise, no transitions. */
+@media (prefers-reduced-motion: reduce) {
+  .fn-finale-map-spread { animation: none; transform: scale(2.5); }
+  .fn-finale-dawn-scene { transform: none; }
+}
+.fn-reduce-flashing .fn-finale-map-spread { animation: none; transform: scale(2.5); }
+.fn-reduce-flashing .fn-finale-dawn-scene { transform: none; }

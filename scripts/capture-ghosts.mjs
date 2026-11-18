@@ -2,7 +2,12 @@
 // Run manually: npm run ghosts:capture   (or nightly via a Kiro Crew command job)
 // No LLM involved, so a Crew command job running this costs zero credits.
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { join } from 'node:path';
+
+// Node tries IPv6 and IPv4 in turn ("happy eyeballs") and gives each attempt only 250 ms by default.
+// On a high-latency path to stat.ripe.net that is too short, so fetch fails with ETIMEDOUT.
+setDefaultAutoSelectFamilyAttemptTimeout(1000);
 
 const OUT = join('data', 'cache', 'ghosts', 'nightly');
 const TIMEOUT_MS = 15000;

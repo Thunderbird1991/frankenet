@@ -15,6 +15,8 @@ export interface PropSpec {
   solid: boolean;
   prompt?: string;
   lockedPrompt?: string;
+  /** Seconds the player must hold E. Emits hold-* events instead of interact. */
+  holdSeconds?: number;
   locked?: boolean;
 }
 

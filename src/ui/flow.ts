@@ -9,7 +9,11 @@ export interface Ports {
   /** Swaps the DOM for `id`, or hides the UI screens for 'game'. */
   showScreen(id: ScreenId, state: ScreenState): void;
   smear: { cover(): Promise<void>; reveal(): Promise<void> };
-  game: { start(opts: { judgeTour: boolean }): Promise<StartResult> };
+  game: {
+    start(opts: { judgeTour: boolean }): Promise<StartResult>;
+    /** Parks the game behind the title screen. */
+    returnToTitle(): void;
+  };
   wait(seconds: number): Promise<void>;
 }
 
@@ -94,6 +98,36 @@ export class AppFlow {
   /** IS YOUR NETWORK POSSESSED?: wipe to the placeholder screen. */
   openPossessed(): Promise<void> {
     return this.simple({ type: 'open-possessed' }, 'possessed-placeholder');
+  }
+
+  /** From the game: cover, park the game, show the title, reveal. */
+  async returnToTitle(): Promise<void> {
+    if (!this.begin({ type: 'return-to-title' })) return;
+    try {
+      await this.ports.smear.cover();
+      this.ports.game.returnToTitle();
+      this.ports.showScreen('title', this.current);
+      await this.ports.smear.reveal();
+    } catch {
+      // Stay on the screen the state names.
+    } finally {
+      this.end();
+    }
+  }
+
+  /** From the game: cover, park the game, show the placeholder, reveal. */
+  async openPossessedFromGame(): Promise<void> {
+    if (!this.begin({ type: 'open-possessed' })) return;
+    try {
+      await this.ports.smear.cover();
+      this.ports.game.returnToTitle();
+      this.ports.showScreen('possessed-placeholder', this.current);
+      await this.ports.smear.reveal();
+    } catch {
+      // Stay on the screen the state names.
+    } finally {
+      this.end();
+    }
   }
 
   /** BACK: wipe to the title. */

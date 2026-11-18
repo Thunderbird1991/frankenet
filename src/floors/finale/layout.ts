@@ -1,5 +1,6 @@
 import { PALETTE } from '../../engine/palette';
 import { PROMPTS } from '../../engine/strings';
+import { FINALE_CONFIG } from './config';
 import { roomWallColliders } from '../shared/layoutColliders';
 import type { ColliderSpec, FloorLayout, InstancedItem, PropSpec, Vec3, ZoneSpec } from '../types';
 
@@ -22,6 +23,9 @@ const LECTERN_SIZE: Vec3 = [0.8, 1.1, 0.6];
 const LEVER_POS: Vec3 = [5.5, 1.3, -5.9];
 const LEVER_SIZE: Vec3 = [0.3, 0.8, 0.2];
 const ZONE_MARGIN = 1.2;
+const STRAP_Z: readonly number[] = [-0.6, 0, 0.6];
+const STRAP_SIZE: Vec3 = [MONSTER_SIZE[0] + 0.2, MONSTER_SIZE[1] + 0.1, 0.08];
+const EYE_SIZE: Vec3 = [0.08, 0.08, 0.06];
 
 const props: PropSpec[] = [
   {
@@ -50,6 +54,8 @@ const props: PropSpec[] = [
     hero: false,
     solid: false,
     prompt: PROMPTS.openGrimoire,
+    locked: true,
+    lockedPrompt: PROMPTS.grimoireLocked,
   },
   {
     name: 'exorcism-lever',
@@ -59,6 +65,40 @@ const props: PropSpec[] = [
     hero: true,
     solid: false,
     prompt: PROMPTS.pullLever,
+    locked: true,
+    lockedPrompt: PROMPTS.leverLocked,
+    holdSeconds: FINALE_CONFIG.lever.holdSeconds,
+  },
+  // Straps across the monster. Decorative: no collider, no prompt.
+  ...STRAP_Z.map(
+    (z, i): PropSpec => ({
+      name: `strap-${i + 1}`,
+      kind: 'box',
+      position: [0, MONSTER_Y, z],
+      size: STRAP_SIZE,
+      hero: false,
+      solid: false,
+    }),
+  ),
+  // Eyes on the head end of the monster.
+  ...([-1, 1] as const).map(
+    (side): PropSpec => ({
+      name: side < 0 ? 'monster-eye-l' : 'monster-eye-r',
+      kind: 'box',
+      position: [side * 0.15, MONSTER_Y + 0.12, -0.95],
+      size: EYE_SIZE,
+      hero: false,
+      solid: false,
+    }),
+  ),
+  // Thin screen on the front face of the CRT block (front face at z = -5.4).
+  {
+    name: 'crt-screen',
+    kind: 'box',
+    position: [-3, 1.0, -5.38],
+    size: [0.8, 0.6, 0.04],
+    hero: false,
+    solid: false,
   },
 ];
 

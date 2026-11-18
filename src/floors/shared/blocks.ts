@@ -78,6 +78,7 @@ export class BlockBuilder {
         enabled: true,
       };
       if (spec.lockedPrompt !== undefined) interactable.lockedPrompt = spec.lockedPrompt;
+      if (spec.holdSeconds !== undefined) interactable.holdSeconds = spec.holdSeconds;
       ctx.registry.addInteractable(interactable);
     }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../engine/config';
 import { PROMPTS } from '../../engine/strings';
+import { FINALE_CONFIG } from '../finale/config';
 import {
   FINALE_LAYOUT as L,
   PULSE_AMPLITUDE,
@@ -44,6 +45,36 @@ describe('Finale layout', () => {
     expect(lever?.hero).toBe(true);
     expect(lever?.prompt).toBe(PROMPTS.pullLever);
     expect(PROMPTS.pullLever).toBe('Pull the lever');
+  });
+
+  it('starts the grimoire and the lever locked, with their locked prompts and a lever hold', () => {
+    const grimoire = byName('grimoire');
+    const lever = byName('exorcism-lever');
+    expect(grimoire?.locked).toBe(true);
+    expect(grimoire?.lockedPrompt).toBe(PROMPTS.grimoireLocked);
+    expect(PROMPTS.grimoireLocked).toBe('The book will not open yet');
+    expect(lever?.locked).toBe(true);
+    expect(lever?.lockedPrompt).toBe(PROMPTS.leverLocked);
+    expect(PROMPTS.leverLocked).toBe('Choose why the route is cursed first');
+    expect(lever?.holdSeconds).toBe(FINALE_CONFIG.lever.holdSeconds);
+  });
+
+  it('has three straps, two eyes and a CRT screen as decorative props', () => {
+    for (const n of ['strap-1', 'strap-2', 'strap-3', 'monster-eye-l', 'monster-eye-r', 'crt-screen']) {
+      const p = byName(n);
+      expect(p, n).toBeDefined();
+      expect(p?.hero).toBe(false);
+      expect(p?.solid).toBe(false);
+      expect(p?.prompt).toBeUndefined();
+    }
+    const zs = ['strap-1', 'strap-2', 'strap-3'].map((n) => byName(n)?.position[2] ?? NaN);
+    expect(zs).toEqual([...zs].sort((a, b) => a - b));
+    const crt = byName('crt-oscilloscope');
+    const screen = byName('crt-screen');
+    // The screen sits on the front face of the CRT block.
+    expect((screen?.position[2] ?? 0) + (screen?.size[2] ?? 0) / 2).toBeGreaterThanOrEqual(
+      (crt?.position[2] ?? 0) + (crt?.size[2] ?? 0) / 2 - 1e-9,
+    );
   });
 
   it('has the lectern and lever zones', () => {

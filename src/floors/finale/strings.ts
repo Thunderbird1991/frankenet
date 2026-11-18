@@ -33,6 +33,12 @@ export const DOCTOR_LINES = Object.freeze({
     { capturedAt: 'text' },
     'This announcement comes from a recorded capture.',
   ),
+  possessionBeacon: line(
+    'possession.beacon',
+    'This patient is a RIPE NCC RPKI test beacon. {announcedAsn} announces {announcedPrefix} on purpose, from an unauthorized origin ASN, so the route is Invalid by design. Nothing is broken.',
+    { announcedAsn: 'asn', announcedPrefix: 'prefix' },
+    'This patient is a RIPE NCC RPKI test beacon, a deliberately Invalid announcement from an unauthorized origin ASN. Nothing is broken.',
+  ),
   grimoireOpen: line(
     'grimoire.open',
     'The Holy Seal is a ROA, signed by the true owner at their registry. It names who may announce these addresses, and how specific they may be.',
@@ -106,6 +112,8 @@ export const FINALE_TEXT = Object.freeze({
     strapBroken: 'Strap cut',
   }),
   grimoire: Object.freeze({
+    title: 'The Grimoire',
+    sealsLabel: 'Choose the cause',
     roaTitle: 'The Holy Seal (ROA)',
     possessionTitle: 'The Possession (announcement)',
     originLabel: 'Origin ASN',
@@ -118,10 +126,18 @@ export const FINALE_TEXT = Object.freeze({
     sealWrongOrigin: 'Wrong Origin',
     sealTooSpecific: 'Too Specific',
     footer: 'The prefix holder creates a ROA at the registry portal. Routers perform Route Origin Validation.',
+    beaconNote:
+      'This possession is a RIPE NCC RPKI test beacon: a deliberately Invalid announcement (unauthorized origin ASN), published on purpose for testing.',
+  }),
+  dawn: Object.freeze({
+    tickerLabel: 'Real routing updates seen tonight',
+    announced: 'announced',
+    withdrawn: 'withdrawn',
   }),
   badEnding: Object.freeze({
     retry: 'TRY THE FINALE AGAIN',
     title: 'TITLE',
+    mapLabel: 'A map of the world going dark as the possession spreads',
   }),
   unavailable: Object.freeze({
     panel: 'No real Invalid announcement is available right now',
@@ -129,9 +145,16 @@ export const FINALE_TEXT = Object.freeze({
     title: 'TITLE',
   }),
   autopsy: Object.freeze({
+    heading: 'Autopsy report',
     time: 'Time',
     mistakes: 'Mistakes',
     rank: 'Rank',
+    ranks: Object.freeze({
+      Intern: 'Intern',
+      Resident: 'Resident',
+      Surgeon: 'Surgeon',
+      Exorcist: 'Exorcist',
+    }),
     realData: "Tonight's real data",
     notRecorded: 'not recorded yet',
     notRanked: 'Judge Tour, not ranked',

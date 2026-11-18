@@ -16,6 +16,8 @@ export interface Interactable {
   prompt: string;
   lockedPrompt?: string;
   locked: boolean;
+  /** Seconds to hold E. When valid, hold-* events replace the interact event. */
+  holdSeconds?: number;
   /** False for greybox lanterns: registered, but no prompt. */
   enabled: boolean;
 }

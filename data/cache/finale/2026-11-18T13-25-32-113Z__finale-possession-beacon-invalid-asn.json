@@ -1,0 +1,913 @@
+{
+  "name": "finale-possession-beacon-invalid-asn",
+  "source": "https://stat.ripe.net/data/rpki-validation/data.json?resource=AS12654&prefix=93.175.147.0%2F24&sourceapp=frankenet",
+  "capturedAt": "2026-11-18T13:25:32.113Z",
+  "provenance": "CACHED_SNAPSHOT",
+  "raw": {
+    "rpki": {
+      "messages": [],
+      "see_also": [],
+      "version": "0.3",
+      "data_call_name": "rpki-validation",
+      "data_call_status": "supported",
+      "cached": true,
+      "query_id": "20261118132534-821ac735-29ad-417c-87cd-4bd56ab56ecc",
+      "process_time": 5,
+      "server_id": "app180",
+      "build_version": "v0.12.3-2-2026.11.16",
+      "pipeline": "1517264",
+      "status": "ok",
+      "status_code": 200,
+      "time": "2026-11-18T13:25:34.456857",
+      "data": {
+        "resource": "12654",
+        "prefix": "93.175.147.0/24",
+        "validating_roas": [
+          {
+            "origin": "196615",
+            "prefix": "93.175.147.0/24",
+            "validity": "invalid_asn",
+            "max_length": 24
+          }
+        ],
+        "status": "invalid_asn",
+        "validator": "routinator"
+      }
+    },
+    "routing": {
+      "source": "https://stat.ripe.net/data/looking-glass/data.json?resource=93.175.147.0%2F24&sourceapp=frankenet",
+      "capturedAt": "2026-11-18T13:25:29.311Z",
+      "response": {
+        "messages": [],
+        "see_also": [],
+        "version": "2.1",
+        "data_call_name": "looking-glass",
+        "data_call_status": "supported",
+        "cached": false,
+        "query_id": "20261118132531-1696dadf-54af-4050-a691-6d37f20144be",
+        "process_time": 205,
+        "server_id": "app180",
+        "build_version": "v0.12.3-2-2026.11.16",
+        "pipeline": "1517264",
+        "status": "ok",
+        "status_code": 200,
+        "time": "2026-11-18T13:25:31.647867",
+        "data": {
+          "rrcs": [
+            {
+              "rrc": "RRC00",
+              "location": "Amsterdam, NL",
+              "scope": "RIPE-NCC Multihop",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "202365 50673 12654",
+                  "community": "50673:500",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-09-10T22:33:02.010000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "5.255.90.109",
+                  "origin": "IGP",
+                  "next_hop": "5.255.90.109",
+                  "latest_time": "2026-11-18T13:25:28.170000",
+                  "peer_location": "Dronten, NL"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "50304 8455 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-08-28T13:19:55.850000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "31.169.49.228",
+                  "origin": "IGP",
+                  "next_hop": "31.169.49.228",
+                  "latest_time": "2026-11-18T13:25:28.180000",
+                  "peer_location": "Oslo, NO"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "34927 61049 12654",
+                  "community": "34927:710 34927:789",
+                  "largeCommunity": "6777:1900:0 61049:1:4 61049:3:31 61049:4:311 61049:6:3111 61049:7:6777",
+                  "extendedCommunity": "",
+                  "community_info": {
+                    "regular": {},
+                    "large": {
+                      "61049:1:4": {
+                        "description": " Origin - route learnt from transit",
+                        "original": "61049:1:4"
+                      },
+                      "61049:3:31": {
+                        "description": " Origin - route originated in NL (Netherlands)",
+                        "original": "61049:3:31"
+                      },
+                      "61049:4:311": {
+                        "description": " Origin - route originated in AMS (Amsterdam, NL)",
+                        "original": "61049:4:311"
+                      },
+                      "61049:6:3111": {
+                        "description": " Origin - route learned from AMS-IX public peering",
+                        "original": "61049:6:3111"
+                      },
+                      "61049:7:6777": {
+                        "original": "61049:7:nnn",
+                        "description": " Origin - route learned from IX peer AS6777"
+                      }
+                    },
+                    "extended": {}
+                  },
+                  "last_updated": "2026-10-30T12:32:37.460000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "45.134.89.1",
+                  "origin": "IGP",
+                  "next_hop": "45.134.89.1",
+                  "latest_time": "2026-11-18T13:25:28.170000",
+                  "peer_location": "Sandefjord, NO"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "44393 58057 50673 12654",
+                  "community": "50673:500",
+                  "largeCommunity": "58057:50673:65010",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-10-20T17:11:38.320000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "49.12.70.222",
+                  "origin": "IGP",
+                  "next_hop": "49.12.70.222",
+                  "latest_time": "2026-11-18T13:25:28.170000",
+                  "peer_location": "Falkenstein, DE"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "204457 6204 12654",
+                  "community": "5000:5000 6204:2000 6204:2002",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-16T15:00:00.950000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "87.121.22.52",
+                  "origin": "IGP",
+                  "next_hop": "87.121.22.52",
+                  "latest_time": "2026-11-18T13:25:28.170000",
+                  "peer_location": "Esenyurt, TR"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "49673 3216 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-10-27T08:09:18.320000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "94.247.111.254",
+                  "origin": "IGP",
+                  "next_hop": "94.247.111.254",
+                  "latest_time": "2026-11-18T13:25:28.170000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "50300 8455 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-10T13:14:28.530000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "176.12.110.8",
+                  "origin": "IGP",
+                  "next_hop": "176.12.110.8",
+                  "latest_time": "2026-11-18T13:25:15.150000",
+                  "peer_location": "Maidstone, GB"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "58057 1836 8455 12654",
+                  "community": "1836:3100 1836:20000 8455:1114 8455:2401 8455:5998 1836:120 8455:1001 1836:3310 58057:65010",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-16T15:36:06.820000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "193.33.94.251",
+                  "origin": "IGP",
+                  "next_hop": "193.33.94.251",
+                  "latest_time": "2026-11-18T13:25:28.180000",
+                  "peer_location": "Zurich, CH"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "57381 42708 8455 12654",
+                  "community": "8455:1001 8455:2401 8455:5998 42708:300",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-16T15:35:17.790000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "193.150.22.240",
+                  "origin": "IGP",
+                  "next_hop": "193.150.22.240",
+                  "latest_time": "2026-11-18T13:25:22.170000",
+                  "peer_location": "Oslo, NO"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "38001 8455 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-12T13:17:26.870000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "202.150.221.37",
+                  "origin": "IGP",
+                  "next_hop": "202.150.221.37",
+                  "latest_time": "2026-11-18T13:25:22.180000",
+                  "peer_location": "Singapore, SG"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "20514 8434 8455 12654",
+                  "community": "8434:270 8434:800",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-18T12:42:51.610000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "217.151.205.147",
+                  "origin": "IGP",
+                  "next_hop": "217.151.205.147",
+                  "latest_time": "2026-11-18T13:25:01.150000",
+                  "peer_location": "Stockholm, SE"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC25",
+              "location": "Amsterdam, NL",
+              "scope": "RIPE-NCC Multihop",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "3212 8455 12654",
+                  "community": "3212:6695",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-16T15:36:00.720000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "31.15.255.209",
+                  "origin": "IGP",
+                  "next_hop": "31.15.255.209",
+                  "latest_time": "2026-11-18T13:24:59.090000",
+                  "peer_location": "Ljubljana, SI"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "198150 8455 12654",
+                  "community": "64700:6777",
+                  "largeCommunity": "57463:64700:6777",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-18T11:18:21.760000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "46.8.37.63",
+                  "origin": "IGP",
+                  "next_hop": "46.8.37.63",
+                  "latest_time": "2026-11-18T13:25:28.080000",
+                  "peer_location": "Tbilisi, GE"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "31027 6797 8455 12654",
+                  "community": "6797:9999 6797:64528 6797:65020 6797:65022 8455:1001 8455:2401 8455:5998 31027:2000 31027:6797 31027:64208 31027:65020",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-18T00:18:26.190000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "77.243.32.3",
+                  "origin": "IGP",
+                  "next_hop": "77.243.32.3",
+                  "latest_time": "2026-11-18T13:25:28.060000",
+                  "peer_location": "København, DK"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "31027 6797 8455 12654",
+                  "community": "6797:9999 6797:64528 6797:65020 6797:65022 8455:1001 8455:2401 8455:5998 31027:2000 31027:6797 31027:64276 31027:65020",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-17T00:15:29.080000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "77.243.32.58",
+                  "origin": "IGP",
+                  "next_hop": "77.243.32.58",
+                  "latest_time": "2026-11-18T13:25:28.060000",
+                  "peer_location": "Hamburg, DE"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "15397 15958 8455 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-12T12:10:52.660000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "79.143.96.61",
+                  "origin": "IGP",
+                  "next_hop": "79.143.96.61",
+                  "latest_time": "2026-11-18T13:25:25.160000",
+                  "peer_location": "Podgorica, ME"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "57187 15802 8966 50673 12654",
+                  "community": "57187:1000 57187:1001 57187:4001 57187:57187",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-02T14:23:51.470000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "94.207.42.2",
+                  "origin": "IGP",
+                  "next_hop": "94.207.42.2",
+                  "latest_time": "2026-11-18T13:25:23.150000",
+                  "peer_location": "Dubai, AE"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "45489 8455 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-02T14:24:46.560000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "103.87.125.0",
+                  "origin": "IGP",
+                  "next_hop": "103.87.125.0",
+                  "latest_time": "2026-11-18T13:25:20.130000",
+                  "peer_location": "Colombo, LK"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "142271 9304 8455 12654",
+                  "community": "9304:144 9304:401 9304:5100 9304:14402 65144:8455",
+                  "largeCommunity": "",
+                  "extendedCommunity": "2:733938164",
+                  "community_info": {},
+                  "last_updated": "2026-11-11T12:09:14.570000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "103.167.66.1",
+                  "origin": "IGP",
+                  "next_hop": "103.167.66.1",
+                  "latest_time": "2026-11-18T13:25:29.110000",
+                  "peer_location": "Makati, PH"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "51185 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-06-29T11:12:14.350000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "178.248.51.149",
+                  "origin": "INCOMPLETE",
+                  "next_hop": "178.248.51.149",
+                  "latest_time": "2026-11-18T13:25:29.130000",
+                  "peer_location": "Milano, IT"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "28824 50304 8455 12654",
+                  "community": "8455:1001 8455:2401 8455:5998 28824:1400 50304:1100 50304:1131",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-08-28T13:19:29.750000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "185.115.244.25",
+                  "origin": "IGP",
+                  "next_hop": "185.115.244.25",
+                  "latest_time": "2026-11-18T13:25:28.080000",
+                  "peer_location": "Oslo, NO"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "34872 24961 8455 12654",
+                  "community": "24961:2 24961:8004 24961:9010",
+                  "largeCommunity": "24961:1:528 24961:2:1 24961:2:150 24961:2:155 24961:2:528 24961:3:2 24961:4:9010 24961:5:9010 24961:6:2 24961:7:8455 24961:8:8004 24961:9:1 24961:10:1 34872:10:0",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-14T19:44:19.190000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "194.28.99.120",
+                  "origin": "IGP",
+                  "next_hop": "194.28.99.120",
+                  "latest_time": "2026-11-18T13:25:28.050000",
+                  "peer_location": "Düsseldorf, DE"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "28910 3216 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-15T22:25:08.550000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "195.69.189.4",
+                  "origin": "IGP",
+                  "next_hop": "195.69.189.4",
+                  "latest_time": "2026-11-18T13:25:11.100000",
+                  "peer_location": "Tashkent, UZ"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC21",
+              "location": "Paris, FR",
+              "scope": "France-IX Paris and Marseille",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "34177 8455 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-10-26T14:34:06.070000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "37.49.236.32",
+                  "origin": "IGP",
+                  "next_hop": "37.49.236.32",
+                  "latest_time": "2026-11-18T13:25:27.040000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "25091 8455 12654",
+                  "community": "25091:23406",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-06T19:56:26.840000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "37.49.237.83",
+                  "origin": "IGP",
+                  "next_hop": "37.49.237.83",
+                  "latest_time": "2026-11-18T13:25:11.040000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC12",
+              "location": "Frankfurt, DE",
+              "scope": "DE-CIX",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "24961 8455 12654",
+                  "community": "8455:1001 8455:2401 8455:5998 24961:2 24961:8004 24961:9010",
+                  "largeCommunity": "24961:1:528 24961:2:1 24961:2:150 24961:2:155 24961:2:528 24961:3:2 24961:4:9010 24961:5:9010 24961:6:2 24961:7:8455 24961:8:8004 24961:9:1 24961:10:1",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-10-21T15:42:31.960000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "80.81.192.162",
+                  "origin": "IGP",
+                  "next_hop": "80.81.192.162",
+                  "latest_time": "2026-11-18T13:25:27.200000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC03",
+              "location": "Amsterdam, NL",
+              "scope": "AMS-IX / NL-IX",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "49544 8455 12654",
+                  "community": "8455:1001 8455:2401 8455:5998 49544:24000 49544:24031",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-06-29T23:51:22.160000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "80.249.208.162",
+                  "origin": "IGP",
+                  "next_hop": "80.249.208.69",
+                  "latest_time": "2026-11-18T13:25:28.330000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "50673 12654",
+                  "community": "6777:65011 6777:65022 50673:500",
+                  "largeCommunity": "6777:1000:4 6777:1001:1 6777:1900:0",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-09-10T22:37:43.450000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "80.249.208.255",
+                  "origin": "IGP",
+                  "next_hop": "80.249.211.95",
+                  "latest_time": "2026-11-18T13:25:26.330000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "25160 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-06-29T11:13:58.960000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "80.249.210.85",
+                  "origin": "IGP",
+                  "next_hop": "80.249.210.85",
+                  "latest_time": "2026-11-18T13:25:27.330000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC22",
+              "location": "Bucharest, RO",
+              "scope": "InterLAN-IX",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "31554 6204 6204 12654",
+                  "community": "39107:31554",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-12T10:51:48.710000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "86.104.125.81",
+                  "origin": "IGP",
+                  "next_hop": "86.104.125.81",
+                  "latest_time": "2026-11-18T13:25:28.170000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC20",
+              "location": "Zurich, CH",
+              "scope": "SwissIX",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "25091 8455 12654",
+                  "community": "25091:23406",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-11T10:51:25.960000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "91.206.52.117",
+                  "origin": "IGP",
+                  "next_hop": "91.206.52.117",
+                  "latest_time": "2026-11-18T13:25:05.050000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "58057 1836 8455 12654",
+                  "community": "1836:3100 1836:20000 8455:1114 8455:2401 8455:5998 1836:120 8455:1001 1836:3310 58057:65010",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-16T15:35:43.720000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "91.206.52.177",
+                  "origin": "IGP",
+                  "next_hop": "91.206.52.177",
+                  "latest_time": "2026-11-18T13:25:28.090000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "209823 25091 8455 12654",
+                  "community": "25091:23406",
+                  "largeCommunity": "209823:5:99",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-17T08:09:35.860000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "91.206.53.6",
+                  "origin": "IGP",
+                  "next_hop": "91.206.53.6",
+                  "latest_time": "2026-11-18T13:25:29.110000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "8298 25091 8455 12654",
+                  "community": "8298:2000 25091:23406",
+                  "largeCommunity": "8298:2:25091",
+                  "extendedCommunity": "",
+                  "community_info": {
+                    "regular": {
+                      "8298:2000": {
+                        "description": "Transit from IP-Max",
+                        "original": "8298:2000"
+                      }
+                    },
+                    "large": {
+                      "8298:2:25091": {
+                        "description": "Transit from IP-Max",
+                        "original": "8298:2:25091"
+                      }
+                    },
+                    "extended": {}
+                  },
+                  "last_updated": "2026-11-11T18:45:37.250000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "91.206.53.12",
+                  "origin": "IGP",
+                  "next_hop": "91.206.53.12",
+                  "latest_time": "2026-11-18T13:25:28.090000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC26",
+              "location": "Dubai, AE",
+              "scope": "UAE-IX",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "200612 8966 50673 12654",
+                  "community": "8966:97",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-10-18T23:30:47.560000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "185.1.8.50",
+                  "origin": "IGP",
+                  "next_hop": "185.1.8.50",
+                  "latest_time": "2026-11-18T13:25:28.190000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "49544 8455 12654",
+                  "community": "8455:1001 8455:1114 8455:2401 8455:5998 49544:24000 49544:24044",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-17T18:05:47.850000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "185.1.8.59",
+                  "origin": "IGP",
+                  "next_hop": "185.1.8.59",
+                  "latest_time": "2026-11-18T13:25:28.190000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC15",
+              "location": "Sao Paulo, BR",
+              "scope": "IX.br Sao Paulo",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "28624 61568 8455 12654",
+                  "community": "1031:300 1031:305 1031:800 1031:801 8455:201 61568:1095 61568:65501 28624:61568",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-18T06:06:18.330000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "187.16.216.103",
+                  "origin": "IGP",
+                  "next_hop": "187.16.216.103",
+                  "latest_time": "2026-11-18T13:25:29.120000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "263152 1031 8455 12654",
+                  "community": "1031:300 1031:305 1031:800 1031:801 8455:201",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-02T23:10:44.260000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "187.16.222.107",
+                  "origin": "IGP",
+                  "next_hop": "187.16.222.107",
+                  "latest_time": "2026-11-18T13:25:29.120000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "262427 262761 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "4:18547388",
+                  "community_info": {},
+                  "last_updated": "2026-11-09T23:25:41.170000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "187.16.223.70",
+                  "origin": "IGP",
+                  "next_hop": "187.16.223.70",
+                  "latest_time": "2026-11-18T13:25:29.140000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC04",
+              "location": "Geneva, CH",
+              "scope": "CIXP",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "513 25091 25091 8455 12654",
+                  "community": "513:25091 25091:23406",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-12T12:37:16.770000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "192.65.185.3",
+                  "origin": "IGP",
+                  "next_hop": "192.65.185.3",
+                  "latest_time": "2026-11-18T13:25:29.080000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "25091 8455 12654",
+                  "community": "25091:23406",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-12T12:37:05.870000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "192.65.185.244",
+                  "origin": "IGP",
+                  "next_hop": "192.65.185.244",
+                  "latest_time": "2026-11-18T13:25:19.060000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC01",
+              "location": "London, GB",
+              "scope": "LINX / LONAP",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "1828 12654",
+                  "community": "1828:20 1828:23305",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-09-10T22:37:43.220000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "195.66.224.81",
+                  "origin": "IGP",
+                  "next_hop": "195.66.224.81",
+                  "latest_time": "2026-11-18T13:25:30.010000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "25160 12654",
+                  "community": "25160:8002",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-17T12:43:24.830000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "195.66.225.216",
+                  "origin": "IGP",
+                  "next_hop": "195.66.225.216",
+                  "latest_time": "2026-11-18T13:25:28.010000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC13",
+              "location": "Moscow, RU",
+              "scope": "MSK-IX",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "28917 8455 12654",
+                  "community": "28917:4000 28917:4100 28917:4120 28917:4125",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-16T15:35:43.680000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "195.208.208.147",
+                  "origin": "IGP",
+                  "next_hop": "195.208.208.147",
+                  "latest_time": "2026-11-18T13:25:28.090000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "35598 3216 12654",
+                  "community": "3216:3000 3216:3103 35598:200 35598:201",
+                  "largeCommunity": "6777:1900:0",
+                  "extendedCommunity": "",
+                  "community_info": {
+                    "regular": {
+                      "3216:3000": {
+                        "description": "Receieved from an international uplink or peer",
+                        "original": "3216:3000"
+                      },
+                      "3216:3103": {
+                        "description": "AMS-IX",
+                        "original": "3216:3103"
+                      }
+                    },
+                    "large": {},
+                    "extended": {}
+                  },
+                  "last_updated": "2026-11-04T15:28:45.250000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "195.208.209.66",
+                  "origin": "IGP",
+                  "next_hop": "195.208.209.66",
+                  "latest_time": "2026-11-18T13:25:29.110000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC19",
+              "location": "Johannesburg, ZA",
+              "scope": "NAPAfrica JB",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "32653 3741 8455 12654",
+                  "community": "3741:1000 3741:1014 3741:4150 3741:4623 3741:4646 3741:4729 3741:20203 3741:44202 8455:1001 8455:1114 8455:2401 8455:5998 32653:200 32653:21110",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-18T11:56:42.260000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "196.60.8.139",
+                  "origin": "IGP",
+                  "next_hop": "196.60.8.139",
+                  "latest_time": "2026-11-18T13:25:29.160000"
+                },
+                {
+                  "asn_origin": "12654",
+                  "as_path": "37239 5713 8455 12654",
+                  "community": "5713:424",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-11-16T15:35:43.790000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "196.60.8.190",
+                  "origin": "IGP",
+                  "next_hop": "196.60.8.190",
+                  "latest_time": "2026-11-18T13:25:27.160000"
+                }
+              ]
+            },
+            {
+              "rrc": "RRC10",
+              "location": "Milan, IT",
+              "scope": "MIX-IT",
+              "peers": [
+                {
+                  "asn_origin": "12654",
+                  "as_path": "8660 1267 8455 12654",
+                  "community": "",
+                  "largeCommunity": "",
+                  "extendedCommunity": "",
+                  "community_info": {},
+                  "last_updated": "2026-10-27T16:45:06.150000",
+                  "prefix": "93.175.147.0/24",
+                  "peer": "217.29.66.233",
+                  "origin": "IGP",
+                  "next_hop": "217.29.66.233",
+                  "latest_time": "2026-11-18T13:25:29.080000"
+                }
+              ]
+            }
+          ],
+          "query_time": "2026-11-18T13:25:31",
+          "latest_time": "2026-11-18T13:25:21",
+          "parameters": {
+            "resource": "93.175.147.0/24",
+            "look_back_limit": 86400,
+            "cache": null
+          }
+        }
+      }
+    }
+  }
+}

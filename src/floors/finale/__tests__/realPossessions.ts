@@ -1,8 +1,8 @@
 // Shared test input for the Possession tests. Everything comes from real captures:
 // the RIPEstat fixtures and the real rrc00 frames. Only structure is varied by the tests.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { parseRisUpdate, parseRpkiValidation } from '../../../adapters';
-import type { InvalidCause, Provenance, RisUpdate, RpkiValidation } from '../../../adapters';
+import type { InvalidCause, Provenance, RisUpdate, RpkiValidation, SnapshotFile } from '../../../adapters';
 
 interface FixtureFile {
   readonly source: string;
@@ -62,3 +62,16 @@ export function withCause(validation: RpkiValidation, cause: InvalidCause): Rpki
   const { invalidCause: _dropped, ...rest } = validation;
   return cause === 'unspecified' ? rest : { ...rest, invalidCause: cause };
 }
+
+/** The raw parsed JSON of a RIPEstat fixture (the `raw` part, untouched). */
+export function fixtureRaw(name: string): unknown {
+  return load(name).raw;
+}
+
+const FINALE_DIR = new URL('../../../../data/cache/finale/', import.meta.url);
+
+/** Every real capture file in data/cache/finale, parsed, in file name order. */
+export const FINALE_CAPTURES: readonly SnapshotFile[] = readdirSync(FINALE_DIR)
+  .filter((f) => f.endsWith('.json'))
+  .sort()
+  .map((f) => JSON.parse(readFileSync(new URL(f, FINALE_DIR), 'utf8')) as SnapshotFile);

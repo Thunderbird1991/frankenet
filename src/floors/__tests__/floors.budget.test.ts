@@ -90,16 +90,28 @@ describe.each(FLOOR_ORDER.map((id) => [id]))('%s performance budget', (id) => {
     const scene = await mount(id);
     const count = textureCount(scene);
     expect(count).toBeLessThanOrEqual(CONFIG.perf.maxTexturesPerFloor);
-    // The only texture a greybox floor uses is the shared bump map.
+    // The only texture a greybox floor uses is the shared bump map. The Finale adds one more:
+    // the 128 x 64 CRT DataTexture (NearestFilter), shared by the screen's map and emissiveMap.
+    const own = new Set<THREE.Texture>();
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
         for (const v of Object.values(mat as unknown as Record<string, unknown>)) {
-          if (v instanceof THREE.Texture) expect(isSharedTexture(v)).toBe(true);
+          if (v instanceof THREE.Texture && !isSharedTexture(v)) own.add(v);
         }
       }
     });
+    if (id === 'finale') {
+      expect(own.size).toBe(1);
+      const crt = [...own][0] as THREE.DataTexture;
+      expect(crt.image.width).toBe(128);
+      expect(crt.image.height).toBe(64);
+      expect(crt.magFilter).toBe(THREE.NearestFilter);
+      expect(count).toBe(2);
+    } else {
+      expect(own.size).toBe(0);
+    }
   });
 
   it('casts shadows from hero props and nothing else, within the shadow light limit', async () => {

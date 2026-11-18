@@ -21,7 +21,7 @@ export const FINALE_CONFIG = Object.freeze({
   exorcism: { seconds: 2 },
   strap: { breakSeconds: 0.5 },
   badEnding: { lightsOutSeconds: 2 },
-  dawn: { letterSeconds: 0.5, cuesSeconds: [0, 6, 15, 22], sign: TITLE.name, tickerCapacity: 12 },
+  dawn: { letterSeconds: 0.5, cuesSeconds: [0, 6, 15, 22], sign: TITLE.name, tickerCapacity: 12, cameraRiseSteps: 4 },
   tour: { dawnScale: 0.5, grimoireAt: 3, chooseAt: 8, closeAt: 8.5, holdAt: 9, autopsyBy: 25 },
   /** Starting values, to tune after a play test. */
   rank: {

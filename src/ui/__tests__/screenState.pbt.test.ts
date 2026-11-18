@@ -4,7 +4,7 @@ import { initialState, parseTourParam, reduce, type Action, type ScreenId, type 
 
 const RUNS = { numRuns: 200 };
 const SCREENS: readonly ScreenId[] = ['boot', 'title', 'loading-game', 'game', 'possessed-placeholder', 'farewell'];
-const USER = new Set(['start', 'open-possessed', 'quit', 'back', 'toggle-tour', 'open-settings']);
+const USER = new Set(['start', 'open-possessed', 'return-to-title', 'quit', 'back', 'toggle-tour', 'open-settings']);
 
 const action: fc.Arbitrary<Action> = fc.oneof(
   fc.constant<Action>({ type: 'boot-done' }),
@@ -12,6 +12,7 @@ const action: fc.Arbitrary<Action> = fc.oneof(
   fc.constant<Action>({ type: 'game-ready' }),
   fc.string().map((reason): Action => ({ type: 'game-failed', reason })),
   fc.constant<Action>({ type: 'open-possessed' }),
+  fc.constant<Action>({ type: 'return-to-title' }),
   fc.constant<Action>({ type: 'back' }),
   fc.constant<Action>({ type: 'quit' }),
   fc.constant<Action>({ type: 'farewell-done' }),
@@ -30,7 +31,8 @@ function allowed(s: ScreenState, a: Action): boolean {
     case 'start': return s.screen === 'title';
     case 'game-ready':
     case 'game-failed': return s.screen === 'loading-game';
-    case 'open-possessed': return s.screen === 'title';
+    case 'open-possessed': return s.screen === 'title' || s.screen === 'game';
+    case 'return-to-title': return s.screen === 'game';
     case 'back': return s.screen === 'possessed-placeholder';
     case 'quit': return s.screen === 'title';
     case 'farewell-done': return s.screen === 'farewell';
@@ -93,6 +95,8 @@ describe('screen state machine', () => {
     expect(s.screen).toBe('game');
     s = reduce(s, { type: 'quit' }); // quit is a title action
     expect(s.screen).toBe('game');
+    expect(reduce(s, { type: 'return-to-title' })).toMatchObject({ screen: 'title', notice: null, settingsOpen: false });
+    expect(reduce(s, { type: 'open-possessed' }).screen).toBe('possessed-placeholder');
   });
 });
 

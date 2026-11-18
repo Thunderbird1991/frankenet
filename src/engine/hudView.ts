@@ -61,6 +61,13 @@ export class HudView {
     this.doc.body.style.cursor = s.crosshairVisible ? 'none' : '';
   }
 
+  /** Hides or shows the whole HUD. The body cursor follows the hidden state. */
+  setHidden(hidden: boolean): void {
+    this.root.style.display = hidden ? 'none' : '';
+    if (hidden) this.doc.body.style.cursor = '';
+    else this.doc.body.style.cursor = this.prev?.crosshairVisible ? 'none' : '';
+  }
+
   dispose(): void {
     this.root.remove();
     this.style.remove();

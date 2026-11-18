@@ -61,3 +61,13 @@ Not changed:
 - **Buffer capacity** stays 512 (about 230 KB at most). The perf auditor notes 16 to 32 would do, because only the newest frame is read.
 
 Reviewer limits: neither reviewer had a shell or live telemetry, and the accuracy reviewer could not recompute the summary counts or confirm EGP occurs in the kept frames. The perf auditor did not profile in a browser.
+
+## 2026-11-18: Failed RIPEstat calls in the Possession capture run (Node happy-eyeballs timeout)
+
+Found while the finale capture (`npm run invalid:capture`, 900 s) ended with 56 failed RIPEstat calls out of 872 and no Invalid result. A plain `node -e "fetch(...)"` to stat.ripe.net failed with `ETIMEDOUT` (IPv4 attempt timed out, IPv6 `ENETUNREACH`), although the web fetch tool reached the same host.
+
+| Where | What was wrong | How it was fixed |
+|---|---|---|
+| `scripts/capture-invalid.ts`, `capture-fixtures.mjs`, `capture-ghosts.mjs` | Node's address-family auto-selection ("happy eyeballs") gives each connection attempt 250 ms by default. On a high-latency path to stat.ripe.net (Singapore) that is too short, so fetch fails with `ETIMEDOUT`. The 56 failed calls in the capture run are traced to this. | Found by the maintainer: `--network-family-autoselection-attempt-timeout=1000` returns 200. Each script now calls `setDefaultAutoSelectFamilyAttemptTimeout(1000)` from `node:net` at the top, with a comment. |
+
+Not changed: the in-browser game is not affected (browsers do their own connection racing). The agent had stopped on the timeout and did not work around it, as instructed.

@@ -5,6 +5,8 @@ export const PROMPTS = Object.freeze({
   finaleDoorLocked: 'The way is sealed',
   openGrimoire: 'Open the Grimoire',
   pullLever: 'Pull the lever',
+  grimoireLocked: 'The book will not open yet',
+  leverLocked: 'Choose why the route is cursed first',
   tarotPower: 'The Power Cut',
   tarotFirewall: 'The Firewall',
   tarotBgp: 'The Broken Route',

@@ -5,7 +5,12 @@
 // Fixtures are never edited by hand. To change one, run this script again.
 // Current captures: RIPEstat rpki-validation (four statuses plus an HTTP 400), RIS Live rrc00.
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { join } from 'node:path';
+
+// Node tries IPv6 and IPv4 in turn ("happy eyeballs") and gives each attempt only 250 ms by default.
+// On a high-latency path to stat.ripe.net that is too short, so fetch fails with ETIMEDOUT.
+setDefaultAutoSelectFamilyAttemptTimeout(1000);
 
 const OUT = join('src', 'adapters', '__fixtures__');
 const TIMEOUT_MS = 30000; // an uncached RIPEstat query took about 6.5 s

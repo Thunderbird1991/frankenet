@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from './config';
 import type { EngineEvents } from './events';
+import { HoldTracker, validHoldSeconds } from './hold';
 import { computeHud, EKey, type HudState, type HudTarget } from './hud';
 import type { Interactable, Registry } from './registry';
 
@@ -26,6 +27,10 @@ export class InteractionSystem {
   private readonly objects: THREE.Object3D[] = [];
   private readonly eKey = new EKey();
   private target: Interactable | null = null;
+  private readonly hold = new HoldTracker();
+  private holdTarget: Interactable | null = null;
+  private holdPress = false;
+  private readonly progressPayload = { name: '', progress: 0 };
   private readonly removers: Array<() => void> = [];
   private readonly log: (msg: string) => void;
 
@@ -56,22 +61,78 @@ export class InteractionSystem {
   pressE(repeat: boolean): void {
     const first = this.eKey.onKeyDown(repeat);
     const t = this.target;
+    if (first && t && t.enabled && validHoldSeconds(t.holdSeconds) !== null) {
+      // Hold Interactables never emit interact. The tracker decides in update().
+      this.holdPress = true;
+      return;
+    }
     if (!first || !t || t.locked || !t.enabled) return;
     if (!this.deps.isLocked() || !this.deps.isEnabled()) return;
     this.deps.events.emit('interact', { name: t.name });
     if (this.deps.dev ?? Boolean(import.meta.env?.DEV)) this.log(`[frankenet] interact: ${t.name}`);
   }
 
-  update(): void {
+  update(dt = 0): void {
     const locked = this.deps.isLocked();
     this.target = locked && this.deps.isEnabled() ? this.cast() : null;
     this.deps.hud.apply(computeHud({ locked, target: this.toHudTarget(this.target) }));
+    this.stepHold(dt, locked);
+  }
+
+  private stepHold(dt: number, locked: boolean): void {
+    const t = this.target;
+    const current = t && t.enabled && validHoldSeconds(t.holdSeconds) !== null ? t : null;
+    const subject = this.hold.active ? this.holdTarget : current;
+    if (!subject) {
+      this.holdPress = false;
+      return;
+    }
+    const seconds = validHoldSeconds(subject.holdSeconds);
+    if (seconds === null) {
+      this.hold.reset();
+      this.holdTarget = null;
+      this.holdPress = false;
+      return;
+    }
+    const ev = this.hold.step({
+      dt,
+      pressed: this.holdPress,
+      keyHeld: this.eKey.isHeld,
+      targeted: subject === current,
+      allowed: locked && this.deps.isEnabled() && !subject.locked && subject.enabled,
+      holdSeconds: seconds,
+    });
+    this.holdPress = false;
+    const events = this.deps.events;
+    switch (ev) {
+      case 'start':
+        this.holdTarget = subject;
+        events.emit('hold-start', { name: subject.name });
+        break;
+      case 'progress':
+        this.progressPayload.name = subject.name;
+        this.progressPayload.progress = this.hold.progress;
+        events.emit('hold-progress', this.progressPayload);
+        break;
+      case 'cancel':
+        this.holdTarget = null;
+        events.emit('hold-cancel', { name: subject.name });
+        break;
+      case 'complete':
+        this.holdTarget = null;
+        events.emit('hold-complete', { name: subject.name });
+        break;
+      default:
+        break;
+    }
   }
 
   dispose(): void {
     for (const r of this.removers) r();
     this.removers.length = 0;
     this.target = null;
+    this.hold.reset();
+    this.holdTarget = null;
   }
 
   private toHudTarget(t: Interactable | null): HudTarget | null {

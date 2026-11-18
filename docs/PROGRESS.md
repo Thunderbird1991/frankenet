@@ -130,3 +130,57 @@ Run `npm run dev`.
 - Missing art: the clay hourglass (loading), `btn-plate-blank.png` and a cracked disabled look. CSS fallbacks are in place. The blank plate is picked up automatically when the file is added to `public/assets/ui/`.
 - The adapters barrel pulls the bundled snapshot data into the main bundle (about 200 kB in a separate chunk). Check the title load time on a slow connection.
 - The in-game HUD frame (floor name, data badge in the corner, heart health) is not part of this spec. The badge and subtitle components are reusable for it.
+
+## Finale gameplay spec (.kiro/specs/finale-gameplay)
+
+### What was built
+- `src/floors/finale/` (pure logic): `config`, `strings`, `format` (Token_Guard), `phase` (phase machine and `calmExit`), `possession`, `candidateRules` (the one copy of the routable check, dedupe key and queue), `finder`, `rateMeter`, `ledger`, `snapshot`, `session`, `rank`, `autopsy`, `ticker`, `dawn`, `trace`, `glow`, `tourScript`, `layout`, `deps`, `controller`. Three.js only in `visuals.ts` and `index.ts`.
+- `src/ui/finale/` (DOM, takes `doc`): `finaleUi`, `finaleHud`, `grimoire`, `streamBadge`, `badEnding`, `dawnEnding`, `autopsyScreen`, `unavailablePanel`, `modeMark`, `announcer`, `focusTrap`.
+- Engine and UI seams: hold tracker and hold events (`src/engine/hold.ts`), lighting moods, fade and flash mode, engine `pause`/`resume`/`unmountFloor`, `SceneManager.unmountCurrent`, `HudView.setHidden`, `return-to-title` and `open-possessed` screen actions, `BadgeState` `detail`, extra adapter exports (`createRisLiveStream`, `parseRisUpdate` and friends).
+- Source rules: `src/engine/__tests__/sourceRules.test.ts` now has an explicit finale scan (Property 12): no `Math.random`, no `any`, no sentence-like string literal and no strings.ts text outside the strings modules. The scanner is also tested on small sample strings, so it fails if `Math.random` appears.
+
+### Beacon capture decision (design F28)
+- The first search listened to RIS Live for 900 s and checked every candidate with RIPEstat: 0 Invalid in 872 calls. A live Possession is rare, so the bundled capture is the expected path.
+- The bundled Possession is the RIPE NCC RPKI test beacon 93.175.147.0/24, captured from RIPEstat only (looking-glass for the observed origin, then rpki-validation for that origin) by `npm run invalid:capture` (`scripts/capture-invalid.ts`, run with `tsx`).
+- Capture of 2026-11-18: observed origin AS12654 (48 collector peers), ROA AS196615, state `invalid_asn`. File: `data/cache/finale/2026-11-18T13-25-32-113Z__finale-possession-beacon-invalid-asn.json`.
+- Only `invalid_asn` is bundled. `invalid_length` is optional and comes only from live finds.
+- The Grimoire footer and the Doctor line `possession.beacon` say it is a RIPE NCC RPKI test beacon, a deliberately Invalid announcement, whenever the beacon snapshot is used.
+- Node fix: the capture scripts call `net.setDefaultAutoSelectFamilyAttemptTimeout(1000)`, because Node's 250 ms happy-eyeballs default failed on the path to stat.ripe.net (same line in `capture-fixtures.mjs` and `capture-ghosts.mjs`).
+
+### Open items of the design
+- The storyboard marking step (tap the fake ASN or prefix) is out of scope. The seal choice is the only answer input.
+- The Judge Tour uses the bundled capture, makes no RIPEstat call and still runs the RIS stream. It has no calm phase, 8 s minimum, finder or calm lines. It compresses the dawn by half.
+- A retry keeps the Possession, the Mistakes and the run time, and skips the search, calm lines and 8 s minimum. `restartSearch()` has no minimum either.
+- The success HUD says `ROUTE REJECTED BY ROV` and states the announcement is still Invalid (Cursed), instead of the storyboard text.
+- Minimum calm: the possession starts at the later of 8 s after mount and the finder settling (at most 30 s). A live Invalid before 8 s is held, an early give-up waits until 8 s.
+- Requirement 7.8 is met by the Grimoire footer and the sentence after the exorcism line. Please confirm.
+- When no ROA has the wanted verdict, the Grimoire shows the first real ROA of the list.
+- `BundledLoader.find` returns only the newest file per name, so an invalid newest file is skipped without trying older ones.
+- The bad ending uses the CSS stand-in `fn-finale-map` until a clay world-map asset exists (listed in `public/assets/ASSETS.md`).
+- No sound and no SHARE button. Rank thresholds are placeholders for a play test.
+
+### Optional tasks skipped (marked `*` in tasks.md)
+2.14 CalmLineScheduler, 2.15 calm line test, 5.2 hold tracker tests, 5.4 mood and flash tests, 5.7 screen state and flow tests, 6.2 phase machine test, 6.4 rank and run time tests, 6.7 dawn and tour tests, 6.9 controller flow tests, 6.10 pulse pipeline test, 7.3 glow and trace tests, 8.8 UI example tests, 9.3 Judge Tour test. Check tasks.md for which of these were later written.
+
+### Deviations reported during execution
+- No `CalmLineScheduler` (2.14 skipped): the calm lines are inline in the controller.
+- The finder gives up when `buildPossession` returns null for an otherwise accepted result.
+- The Judge Tour SKIP button is wired into the controller and the tour script.
+- Pointer lock is exited when an overlay (Grimoire, bad ending, Autopsy) opens.
+- Escape works inside the Judge Tour.
+
+### Manual checks (requirement 18.7, fill in the results by hand)
+Run `npm run dev`, open the Finale (`?unlock=1` walks the floors). Leave measured results blank.
+
+| Check | Steps | Expected | Result |
+|---|---|---|---|
+| Live run | Enter the Finale with the network on. Watch up to 30 s. | The monster breathes with the live updates. If a Possession is found within 30 s, the Grimoire shows live data with `LIVE_STREAM` badges. Otherwise it falls back to the bundled capture. | |
+| Bundled beacon run | Block the network or wait for the 30 s give-up. Open the Grimoire. | The Possession is 93.175.147.0/24, origin AS12654, ROA AS196615, cause unauthorized origin ASN. The Grimoire footer and the Doctor line say it is a RIPE NCC RPKI test beacon, a deliberately Invalid announcement. Badge shows `CACHED_SNAPSHOT`. | |
+| Three wrong tries | Choose the wrong seal or cause three times. | After the third Mistake the lights go out and the bad ending shows with the CSS map stand-in. TRY THE FINALE AGAIN restarts and keeps the Possession. | |
+| Correct try | Hold the lever 2 s after the right answer. | The exorcism plays, the HUD says `ROUTE REJECTED BY ROV`, the Doctor says the route is still Invalid (Cursed). | |
+| The dawn | Watch after the exorcism. | Letters, cues and the sign appear on the dawn timeline, ticker fills, no flashing beyond the budget. | |
+| The Autopsy | Let the dawn finish. | Report lists every ledger source with its badge, the Mistakes, rank and run time. Focus is trapped in the panel. | |
+| TITLE then fresh START | Press TITLE in the Autopsy, then START EXORCISM. | Title shows, a new run starts at the Prologue, no stale Mistakes or ledger. | |
+| Judge Tour | Turn on the Judge Tour (or `?tour=1`) and start. | Runs to the Autopsy in 25 s plus or minus 5, 0 Mistakes, no RIPEstat call. SKIP reaches the Autopsy at once. | |
+| Reduce flashing | Turn on Reduce flashing in Settings, rerun the possession and dawn. | Light changes use the pulse mode, no strobe, the glow does not change direction more than 3 times per second. | |
+| Keyboard-only Grimoire | Open and read the Grimoire with Tab, Enter and Escape only. | Every page and the seal choice are reachable, a visible focus ring shows, Escape closes and focus returns. | |

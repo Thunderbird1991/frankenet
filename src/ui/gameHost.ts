@@ -9,6 +9,8 @@ import { ERRORS } from './strings';
 export interface GameHost {
   /** Starts the game once. Later calls return ok without creating a second engine. */
   start(opts: { judgeTour: boolean }): Promise<StartResult>;
+  /** Pauses the engine and unmounts the floor. The next `start` resumes and re-enters the Prologue. */
+  returnToTitle(): void;
   readonly engine: Engine | null;
   /** The Judge Tour flag of the last start, for the Judge Tour spec. UI only for now. */
   readonly judgeTour: boolean;
@@ -32,6 +34,7 @@ export interface EngineGameHostDeps {
 export class EngineGameHost implements GameHost {
   private instance: Engine | null = null;
   private tour = false;
+  private parked = false;
 
   constructor(private readonly deps: EngineGameHostDeps) {}
 
@@ -43,8 +46,30 @@ export class EngineGameHost implements GameHost {
     return this.tour;
   }
 
+  returnToTitle(): void {
+    const engine = this.instance;
+    if (!engine || this.parked) return;
+    engine.pause();
+    engine.unmountFloor();
+    engine.controller?.setEnabled(true);
+    engine.controller?.unlock();
+    this.parked = true;
+  }
+
   async start(opts: { judgeTour: boolean }): Promise<StartResult> {
     this.tour = opts.judgeTour;
+    if (this.instance && this.parked) {
+      const engine = this.instance;
+      try {
+        engine.resume();
+        const result = await engine.goTo('prologue');
+        if (!result.ok) return { ok: false, reason: result.error };
+      } catch {
+        return { ok: false, reason: ERRORS.startFailed };
+      }
+      this.parked = false;
+      return { ok: true };
+    }
     if (this.instance) return { ok: true };
 
     const make = this.deps.createEngine ?? ((o: EngineOptions) => new Engine(o));
