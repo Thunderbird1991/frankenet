@@ -29,6 +29,8 @@ export interface DoorOptions {
   mesh: THREE.Object3D;
   /** How far the mesh sinks into the floor while opening (the door height). */
   drop: number;
+  /** `'down'` (default) sinks the mesh into the floor, `'up'` lifts it by `drop`. */
+  direction?: 'up' | 'down';
   /** Prompt state is kept in sync with the lock state. */
   interactable?: Interactable;
   reducedMotion?: boolean;
@@ -95,7 +97,8 @@ export class Door implements DoorHandle {
     if (this.state !== 'opening') return;
 
     const progress = Math.min(1, Math.max(0, (clockTime - this.startTime) / this.openSeconds));
-    this.opts.mesh.position.y = this.baseY - progress * this.opts.drop;
+    const sign = this.opts.direction === 'up' ? 1 : -1;
+    this.opts.mesh.position.y = this.baseY + sign * progress * this.opts.drop;
     if (progress >= 1) {
       this.state = 'open';
       this.opts.collider.enabled = false;

@@ -316,3 +316,86 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 }
 .fn-reduce-flashing .fn-finale-map-spread { animation: none; transform: scale(2.5); }
 .fn-reduce-flashing .fn-finale-dawn-scene { transform: none; }
+
+/* ---- Prologue: wiring board ---- */
+/* Body font for labels. Every state also has text or an icon: "selected", "wrong", slot numbers, strand names. */
+.fn-prologue-board {
+  width: min(94vw, 62rem); max-height: 94vh; overflow: auto; font-family: var(--fn-font-body); gap: 1rem;
+}
+.fn-prologue-cols { display: flex; flex-wrap: wrap; gap: 1.2rem; width: 100%; justify-content: center; align-items: flex-start; }
+.fn-prologue-tray-box, .fn-prologue-conn-box { flex: 1 1 18rem; min-width: 0; }
+.fn-prologue-subtitle { margin: 0 0 0.5rem; font-size: 1.2rem; color: var(--fn-amber); letter-spacing: 0.05em; }
+.fn-prologue-tray {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.5rem; min-height: 4rem; padding: 0.5rem;
+  border: 2px dashed var(--fn-bone); border-radius: 12px 16px 10px 14px;
+}
+.fn-prologue-connector {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; padding: 0.6rem;
+  border: 3px solid var(--fn-bone); border-radius: 10px 14px 9px 12px;
+}
+.fn-prologue-strand, .fn-prologue-slot {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem;
+  box-sizing: border-box; min-height: 4.2rem; padding: 0.3rem; margin: 0; width: 100%;
+  background: var(--fn-charcoal); color: var(--fn-bone); font: inherit; font-size: 1rem; font-weight: 700;
+  border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px; cursor: var(--fn-cursor, pointer);
+  touch-action: none; user-select: none;
+}
+.fn-prologue-strand:focus-visible, .fn-prologue-slot:focus-visible, .fn-prologue-lever:focus-visible {
+  outline: 3px solid var(--fn-amber); outline-offset: 3px;
+}
+.fn-prologue-sprite { display: block; width: 100%; max-height: 2.6rem; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.fn-prologue-strand-label { font-size: 0.95rem; }
+.fn-prologue-slot-body { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; width: 100%; pointer-events: none; }
+.fn-prologue-slot-number {
+  position: absolute; top: 0.15rem; left: 0.35rem; font-family: var(--fn-font-display); font-size: 1.1rem; color: var(--fn-amber);
+}
+.fn-prologue-slot[data-glow="true"] { border-color: var(--fn-amber); box-shadow: 0 0 10px rgba(232, 163, 61, 0.45); }
+.fn-prologue-strand[data-selected="true"], .fn-prologue-slot[data-selected="true"] { outline: 3px solid var(--fn-amber); outline-offset: 2px; }
+.fn-prologue-selected-tag { font-size: 0.8rem; color: var(--fn-amber); text-transform: uppercase; letter-spacing: 0.08em; }
+.fn-prologue-swatch { display: block; width: 100%; height: 1.4rem; border-radius: 8px; background: var(--fn-bone); }
+.fn-prologue-swatch[data-strand="1"] { background: linear-gradient(90deg, #d9cfb8 50%, #e8a33d 50%); }
+.fn-prologue-swatch[data-strand="2"] { background: #e8a33d; }
+.fn-prologue-swatch[data-strand="3"] { background: linear-gradient(90deg, #d9cfb8 50%, #4f7d6b 50%); }
+.fn-prologue-swatch[data-strand="4"] { background: #3b2a4a; border: 2px solid var(--fn-bone); }
+.fn-prologue-swatch[data-strand="5"] { background: linear-gradient(90deg, #d9cfb8 50%, #3b2a4a 50%); }
+.fn-prologue-swatch[data-strand="6"] { background: #4f7d6b; }
+.fn-prologue-swatch[data-strand="7"] { background: linear-gradient(90deg, #d9cfb8 50%, #6e1f1f 50%); }
+.fn-prologue-swatch[data-strand="8"] { background: #6e1f1f; }
+.fn-prologue-wrong-icon { display: inline-flex; color: #ff2a2a; }
+.fn-prologue-wrong-text { font-size: 0.9rem; color: #ff2a2a; text-transform: uppercase; letter-spacing: 0.08em; }
+.fn-prologue-slot[data-wrong="true"] { border-color: #ff2a2a; border-style: dashed; }
+/* Strobe: 2 changes per second at most. Pulse: 1 change per second. Neither runs under reduced motion. */
+.fn-prologue-slot[data-flash="red"] { animation: fn-prologue-flash 1s steps(1, end) infinite; }
+.fn-prologue-slot[data-flash="pulse"] { animation: fn-prologue-pulse 2s steps(1, end) infinite; }
+@keyframes fn-prologue-flash { 0%, 100% { background: #6e1f1f; } 50% { background: var(--fn-charcoal); } }
+@keyframes fn-prologue-pulse { 0%, 100% { background: #3b2a4a; } 50% { background: var(--fn-charcoal); } }
+.fn-prologue-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; width: 100%; }
+.fn-prologue-lever {
+  display: flex; flex-direction: column; align-items: center; padding: 0.7rem 2.2rem; font: inherit; color: var(--fn-charcoal);
+  background: var(--fn-amber); border: 3px solid var(--fn-bone); border-radius: 14px 18px 12px 16px; cursor: var(--fn-cursor, pointer);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55); touch-action: none; user-select: none;
+}
+.fn-prologue-lever[hidden], .fn-prologue-progress[hidden] { display: none; }
+.fn-prologue-lever:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55); }
+.fn-prologue-lever-text { font-family: var(--fn-font-display); font-size: 1.5rem; letter-spacing: 0.08em; }
+.fn-prologue-lever-hint { font-size: 0.9rem; font-weight: 700; }
+.fn-prologue-progress { display: flex; align-items: center; gap: 0.7rem; min-width: 14rem; }
+.fn-prologue-progress-track { flex: 1; height: 0.8rem; border: 2px solid var(--fn-bone); border-radius: 6px; overflow: hidden; }
+.fn-prologue-progress-fill { height: 100%; width: 0; background: var(--fn-amber); }
+.fn-prologue-progress-text { min-width: 8rem; font-weight: 700; }
+.fn-prologue-ghost {
+  position: fixed; z-index: 30; transform: translate(-50%, -50%); pointer-events: none; padding: 0.3rem 0.7rem;
+  background: var(--fn-charcoal); color: var(--fn-bone); border: 2px solid var(--fn-amber); border-radius: 10px; font-weight: 700;
+}
+/* LINK UP HUD: a charcoal plate with icon and text. */
+.fn-prologue-link {
+  position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 0.6rem;
+  padding: 0.5rem 1.1rem; background: var(--fn-charcoal); color: var(--fn-bone); border: 3px solid var(--fn-amber);
+  border-radius: 12px 16px 10px 14px; font-family: var(--fn-font-body); font-size: 1.2rem; font-weight: 700; letter-spacing: 0.06em;
+  pointer-events: none;
+}
+.fn-prologue-link-icon { display: inline-flex; color: var(--fn-amber); }
+@media (prefers-reduced-motion: reduce) {
+  .fn-prologue-slot[data-flash] { animation: none; }
+}
+.fn-reduce-flashing .fn-prologue-slot[data-flash="red"] { animation: none; }

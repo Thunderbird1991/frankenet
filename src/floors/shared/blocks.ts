@@ -90,7 +90,7 @@ export class BlockBuilder {
    * A door block with its state machine. Locked unless the spec says `locked: false`
    * or the `?unlock=1` developer flag is set.
    */
-  door(spec: PropSpec, color: number, opts: { exit: boolean; zone?: string }): Door {
+  door(spec: PropSpec, color: number, opts: { exit: boolean; zone?: string; direction?: 'up' | 'down' }): Door {
     const { ctx } = this;
     const flag = typeof location !== 'undefined' && isUnlockFlagSet(location.search, isDev());
     const locked = spec.locked !== false && !flag;
@@ -111,6 +111,7 @@ export class BlockBuilder {
       },
     };
     if (opts.zone !== undefined) options.zone = opts.zone;
+    if (opts.direction !== undefined) options.direction = opts.direction;
     if (built.interactable) options.interactable = built.interactable;
     const door = new Door(options);
     ctx.registry.addDoor(door);

@@ -2,6 +2,8 @@ import { FLOORS } from '../floors';
 import { createFinale } from '../floors/finale';
 import type { FinaleDeps } from '../floors/finale/deps';
 import { createFinaleSession } from '../floors/finale/session';
+import { createPrologue } from '../floors/prologue';
+import type { PrologueDeps } from '../floors/prologue/deps';
 import type { FloorId } from '../floors/types';
 import type { FloorModule } from '../engine/floorContext';
 import { SensitivityStore } from '../engine/sensitivity';
@@ -11,6 +13,7 @@ import { setPlateImage } from './clayButton';
 import { ClaySmear } from './claySmear';
 import { DataModeMonitor, defaultProbe } from './dataMode';
 import { buildFinaleDeps } from './finaleDeps';
+import { buildPrologueDeps } from './prologueDeps';
 import { AppFlow, type Ports } from './flow';
 import { EngineGameHost, type GameHost } from './gameHost';
 import { initialState, parseTourParam, type ScreenId, type ScreenState } from './screenState';
@@ -59,6 +62,7 @@ export class App {
   /** One session for the whole run: it survives a retry (the floor is remounted) and is reset on the way to the title. */
   private readonly finaleSession = createFinaleSession();
   private finaleDepsCache: FinaleDeps | null = null;
+  private prologueDepsCache: PrologueDeps | null = null;
 
   constructor(opts: AppOptions) {
     this.doc = opts.doc ?? document;
@@ -94,6 +98,7 @@ export class App {
         fader: this.smear,
         floors: {
           ...(opts.floors ?? FLOORS),
+          ...(opts.floors?.prologue ? {} : { prologue: () => createPrologue(this.prologueDeps()) }),
           ...(opts.floors?.finale ? {} : { finale: () => createFinale(this.finaleDeps()) }),
         },
       });
@@ -144,6 +149,20 @@ export class App {
     this.smear.dispose();
     for (const off of this.offs) off();
     this.offs.length = 0;
+  }
+
+  /** The Prologue ports, built on first use and shared by every mount of the Prologue. */
+  private prologueDeps(): PrologueDeps {
+    this.prologueDepsCache ??= buildPrologueDeps({
+      doc: this.doc,
+      host: () => this.host,
+      settings: () => this.settings.get(),
+      overlay: () => this.overlay?.element ?? null,
+      subtitles: () => this.subtitles,
+      prefersReducedMotion: () =>
+        typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
+    return this.prologueDepsCache;
   }
 
   /** The Finale ports, built on first use and shared by every mount of the Finale (a retry remounts it). */

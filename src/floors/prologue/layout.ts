@@ -97,5 +97,12 @@ export const PROLOGUE_COLORS = {
   cable: PALETTE.bruisedPurple,
 } as const;
 
+/**
+ * Anchors on the front (south, +Z) face of the heart machine. Plain data, not props: the LED and the
+ * sparks are visual only, so they get no collider, prompt or glb registration.
+ */
+export const HEART_LED = { position: [0.7, 1.2, MACHINE_SIZE[2] / 2 + 0.03] as Vec3, radius: 0.1 } as const;
+export const SPARK_ANCHOR: Vec3 = [0, MACHINE_SIZE[1] + 0.1, MACHINE_SIZE[2] / 2];
+
 export const CANDLE_STUB = { radius: 0.05, height: CANDLE_HEIGHT } as const;
 export const CABLE_STUB = { radius: 0.02, height: CABLE_LENGTH } as const;
