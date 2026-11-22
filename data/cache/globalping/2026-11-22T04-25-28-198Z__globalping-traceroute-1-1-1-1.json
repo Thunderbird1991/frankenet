@@ -1,0 +1,432 @@
+{
+  "name": "globalping-traceroute-1-1-1-1",
+  "source": "https://api.globalping.io/v1/measurements/2ZW78nfqOzfluJiPB00021Y5J",
+  "capturedAt": "2026-11-22T04:25:28.198Z",
+  "provenance": "CACHED_SNAPSHOT",
+  "raw": {
+    "id": "2ZW78nfqOzfluJiPB00021Y5J",
+    "type": "traceroute",
+    "status": "finished",
+    "createdAt": "2026-11-22T04:25:27.163Z",
+    "updatedAt": "2026-11-22T04:25:28.150Z",
+    "target": "1.1.1.1",
+    "limit": 3,
+    "probesCount": 3,
+    "locations": [
+      {
+        "magic": "SG"
+      }
+    ],
+    "results": [
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 59253,
+          "longitude": 103.85,
+          "latitude": 1.29,
+          "network": "LeaseWeb",
+          "tags": [
+            "datacenter-network",
+            "u-JohnFilch123"
+          ],
+          "resolvers": [
+            "9.9.9.9"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to one.one.one.one (1.1.1.1), 20 hops max, 60 byte packets\n 1  _gateway (209.17.118.2)  0.581 ms  0.525 ms\n 2  ae-1.br01.sin-01.sg.leaseweb.net (23.106.255.2)  0.543 ms  0.551 ms\n 3  be-1001.br02.sin-10.sg.leaseweb.net (23.106.255.198)  1.200 ms  1.252 ms\n 4  po-102.bb01.sin-10.leaseweb.net (31.31.38.124)  0.766 ms  0.785 ms\n 5  13335.sgw.equinix.com (27.111.230.2)  0.745 ms  0.755 ms\n 6  172.69.117.105 (172.69.117.105)  1.713 ms  1.742 ms\n 7  one.one.one.one (1.1.1.1)  1.544 ms  1.627 ms",
+          "status": "finished",
+          "resolvedAddress": "1.1.1.1",
+          "resolvedHostname": "one.one.one.one",
+          "hops": [
+            {
+              "resolvedAddress": "209.17.118.2",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.581
+                },
+                {
+                  "rtt": 0.525
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "23.106.255.2",
+              "resolvedHostname": "ae-1.br01.sin-01.sg.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 0.543
+                },
+                {
+                  "rtt": 0.551
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "23.106.255.198",
+              "resolvedHostname": "be-1001.br02.sin-10.sg.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 1.2
+                },
+                {
+                  "rtt": 1.252
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "31.31.38.124",
+              "resolvedHostname": "po-102.bb01.sin-10.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 0.766
+                },
+                {
+                  "rtt": 0.785
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "27.111.230.2",
+              "resolvedHostname": "13335.sgw.equinix.com",
+              "timings": [
+                {
+                  "rtt": 0.745
+                },
+                {
+                  "rtt": 0.755
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "172.69.117.105",
+              "resolvedHostname": "172.69.117.105",
+              "timings": [
+                {
+                  "rtt": 1.713
+                },
+                {
+                  "rtt": 1.742
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "1.1.1.1",
+              "resolvedHostname": "one.one.one.one",
+              "timings": [
+                {
+                  "rtt": 1.544
+                },
+                {
+                  "rtt": 1.627
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 31898,
+          "longitude": 103.96,
+          "latitude": 1.38,
+          "network": "Oracle",
+          "tags": [
+            "oci-ap-singapore-1",
+            "oci",
+            "datacenter-network",
+            "u-tw-kk-li"
+          ],
+          "resolvers": [
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to one.one.one.one (1.1.1.1), 20 hops max, 60 byte packets\n 1  _gateway (140.91.232.50)  0.231 ms  0.182 ms\n 2  172.69.117.117 (172.69.117.117)  1.000 ms  0.958 ms\n 3  172.69.117.116 (172.69.117.116)  45.413 ms  45.392 ms\n 4  172.69.117.60 (172.69.117.60)  0.796 ms  0.742 ms\n 5  172.69.117.53 (172.69.117.53)  8.402 ms  8.381 ms\n 6  one.one.one.one (1.1.1.1)  2.396 ms  1.222 ms",
+          "status": "finished",
+          "resolvedAddress": "1.1.1.1",
+          "resolvedHostname": "one.one.one.one",
+          "hops": [
+            {
+              "resolvedAddress": "140.91.232.50",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.231
+                },
+                {
+                  "rtt": 0.182
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "172.69.117.117",
+              "resolvedHostname": "172.69.117.117",
+              "timings": [
+                {
+                  "rtt": 1
+                },
+                {
+                  "rtt": 0.958
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "172.69.117.116",
+              "resolvedHostname": "172.69.117.116",
+              "timings": [
+                {
+                  "rtt": 45.413
+                },
+                {
+                  "rtt": 45.392
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "172.69.117.60",
+              "resolvedHostname": "172.69.117.60",
+              "timings": [
+                {
+                  "rtt": 0.796
+                },
+                {
+                  "rtt": 0.742
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "172.69.117.53",
+              "resolvedHostname": "172.69.117.53",
+              "timings": [
+                {
+                  "rtt": 8.402
+                },
+                {
+                  "rtt": 8.381
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "1.1.1.1",
+              "resolvedHostname": "one.one.one.one",
+              "timings": [
+                {
+                  "rtt": 2.396
+                },
+                {
+                  "rtt": 1.222
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 16276,
+          "longitude": 103.85,
+          "latitude": 1.29,
+          "network": "OVH",
+          "tags": [
+            "datacenter-network"
+          ],
+          "resolvers": [
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to one.one.one.one (1.1.1.1), 20 hops max, 60 byte packets\n 1  _gateway (15.235.245.1)  0.291 ms  0.231 ms\n 2  192.168.143.254 (192.168.143.254)  0.219 ms  0.215 ms\n 3  10.29.218.254 (10.29.218.254)  0.335 ms  0.340 ms\n 4  10.29.211.144 (10.29.211.144)  0.412 ms  0.430 ms\n 5  10.29.135.100 (10.29.135.100)  0.545 ms  0.542 ms\n 6  10.133.65.52 (10.133.65.52)  0.758 ms  0.799 ms\n 7  10.75.0.92 (10.75.0.92)  0.573 ms  0.608 ms\n 8  10.75.248.16 (10.75.248.16)  95.797 ms  95.794 ms\n 9  be107.sin-gss1-sbb1-8k.sg.asia (103.5.15.112)  3.434 ms  3.424 ms\n10  sin-sg1-sbb1-nc5.sgp.asia (103.5.15.4)  4.132 ms  4.129 ms\n11  10.200.8.135 (10.200.8.135)  4.138 ms  4.110 ms\n12  13335.sgw.equinix.com (27.111.228.132)  0.876 ms  0.838 ms\n13  172.69.117.73 (172.69.117.73)  2.098 ms  2.059 ms\n14  one.one.one.one (1.1.1.1)  1.368 ms  1.473 ms",
+          "status": "finished",
+          "resolvedAddress": "1.1.1.1",
+          "resolvedHostname": "one.one.one.one",
+          "hops": [
+            {
+              "resolvedAddress": "15.235.245.1",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.291
+                },
+                {
+                  "rtt": 0.231
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "192.168.143.254",
+              "resolvedHostname": "192.168.143.254",
+              "timings": [
+                {
+                  "rtt": 0.219
+                },
+                {
+                  "rtt": 0.215
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.29.218.254",
+              "resolvedHostname": "10.29.218.254",
+              "timings": [
+                {
+                  "rtt": 0.335
+                },
+                {
+                  "rtt": 0.34
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.29.211.144",
+              "resolvedHostname": "10.29.211.144",
+              "timings": [
+                {
+                  "rtt": 0.412
+                },
+                {
+                  "rtt": 0.43
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.29.135.100",
+              "resolvedHostname": "10.29.135.100",
+              "timings": [
+                {
+                  "rtt": 0.545
+                },
+                {
+                  "rtt": 0.542
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.133.65.52",
+              "resolvedHostname": "10.133.65.52",
+              "timings": [
+                {
+                  "rtt": 0.758
+                },
+                {
+                  "rtt": 0.799
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.75.0.92",
+              "resolvedHostname": "10.75.0.92",
+              "timings": [
+                {
+                  "rtt": 0.573
+                },
+                {
+                  "rtt": 0.608
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.75.248.16",
+              "resolvedHostname": "10.75.248.16",
+              "timings": [
+                {
+                  "rtt": 95.797
+                },
+                {
+                  "rtt": 95.794
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "103.5.15.112",
+              "resolvedHostname": "be107.sin-gss1-sbb1-8k.sg.asia",
+              "timings": [
+                {
+                  "rtt": 3.434
+                },
+                {
+                  "rtt": 3.424
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "103.5.15.4",
+              "resolvedHostname": "sin-sg1-sbb1-nc5.sgp.asia",
+              "timings": [
+                {
+                  "rtt": 4.132
+                },
+                {
+                  "rtt": 4.129
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.200.8.135",
+              "resolvedHostname": "10.200.8.135",
+              "timings": [
+                {
+                  "rtt": 4.138
+                },
+                {
+                  "rtt": 4.11
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "27.111.228.132",
+              "resolvedHostname": "13335.sgw.equinix.com",
+              "timings": [
+                {
+                  "rtt": 0.876
+                },
+                {
+                  "rtt": 0.838
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "172.69.117.73",
+              "resolvedHostname": "172.69.117.73",
+              "timings": [
+                {
+                  "rtt": 2.098
+                },
+                {
+                  "rtt": 2.059
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "1.1.1.1",
+              "resolvedHostname": "one.one.one.one",
+              "timings": [
+                {
+                  "rtt": 1.368
+                },
+                {
+                  "rtt": 1.473
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

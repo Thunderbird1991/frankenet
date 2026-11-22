@@ -30,12 +30,29 @@ export const LANTERN_NAMES: readonly string[] = CORRIDORS.flatMap((c) =>
   Array.from({ length: LANTERNS_PER_CORRIDOR }, (_, i) => lanternName(c, i + 1)),
 );
 
+/**
+ * Lantern positions for a corridor with `hopCount` hops, in hop order from the archway to the far end.
+ * Spacing is `corridorLength / (hopCount + 1)`, so every hop gets a lantern whatever the hop count.
+ * With 8 hops this is the greybox layout.
+ */
+export function corridorLayout(hopCount: number, letter: CorridorLetter): Vec3[] {
+  const n = Number.isFinite(hopCount) && hopCount > 0 ? Math.floor(hopCount) : 0;
+  const spacing = CORRIDOR.length / (n + 1);
+  // Hanging near the left wall at head height.
+  return Array.from({ length: n }, (_, i): Vec3 => [CORRIDOR_X[letter] - 0.9, 1.7, NORTH_Z - (i + 1) * spacing]);
+}
+
 const lanternItems: InstancedItem[] = CORRIDORS.flatMap((c) =>
-  Array.from({ length: LANTERNS_PER_CORRIDOR }, (_, i): InstancedItem => ({
-    // Equal spacing along the corridor, hanging near the left wall at head height.
-    position: [CORRIDOR_X[c] - 0.9, 1.7, NORTH_Z - (i + 1) * (CORRIDOR.length / (LANTERNS_PER_CORRIDOR + 1))] as Vec3,
-  })),
+  corridorLayout(LANTERNS_PER_CORRIDOR, c).map((position): InstancedItem => ({ position })),
 );
+
+/** Where the player stands: in the hall, in one corridor, or outside every walkable area (null). */
+export function locate(x: number, z: number): CorridorLetter | 'hall' | null {
+  if (z >= NORTH_Z) return Math.abs(x) <= HALL.width / 2 && z <= HALL.depth / 2 ? 'hall' : null;
+  if (z < END_Z) return null;
+  for (const c of CORRIDORS) if (Math.abs(x - CORRIDOR_X[c]) <= CORRIDOR.width / 2) return c;
+  return null;
+}
 
 /** Hall sconces plus every lantern. The rig lights the 8 nearest the spawn. */
 const HALL_SCONCES: Vec3[] = [
@@ -143,5 +160,7 @@ export const FLOOR1_EXTENT = {
   minZ: END_Z - T,
   maxZ: HALL.depth / 2 + T,
 } as const;
+export const CORRIDOR_WIDTH = CORRIDOR.width;
+export const DOOR_FRONT_Z = DOOR_Z + 0.15;
 export const ARCH_LINTEL = { bottom: 2.5, width: CORRIDOR.width, depth: T } as const;
 export { NORTH_Z, END_Z };

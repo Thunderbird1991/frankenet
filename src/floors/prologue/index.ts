@@ -73,6 +73,7 @@ export function createPrologue(deps?: PrologueDeps): FloorModule {
         }),
       );
       ctl.mount();
+      deps.floor1Prefetch();
     },
 
     update() {

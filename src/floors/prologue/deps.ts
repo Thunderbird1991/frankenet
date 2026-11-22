@@ -52,6 +52,8 @@ export interface PrologueDeps {
   /** The reduce flashing setting or prefers-reduced-motion. */
   reducedMotion(): boolean;
   judgeTour(): boolean;
+  /** Starts the Floor 1 traceroute early (through `src/adapters/`). Called once per mount. */
+  floor1Prefetch(): void;
   ui: PrologueUiPort;
   engine: {
     suspendInput(): void;

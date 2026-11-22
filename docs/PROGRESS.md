@@ -184,3 +184,12 @@ Run `npm run dev`, open the Finale (`?unlock=1` walks the floors). Leave measure
 | Judge Tour | Turn on the Judge Tour (or `?tour=1`) and start. | Runs to the Autopsy in 25 s plus or minus 5, 0 Mistakes, no RIPEstat call. SKIP reaches the Autopsy at once. | |
 | Reduce flashing | Turn on Reduce flashing in Settings, rerun the possession and dawn. | Light changes use the pulse mode, no strobe, the glow does not change direction more than 3 times per second. | |
 | Keyboard-only Grimoire | Open and read the Grimoire with Tab, Enter and Escape only. | Every page and the seal choice are reachable, a visible focus ring shows, Escape closes and focus returns. | |
+
+## Floor 1 gameplay spec (.kiro/specs/floor1-gameplay), tasks 10 to 12
+
+- Done: `tourScript.ts` (pure Judge Tour timeline: 2 s hall pause, 15 s from flight start, first Fastest_Corridor), controller `tick`/`tourPose` and the 8 s loading timeout, `createFloor1(deps)` registered in `src/ui/app.ts` through `src/ui/floor1Deps.ts`, Prologue `floor1Prefetch` wired to `prefetchTraceroute(TRACEROUTE_QUERY(DEFAULT_TARGET))`.
+- Added `getBundledTraceroute` to `src/adapters/globalping.ts` (bundled snapshot only, enriched, CACHED_SNAPSHOT with the file's own `source` and `capturedAt`). Found by network-accuracy-reviewer: the first version built the telemetry object in the UI layer.
+- Checkpoint 12: `npm run typecheck`, `npm test` and `npm run build` pass.
+- Not verified in a browser: the tour camera flight (the floor writes `camera.position` each frame, the engine may fight it), the tour zone entry ending the floor, the hop cards and HUD, the loading timeout path, the real Prologue to Floor 1 prefetch join.
+- Gap: when the tour loading timeout finds no bundled snapshot, the unavailable panel shows (Try again, Back to title). The "Finale continue path" of 9.4 is not implemented.
+- Optional tests (2.2, 3.2, 4.3, 5.4 to 5.6, 6.2, 8.6 to 8.9, 10.3, 11.2) skipped.

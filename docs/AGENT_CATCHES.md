@@ -83,3 +83,10 @@ Not changed: the in-browser game is not affected (browsers do their own connecti
 Same review, left as a finding and then fixed on the maintainer's decision: the door-open fun fact ended with "The old rituals still matter for the B order, though." That gave no technical reason, which the Doctor's voice rules require. It now ends with "What still matters is keeping each pair on its own twist, or crosstalk kills the link."
 
 Reviewer limit: it checked pin order and pairs against the T568B rules in the steering file, not against the TIA-568 standard text.
+
+## 2026-11-22: Floor 1 Globalping location `{ magic: "SG" }` (floor1-gameplay task 1.1)
+
+Verdict: `SG` is correct. No change to `src/floors/floor1/config.ts`.
+
+- Documented: the "magic" field is the API's location input, accepts countries, cities, ASNs, ISP names and tags, and its `limit` is global for the whole location, not per location. Source: https://github.com/jsdelivr/globalping (README, "Test with magic" and "Define multiple locations"). The REST reference page https://globalping.io/docs/api.globalping.io could not be read as text by the fetch tool (no content returned), and the OpenAPI spec at https://api.globalping.io/v1/spec.yaml is served as YAML, which the tool does not read.
+- Not documented in text: how a bare two-letter value is parsed. Checked with real requests instead (`npm run traceroute:capture`, 2026-11-22): `{ locations: [{ magic: "SG" }], limit: 3 }` returned `probesCount` 3 for each of 1.1.1.1, 8.8.8.8 and 9.9.9.9, and every `probe.country` was `SG` (city Singapore). Networks: AS59253 LeaseWeb, AS31898 Oracle, AS16276 OVH (1.1.1.1); AS59253 LeaseWeb, AS8888 xTom, AS31898 Oracle (8.8.8.8 and 9.9.9.9, in different order). Three distinct networks each time, so three different corridors.

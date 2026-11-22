@@ -2,6 +2,8 @@ import { FLOORS } from '../floors';
 import { createFinale } from '../floors/finale';
 import type { FinaleDeps } from '../floors/finale/deps';
 import { createFinaleSession } from '../floors/finale/session';
+import { createFloor1 } from '../floors/floor1';
+import type { Floor1Deps } from '../floors/floor1/deps';
 import { createPrologue } from '../floors/prologue';
 import type { PrologueDeps } from '../floors/prologue/deps';
 import type { FloorId } from '../floors/types';
@@ -13,6 +15,7 @@ import { setPlateImage } from './clayButton';
 import { ClaySmear } from './claySmear';
 import { DataModeMonitor, defaultProbe } from './dataMode';
 import { buildFinaleDeps } from './finaleDeps';
+import { buildFloor1Deps, floor1Prefetch } from './floor1Deps';
 import { buildPrologueDeps } from './prologueDeps';
 import { AppFlow, type Ports } from './flow';
 import { EngineGameHost, type GameHost } from './gameHost';
@@ -63,6 +66,7 @@ export class App {
   private readonly finaleSession = createFinaleSession();
   private finaleDepsCache: FinaleDeps | null = null;
   private prologueDepsCache: PrologueDeps | null = null;
+  private floor1DepsCache: Floor1Deps | null = null;
 
   constructor(opts: AppOptions) {
     this.doc = opts.doc ?? document;
@@ -99,6 +103,7 @@ export class App {
         floors: {
           ...(opts.floors ?? FLOORS),
           ...(opts.floors?.prologue ? {} : { prologue: () => createPrologue(this.prologueDeps()) }),
+          ...(opts.floors?.floor1 ? {} : { floor1: () => createFloor1(this.floor1Deps()) }),
           ...(opts.floors?.finale ? {} : { finale: () => createFinale(this.finaleDeps()) }),
         },
       });
@@ -161,8 +166,24 @@ export class App {
       subtitles: () => this.subtitles,
       prefersReducedMotion: () =>
         typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      floor1Prefetch,
     });
     return this.prologueDepsCache;
+  }
+
+  /** The Floor 1 ports, built on first use and shared by every mount of Floor 1. */
+  private floor1Deps(): Floor1Deps {
+    this.floor1DepsCache ??= buildFloor1Deps({
+      doc: this.doc,
+      host: () => this.host,
+      settings: () => this.settings.get(),
+      overlay: () => this.overlay?.element ?? null,
+      subtitles: () => this.subtitles,
+      prefersReducedMotion: () =>
+        typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      navigation: { returnToTitle: () => void this.flow.returnToTitle() },
+    });
+    return this.floor1DepsCache;
   }
 
   /** The Finale ports, built on first use and shared by every mount of the Finale (a retry remounts it). */

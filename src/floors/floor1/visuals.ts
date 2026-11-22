@@ -1,0 +1,432 @@
+// Floor 1 visuals: lanterns (one InstancedMesh), archway labels and door text (one canvas atlas, one draw call),
+// wall closures for unused archways, door locks. Three.js lives here, never in the controller.
+// The render loop reads only the corridor models: the traceroute is read once when the models are built.
+import * as THREE from 'three';
+import type { Door } from '../../engine/door';
+import type { FloorContext } from '../../engine/floorContext';
+import { flickerFactor, tickOf } from '../../engine/flicker';
+import { PALETTE } from '../../engine/palette';
+import type { Collider } from '../../engine/registry';
+import type { BlockBuilder } from '../shared/blocks';
+import type { Target } from './config';
+import type { CorridorModel, LanternState } from './corridorModel';
+import type { FlashMode, Floor1VisualsPort } from './deps';
+import {
+  CORRIDORS,
+  CORRIDOR_X,
+  CORRIDOR_WIDTH,
+  END_Z,
+  FLOOR1_COLORS,
+  LANTERN_SIZE,
+  NORTH_Z,
+  corridorLayout,
+  type CorridorLetter,
+} from './layout';
+import type { NearestLantern } from './controller';
+
+const ATLAS = { width: 1024, rows: 3, cellW: 512, cellH: 170 } as const;
+const ATLAS_HEIGHT = ATLAS.rows * ATLAS.cellH;
+const PLATE = { w: 1.5, h: 0.5 } as const;
+const LABEL_Y = 2.75;
+const LABEL_Z = NORTH_Z + 0.16; // in front of the route-sign block (front face at NORTH_Z + 0.15)
+const DOOR_TEXT_Y = 2.85; // between the door top (2.4 m) and the ceiling (3.2 m), on the corridor end wall
+const DOOR_TEXT_Z = END_Z + 0.02;
+const MIN_CAPACITY = 64;
+const CLOSURE_DEPTH = 0.27;
+
+/** Brightness factors. All of them are plain numbers, never telemetry. */
+const LEVEL = { dim: 0.6, flickerStatic: 0.85, dark: 0.45 } as const;
+
+/** Strobe level at a stop-motion tick: 1 or `dim`. Strobe flips every 4 ticks (3 times a second), pulse once a second. */
+export function strobeLevel(tick: number, mode: FlashMode): number {
+  const period = mode === 'pulse' ? 12 : 4;
+  return Math.floor(tick / period) % 2 === 0 ? 1 : LEVEL.dim;
+}
+
+export interface Floor1VisualsOptions {
+  ctx: FloorContext;
+  builder: BlockBuilder;
+  doors: ReadonlyMap<CorridorLetter, Door>;
+  /** Meshes of the route-sign blocks and the doors, hidden for an unused corridor. */
+  signs: ReadonlyMap<CorridorLetter, THREE.Object3D>;
+  doorMeshes: ReadonlyMap<CorridorLetter, THREE.Object3D>;
+  wallHeight: number;
+  /** The scene the lantern mesh is added to. */
+  scene: THREE.Object3D;
+}
+
+export class Floor1Visuals implements Floor1VisualsPort {
+  private readonly ctx: FloorContext;
+  private readonly g2d: CanvasRenderingContext2D | null;
+  private readonly atlas: THREE.CanvasTexture | null;
+  private readonly plateGeo: THREE.BufferGeometry;
+  private readonly plateMesh: THREE.Mesh;
+  private readonly lanternGeo: THREE.BufferGeometry;
+  private readonly lanternMat: THREE.MeshBasicMaterial;
+  private lanterns: THREE.InstancedMesh | null = null;
+  private capacity = 0;
+  private readonly closures = new Map<CorridorLetter, { mesh: THREE.Object3D; collider: Collider }>();
+  private readonly used = new Set<CorridorLetter>();
+  private archOpen = false;
+
+  private states: LanternState[] = [];
+  private lx: number[] = [];
+  private lz: number[] = [];
+  private lLetter: CorridorLetter[] = [];
+  private lIndex: number[] = [];
+  private animated: number[] = [];
+  private lastTick = Number.NaN;
+  private reducedMotion = false;
+  private flashMode: FlashMode = 'strobe';
+  private readonly base = {
+    amber: new THREE.Color(PALETTE.amberCandle),
+    red: new THREE.Color(PALETTE.cursedRed),
+    dark: new THREE.Color(PALETTE.bruisedPurple),
+  };
+  private readonly tmp = new THREE.Color();
+  private readonly nearestOut: { letter: CorridorLetter; index: number; distance: number } = { letter: 'a', index: 0, distance: 0 };
+
+  constructor(private readonly o: Floor1VisualsOptions) {
+    this.ctx = o.ctx;
+    const { ctx } = o;
+
+    // Atlas: 6 cells (a label and a door text for each corridor) drawn on one canvas, one texture, one mesh.
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = ATLAS.width;
+      canvas.height = ATLAS_HEIGHT;
+      this.g2d = canvas.getContext('2d');
+      this.atlas = ctx.scope.texture(new THREE.CanvasTexture(canvas));
+      this.atlas.colorSpace = THREE.SRGBColorSpace;
+      this.atlas.generateMipmaps = false; // re-uploaded whenever the Target changes: skip the mip chain
+      this.atlas.minFilter = THREE.LinearFilter;
+    } else {
+      this.g2d = null;
+      this.atlas = null;
+    }
+    this.plateGeo = ctx.scope.geometry(this.buildPlateGeometry());
+    const plateMat = ctx.clay({ color: 0xffffff, map: this.atlas });
+    this.plateMesh = new THREE.Mesh(this.plateGeo, plateMat);
+    this.plateMesh.name = 'floor1-plates';
+    this.plateMesh.frustumCulled = false; // positions are rewritten when the corridors change
+    ctx.scope.object(this.plateMesh);
+
+    // Lanterns: one geometry and one material for every instance. Flame-like emissive, like the rig's flames.
+    this.lanternGeo = ctx.scope.geometry(new THREE.BoxGeometry(LANTERN_SIZE[0], LANTERN_SIZE[1], LANTERN_SIZE[2]));
+    this.lanternMat = ctx.scope.material(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+
+    // Closures for the archways. All closed until the first models arrive.
+    const h = o.wallHeight;
+    for (const letter of CORRIDORS) {
+      const x = CORRIDOR_X[letter];
+      const mesh = o.builder.visualBox(
+        `closure-${letter}`,
+        [x, h / 2, NORTH_Z - CLOSURE_DEPTH / 2],
+        [CORRIDOR_WIDTH, h, CLOSURE_DEPTH],
+        FLOOR1_COLORS.wall,
+      );
+      const collider: Collider = {
+        id: `closure-${letter}`,
+        minX: x - CORRIDOR_WIDTH / 2,
+        maxX: x + CORRIDOR_WIDTH / 2,
+        minZ: NORTH_Z - CLOSURE_DEPTH,
+        maxZ: NORTH_Z,
+        enabled: true,
+      };
+      ctx.registry.addCollider(collider);
+      this.closures.set(letter, { mesh, collider });
+    }
+    this.applyClosures();
+    // No sign and no door until the corridors are known.
+    for (const letter of CORRIDORS) {
+      const sign = o.signs.get(letter);
+      const door = o.doorMeshes.get(letter);
+      if (sign) sign.visible = false;
+      if (door) door.visible = false;
+    }
+    this.writePlatePositions();
+  }
+
+  setMotion(m: { reducedMotion: boolean; flashMode: FlashMode }): void {
+    this.reducedMotion = m.reducedMotion;
+    this.flashMode = m.flashMode;
+    this.lastTick = Number.NaN;
+    this.paintStatic();
+  }
+
+  openArchways(open: boolean): void {
+    this.archOpen = open;
+    this.applyClosures();
+  }
+
+  setDoorLocked(letter: CorridorLetter, locked: boolean): void {
+    const door = this.o.doors.get(letter);
+    if (!door) return;
+    if (locked) door.lock();
+    else door.unlock();
+  }
+
+  buildCorridors(models: readonly CorridorModel[], target: Target): void {
+    this.used.clear();
+    for (const m of models) this.used.add(m.letter);
+    this.applyClosures();
+
+    for (const letter of CORRIDORS) {
+      const on = this.used.has(letter);
+      const sign = this.o.signs.get(letter);
+      const door = this.o.doorMeshes.get(letter);
+      if (sign) sign.visible = on;
+      if (door) door.visible = on;
+    }
+    this.buildLanterns(models);
+    this.drawAtlas(models, target);
+    this.writePlatePositions();
+  }
+
+  /** Frees the lantern mesh. The geometry, material, texture and plates are freed by the floor scope. */
+  dispose(): void {
+    const mesh = this.lanterns;
+    this.lanterns = null;
+    if (mesh) {
+      mesh.parent?.remove(mesh);
+      mesh.dispose();
+    }
+  }
+
+  /**
+   * The lantern nearest to (x, z) in the floor plan, or null when there is none. The returned object is reused
+   * by the next call, so read it before calling again.
+   */
+  nearest(x: number, z: number): NearestLantern | null {
+    let best = -1;
+    let bestD = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < this.lx.length; i++) {
+      const dx = (this.lx[i] as number) - x;
+      const dz = (this.lz[i] as number) - z;
+      const d = dx * dx + dz * dz;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) return null;
+    const out = this.nearestOut;
+    out.letter = this.lLetter[best] as CorridorLetter;
+    out.index = this.lIndex[best] as number;
+    out.distance = Math.sqrt(bestD);
+    return out;
+  }
+
+  /** Per frame, on the stop-motion clock. Does nothing unless the 12 FPS tick changed and a lantern moves. */
+  update(clockTime: number): void {
+    const mesh = this.lanterns;
+    if (!mesh || this.animated.length === 0 || this.reducedMotion) return;
+    const tick = tickOf(clockTime);
+    if (tick === this.lastTick) return;
+    this.lastTick = tick;
+    for (const i of this.animated) this.paint(mesh, i, tick);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
+  // ---- internals ----
+
+  private applyClosures(): void {
+    for (const letter of CORRIDORS) {
+      const c = this.closures.get(letter);
+      if (!c) continue;
+      const closed = !this.archOpen || !this.used.has(letter);
+      c.mesh.visible = closed;
+      c.collider.enabled = closed;
+    }
+  }
+
+  private buildLanterns(models: readonly CorridorModel[]): void {
+    const positions: Array<{ letter: CorridorLetter; index: number; p: readonly [number, number, number] }> = [];
+    this.states = [];
+    for (const m of models) {
+      const pts = corridorLayout(m.hops.length, m.letter);
+      pts.forEach((p, index) => {
+        positions.push({ letter: m.letter, index, p });
+        this.states.push((m.cards[index] as { state: LanternState }).state);
+      });
+    }
+    const total = positions.length;
+    if (!this.lanterns || total > this.capacity) {
+      const old = this.lanterns;
+      if (old) {
+        old.parent?.remove(old);
+        old.dispose();
+      }
+      this.capacity = Math.max(total, MIN_CAPACITY);
+      const mesh = new THREE.InstancedMesh(this.lanternGeo, this.lanternMat, this.capacity);
+      mesh.name = 'lanterns';
+      mesh.castShadow = false;
+      mesh.frustumCulled = false; // the instance set changes with the Target
+      const colors = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3);
+      colors.setUsage(THREE.DynamicDrawUsage); // re-uploaded on every 12 FPS tick
+      mesh.instanceColor = colors;
+      // Not tracked by the floor scope, which cannot release one object: `dispose()` of this class frees it.
+      this.o.scene.add(mesh);
+      this.lanterns = mesh;
+    }
+    const mesh = this.lanterns;
+    mesh.count = total;
+    const m4 = new THREE.Matrix4();
+    this.lx = [];
+    this.lz = [];
+    this.lLetter = [];
+    this.lIndex = [];
+    positions.forEach((e, i) => {
+      m4.makeTranslation(e.p[0], e.p[1], e.p[2]);
+      mesh.setMatrixAt(i, m4);
+      this.lx.push(e.p[0]);
+      this.lz.push(e.p[2]);
+      this.lLetter.push(e.letter);
+      this.lIndex.push(e.index);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    this.animated = this.states.map((s, i) => (s === 'flicker' || s === 'strobe' ? i : -1)).filter((i) => i >= 0);
+    this.lastTick = Number.NaN;
+    this.paintStatic();
+  }
+
+  /** Writes every lantern colour for the current tick 0 (or the static look under reduced motion). */
+  private paintStatic(): void {
+    const mesh = this.lanterns;
+    if (!mesh) return;
+    for (let i = 0; i < this.states.length; i++) this.paint(mesh, i, 0);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
+  private paint(mesh: THREE.InstancedMesh, i: number, tick: number): void {
+    const state = this.states[i] as LanternState;
+    const c = this.tmp;
+    switch (state) {
+      case 'steady':
+        c.copy(this.base.amber);
+        break;
+      case 'flicker': {
+        // Slow flicker: a new seeded factor every 3 ticks (4 times a second).
+        const f = this.reducedMotion ? LEVEL.flickerStatic : flickerFactor(Math.floor(tick / 3), i);
+        c.copy(this.base.amber).multiplyScalar(f);
+        break;
+      }
+      case 'strobe':
+        c.copy(this.base.red).multiplyScalar(this.reducedMotion ? 1 : strobeLevel(tick, this.flashMode));
+        break;
+      case 'dark':
+        c.copy(this.base.dark).multiplyScalar(LEVEL.dark);
+        break;
+    }
+    mesh.setColorAt(i, c);
+  }
+
+  // ---- plates (labels and door text) ----
+
+  private buildPlateGeometry(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    const quads = CORRIDORS.length * 2;
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(quads * 4 * 3), 3));
+    const normals = new Float32Array(quads * 4 * 3);
+    const uvs = new Float32Array(quads * 4 * 2);
+    const index: number[] = [];
+    for (let q = 0; q < quads; q++) {
+      const letterRow = Math.floor(q / 2);
+      const col = q % 2;
+      const u0 = (col * ATLAS.cellW) / ATLAS.width;
+      const u1 = u0 + ATLAS.cellW / ATLAS.width;
+      const vTop = 1 - (letterRow * ATLAS.cellH) / ATLAS_HEIGHT;
+      const vBottom = 1 - ((letterRow + 1) * ATLAS.cellH) / ATLAS_HEIGHT;
+      const uv = [u0, vBottom, u1, vBottom, u1, vTop, u0, vTop];
+      uvs.set(uv, q * 8);
+      for (let v = 0; v < 4; v++) normals.set([0, 0, 1], (q * 4 + v) * 3);
+      const b = q * 4;
+      index.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setIndex(index);
+    return g;
+  }
+
+  /** Quads of the unused corridors collapse to nothing, so no empty plate is drawn. */
+  private writePlatePositions(): void {
+    const pos = this.plateGeo.getAttribute('position') as THREE.BufferAttribute;
+    const arr = pos.array as Float32Array;
+    CORRIDORS.forEach((letter, row) => {
+      const on = this.used.has(letter);
+      const x = CORRIDOR_X[letter];
+      this.writeQuad(arr, row * 2, on, x, LABEL_Y, LABEL_Z);
+      this.writeQuad(arr, row * 2 + 1, on, x, DOOR_TEXT_Y, DOOR_TEXT_Z);
+    });
+    pos.needsUpdate = true;
+  }
+
+  private writeQuad(arr: Float32Array, q: number, on: boolean, cx: number, cy: number, z: number): void {
+    const hw = on ? PLATE.w / 2 : 0;
+    const hh = on ? PLATE.h / 2 : 0;
+    arr.set([cx - hw, cy - hh, z, cx + hw, cy - hh, z, cx + hw, cy + hh, z, cx - hw, cy + hh, z], q * 12);
+  }
+
+  private drawAtlas(models: readonly CorridorModel[], target: Target): void {
+    const g = this.g2d;
+    if (!g || !this.atlas) return;
+    g.clearRect(0, 0, ATLAS.width, ATLAS_HEIGHT);
+    const family = bodyFont();
+    CORRIDORS.forEach((letter, row) => {
+      const model = models.find((m) => m.letter === letter);
+      if (!model) return;
+      const y = row * ATLAS.cellH;
+      this.drawCell(g, 0, y, `${letter.toUpperCase()}: ${model.archway}`, family, 38);
+      this.drawCell(g, ATLAS.cellW, y, `TARGET ${target}`, family, 64);
+    });
+    this.atlas.needsUpdate = true;
+  }
+
+  private drawCell(g: CanvasRenderingContext2D, x: number, y: number, text: string, family: string, size: number): void {
+    const pad = 12;
+    g.fillStyle = '#' + PALETTE.bruisedPurple.toString(16).padStart(6, '0');
+    g.fillRect(x, y, ATLAS.cellW, ATLAS.cellH);
+    g.strokeStyle = '#' + PALETTE.amberCandle.toString(16).padStart(6, '0');
+    g.lineWidth = 4;
+    g.strokeRect(x + 3, y + 3, ATLAS.cellW - 6, ATLAS.cellH - 6);
+    g.fillStyle = '#' + PALETTE.bone.toString(16).padStart(6, '0');
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // Shrink until the wrapped text fits the cell. Two lines at most for a label.
+    let px = size;
+    let lines: string[] = [];
+    for (; px >= 18; px -= 2) {
+      g.font = `700 ${px}px ${family}`;
+      lines = wrap(g, text, ATLAS.cellW - 2 * pad);
+      if (lines.length * px * 1.15 <= ATLAS.cellH - 2 * pad) break;
+    }
+    const lineH = px * 1.15;
+    const top = y + ATLAS.cellH / 2 - ((lines.length - 1) * lineH) / 2;
+    lines.forEach((l, i) => g.fillText(l, x + ATLAS.cellW / 2, top + i * lineH));
+  }
+}
+
+function bodyFont(): string {
+  try {
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--fn-font-body').trim();
+    return v !== '' ? v : 'sans-serif';
+  } catch {
+    return 'sans-serif';
+  }
+}
+
+function wrap(g: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur === '' ? w : `${cur} ${w}`;
+    if (cur !== '' && g.measureText(next).width > maxWidth) {
+      lines.push(cur);
+      cur = w;
+    } else cur = next;
+  }
+  if (cur !== '') lines.push(cur);
+  return lines;
+}

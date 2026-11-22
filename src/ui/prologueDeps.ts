@@ -18,6 +18,8 @@ export interface PrologueDepsSources {
   prefersReducedMotion: () => boolean;
   /** Monotonic milliseconds. Default `performance.now`. */
   now?: () => number;
+  /** Starts the Floor 1 traceroute early. `src/ui/app.ts` wires it to `prefetchTraceroute` for the default Floor 1 target. Default: nothing. */
+  floor1Prefetch?: () => void;
 }
 
 /** Builds the ports of the Prologue. */
@@ -35,6 +37,7 @@ export function buildPrologueDeps(s: PrologueDepsSources): PrologueDeps {
     flashMode: () => lightFlashMode(s.settings()),
     reducedMotion: () => s.settings().reduceFlashing || s.prefersReducedMotion(),
     judgeTour: () => s.host().judgeTour,
+    floor1Prefetch: () => s.floor1Prefetch?.(),
     ui: new PrologueUi(s.overlay, s.doc),
     engine: {
       suspendInput: () => {

@@ -1,0 +1,340 @@
+{
+  "name": "globalping-traceroute-9-9-9-9",
+  "source": "https://api.globalping.io/v1/measurements/2dlXhqn8OK4K2qbDs00021Y5J",
+  "capturedAt": "2026-11-22T04:25:35.215Z",
+  "provenance": "CACHED_SNAPSHOT",
+  "raw": {
+    "id": "2dlXhqn8OK4K2qbDs00021Y5J",
+    "type": "traceroute",
+    "status": "finished",
+    "createdAt": "2026-11-22T04:25:30.009Z",
+    "updatedAt": "2026-11-22T04:25:34.766Z",
+    "target": "9.9.9.9",
+    "limit": 3,
+    "probesCount": 3,
+    "locations": [
+      {
+        "magic": "SG"
+      }
+    ],
+    "results": [
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 59253,
+          "longitude": 103.85,
+          "latitude": 1.29,
+          "network": "LeaseWeb",
+          "tags": [
+            "datacenter-network",
+            "u-kukuhpe"
+          ],
+          "resolvers": [
+            "private",
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to dns9.quad9.net (9.9.9.9), 20 hops max, 60 byte packets\n 1  _gateway (164.152.166.3)  0.825 ms  0.774 ms\n 2  be-2.br02.sin-01.sg.leaseweb.net (23.106.255.8)  0.766 ms  0.761 ms\n 3  be-1002.br02.sin-10.sg.leaseweb.net (23.106.255.200)  1.440 ms  1.466 ms\n 4  po-102.bb01.sin-10.leaseweb.net (31.31.38.124)  1.045 ms  1.062 ms\n 5  42.sgw.equinix.com (27.111.228.1)  1.416 ms  1.444 ms\n 6  dns9.quad9.net (9.9.9.9)  1.170 ms  1.188 ms",
+          "status": "finished",
+          "resolvedAddress": "9.9.9.9",
+          "resolvedHostname": "dns9.quad9.net",
+          "hops": [
+            {
+              "resolvedAddress": "164.152.166.3",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.825
+                },
+                {
+                  "rtt": 0.774
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "23.106.255.8",
+              "resolvedHostname": "be-2.br02.sin-01.sg.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 0.766
+                },
+                {
+                  "rtt": 0.761
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "23.106.255.200",
+              "resolvedHostname": "be-1002.br02.sin-10.sg.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 1.44
+                },
+                {
+                  "rtt": 1.466
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "31.31.38.124",
+              "resolvedHostname": "po-102.bb01.sin-10.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 1.045
+                },
+                {
+                  "rtt": 1.062
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "27.111.228.1",
+              "resolvedHostname": "42.sgw.equinix.com",
+              "timings": [
+                {
+                  "rtt": 1.416
+                },
+                {
+                  "rtt": 1.444
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "9.9.9.9",
+              "resolvedHostname": "dns9.quad9.net",
+              "timings": [
+                {
+                  "rtt": 1.17
+                },
+                {
+                  "rtt": 1.188
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 31898,
+          "longitude": 103.96,
+          "latitude": 1.38,
+          "network": "Oracle",
+          "tags": [
+            "oci-ap-singapore-1",
+            "oci",
+            "datacenter-network",
+            "u-sudo-Penguin-Lalala"
+          ],
+          "resolvers": [
+            "1.1.1.2",
+            "1.0.0.2",
+            "2606:4700:4700::1112",
+            "2606:4700:4700::1002"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to dns9.quad9.net (9.9.9.9), 20 hops max, 60 byte packets\n 1  _gateway (140.91.232.9)  0.272 ms  0.101 ms\n 2  31898.sgw.equinix.com (27.111.229.44)  1.051 ms  1.020 ms\n 3  49544.sgw.equinix.com (27.111.229.225)  1.464 ms  1.427 ms\n 4  hosted-by.i3d.net (213.179.200.5)  1.387 ms  1.355 ms\n 5  dns9.quad9.net (9.9.9.9)  1.390 ms  1.353 ms",
+          "status": "finished",
+          "resolvedAddress": "9.9.9.9",
+          "resolvedHostname": "dns9.quad9.net",
+          "hops": [
+            {
+              "resolvedAddress": "140.91.232.9",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.272
+                },
+                {
+                  "rtt": 0.101
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "27.111.229.44",
+              "resolvedHostname": "31898.sgw.equinix.com",
+              "timings": [
+                {
+                  "rtt": 1.051
+                },
+                {
+                  "rtt": 1.02
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "27.111.229.225",
+              "resolvedHostname": "49544.sgw.equinix.com",
+              "timings": [
+                {
+                  "rtt": 1.464
+                },
+                {
+                  "rtt": 1.427
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "213.179.200.5",
+              "resolvedHostname": "hosted-by.i3d.net",
+              "timings": [
+                {
+                  "rtt": 1.387
+                },
+                {
+                  "rtt": 1.355
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "9.9.9.9",
+              "resolvedHostname": "dns9.quad9.net",
+              "timings": [
+                {
+                  "rtt": 1.39
+                },
+                {
+                  "rtt": 1.353
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 8888,
+          "longitude": 103.85,
+          "latitude": 1.29,
+          "network": "xTom",
+          "tags": [
+            "datacenter-network",
+            "u-kukuhpe",
+            "u-kukuhpe:anna-kendrick"
+          ],
+          "resolvers": [
+            "private",
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to dns9.quad9.net (9.9.9.9), 20 hops max, 60 byte packets\n 1  _gateway (45.66.128.1)  20.737 ms  20.696 ms\n 2  185.248.87.202 (185.248.87.202)  9.370 ms  9.386 ms\n 3  185.248.87.206 (185.248.87.206)  2.776 ms  2.771 ms\n 4  r1.c1e19.sg1.xtom.sg (185.248.87.254)  0.320 ms  0.340 ms\n 5  c2.c1e19.sg1.xtom.sg (185.248.87.253)  5.560 ms  5.556 ms\n 6  xtom.sgix.sg (103.16.103.21)  0.594 ms  0.604 ms\n 7  woodynet.sgix.sg (103.16.102.42)  1.114 ms  1.172 ms\n 8  dns9.quad9.net (9.9.9.9)  0.821 ms *",
+          "status": "finished",
+          "resolvedAddress": "9.9.9.9",
+          "resolvedHostname": "dns9.quad9.net",
+          "hops": [
+            {
+              "resolvedAddress": "45.66.128.1",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 20.737
+                },
+                {
+                  "rtt": 20.696
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.202",
+              "resolvedHostname": "185.248.87.202",
+              "timings": [
+                {
+                  "rtt": 9.37
+                },
+                {
+                  "rtt": 9.386
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.206",
+              "resolvedHostname": "185.248.87.206",
+              "timings": [
+                {
+                  "rtt": 2.776
+                },
+                {
+                  "rtt": 2.771
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.254",
+              "resolvedHostname": "r1.c1e19.sg1.xtom.sg",
+              "timings": [
+                {
+                  "rtt": 0.32
+                },
+                {
+                  "rtt": 0.34
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.253",
+              "resolvedHostname": "c2.c1e19.sg1.xtom.sg",
+              "timings": [
+                {
+                  "rtt": 5.56
+                },
+                {
+                  "rtt": 5.556
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "103.16.103.21",
+              "resolvedHostname": "xtom.sgix.sg",
+              "timings": [
+                {
+                  "rtt": 0.594
+                },
+                {
+                  "rtt": 0.604
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "103.16.102.42",
+              "resolvedHostname": "woodynet.sgix.sg",
+              "timings": [
+                {
+                  "rtt": 1.114
+                },
+                {
+                  "rtt": 1.172
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "9.9.9.9",
+              "resolvedHostname": "dns9.quad9.net",
+              "timings": [
+                {
+                  "rtt": 0.821
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,422 @@
+{
+  "name": "globalping-traceroute-8-8-8-8",
+  "source": "https://api.globalping.io/v1/measurements/2NRsHmGP9pmO8oINl00021Y5J",
+  "capturedAt": "2026-11-22T04:25:29.592Z",
+  "provenance": "CACHED_SNAPSHOT",
+  "raw": {
+    "id": "2NRsHmGP9pmO8oINl00021Y5J",
+    "type": "traceroute",
+    "status": "finished",
+    "createdAt": "2026-11-22T04:25:28.448Z",
+    "updatedAt": "2026-11-22T04:25:29.487Z",
+    "target": "8.8.8.8",
+    "limit": 3,
+    "probesCount": 3,
+    "locations": [
+      {
+        "magic": "SG"
+      }
+    ],
+    "results": [
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 59253,
+          "longitude": 103.85,
+          "latitude": 1.29,
+          "network": "LeaseWeb",
+          "tags": [
+            "datacenter-network",
+            "u-klvnyong"
+          ],
+          "resolvers": [
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to dns.google (8.8.8.8), 20 hops max, 60 byte packets\n 1  _gateway (10.72.17.1)  0.065 ms  0.019 ms\n 2  142.91.99.252 (142.91.99.252)  0.536 ms  0.503 ms\n 3  23.106.52.44 (23.106.52.44)  13.137 ms  13.128 ms\n 4  ae-2.br01.sin-12.sg.leaseweb.net (23.106.48.4)  0.446 ms  0.699 ms\n 5  po-103.bb01.sin-10.leaseweb.net (31.31.39.72)  1.107 ms  1.123 ms\n 6  31.31.36.143 (31.31.36.143)  1.327 ms  1.331 ms\n 7  142.250.60.235 (142.250.60.235)  1.307 ms  1.298 ms\n 8  72.14.232.101 (72.14.232.101)  2.115 ms  2.132 ms\n 9  dns.google (8.8.8.8)  1.251 ms  1.255 ms",
+          "status": "finished",
+          "resolvedAddress": "8.8.8.8",
+          "resolvedHostname": "dns.google",
+          "hops": [
+            {
+              "resolvedAddress": "10.72.17.1",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.065
+                },
+                {
+                  "rtt": 0.019
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "142.91.99.252",
+              "resolvedHostname": "142.91.99.252",
+              "timings": [
+                {
+                  "rtt": 0.536
+                },
+                {
+                  "rtt": 0.503
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "23.106.52.44",
+              "resolvedHostname": "23.106.52.44",
+              "timings": [
+                {
+                  "rtt": 13.137
+                },
+                {
+                  "rtt": 13.128
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "23.106.48.4",
+              "resolvedHostname": "ae-2.br01.sin-12.sg.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 0.446
+                },
+                {
+                  "rtt": 0.699
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "31.31.39.72",
+              "resolvedHostname": "po-103.bb01.sin-10.leaseweb.net",
+              "timings": [
+                {
+                  "rtt": 1.107
+                },
+                {
+                  "rtt": 1.123
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "31.31.36.143",
+              "resolvedHostname": "31.31.36.143",
+              "timings": [
+                {
+                  "rtt": 1.327
+                },
+                {
+                  "rtt": 1.331
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "142.250.60.235",
+              "resolvedHostname": "142.250.60.235",
+              "timings": [
+                {
+                  "rtt": 1.307
+                },
+                {
+                  "rtt": 1.298
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "72.14.232.101",
+              "resolvedHostname": "72.14.232.101",
+              "timings": [
+                {
+                  "rtt": 2.115
+                },
+                {
+                  "rtt": 2.132
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "8.8.8.8",
+              "resolvedHostname": "dns.google",
+              "timings": [
+                {
+                  "rtt": 1.251
+                },
+                {
+                  "rtt": 1.255
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 8888,
+          "longitude": 103.85,
+          "latitude": 1.29,
+          "network": "xTom",
+          "tags": [
+            "datacenter-network"
+          ],
+          "resolvers": [
+            "1.1.1.1",
+            "1.0.0.1",
+            "2001:4860:4860::8888",
+            "2001:4860:4860::8844"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to dns.google (8.8.8.8), 20 hops max, 60 byte packets\n 1  _gateway (45.66.128.1)  82.650 ms  82.597 ms\n 2  185.248.87.202 (185.248.87.202)  4.705 ms  4.727 ms\n 3  185.248.87.206 (185.248.87.206)  1.129 ms  1.198 ms\n 4  r1.c1e19.sg1.xtom.sg (185.248.87.254)  0.664 ms  0.690 ms\n 5  c2.c1e19.sg1.xtom.sg (185.248.87.253)  4.674 ms  4.697 ms\n 6  xtom.sgix.sg (103.16.103.21)  0.693 ms  0.705 ms\n 7  103.16.102.17 (103.16.102.17)  1.505 ms  1.522 ms\n 8  142.251.207.184 (142.251.207.184)  1.016 ms  1.044 ms\n 9  172.253.70.45 (172.253.70.45)  2.618 ms  2.631 ms\n10  72.14.232.107 (72.14.232.107)  1.755 ms  1.778 ms\n11  dns.google (8.8.8.8)  0.567 ms  0.561 ms",
+          "status": "finished",
+          "resolvedAddress": "8.8.8.8",
+          "resolvedHostname": "dns.google",
+          "hops": [
+            {
+              "resolvedAddress": "45.66.128.1",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 82.65
+                },
+                {
+                  "rtt": 82.597
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.202",
+              "resolvedHostname": "185.248.87.202",
+              "timings": [
+                {
+                  "rtt": 4.705
+                },
+                {
+                  "rtt": 4.727
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.206",
+              "resolvedHostname": "185.248.87.206",
+              "timings": [
+                {
+                  "rtt": 1.129
+                },
+                {
+                  "rtt": 1.198
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.254",
+              "resolvedHostname": "r1.c1e19.sg1.xtom.sg",
+              "timings": [
+                {
+                  "rtt": 0.664
+                },
+                {
+                  "rtt": 0.69
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "185.248.87.253",
+              "resolvedHostname": "c2.c1e19.sg1.xtom.sg",
+              "timings": [
+                {
+                  "rtt": 4.674
+                },
+                {
+                  "rtt": 4.697
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "103.16.103.21",
+              "resolvedHostname": "xtom.sgix.sg",
+              "timings": [
+                {
+                  "rtt": 0.693
+                },
+                {
+                  "rtt": 0.705
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "103.16.102.17",
+              "resolvedHostname": "103.16.102.17",
+              "timings": [
+                {
+                  "rtt": 1.505
+                },
+                {
+                  "rtt": 1.522
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "142.251.207.184",
+              "resolvedHostname": "142.251.207.184",
+              "timings": [
+                {
+                  "rtt": 1.016
+                },
+                {
+                  "rtt": 1.044
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "172.253.70.45",
+              "resolvedHostname": "172.253.70.45",
+              "timings": [
+                {
+                  "rtt": 2.618
+                },
+                {
+                  "rtt": 2.631
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "72.14.232.107",
+              "resolvedHostname": "72.14.232.107",
+              "timings": [
+                {
+                  "rtt": 1.755
+                },
+                {
+                  "rtt": 1.778
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "8.8.8.8",
+              "resolvedHostname": "dns.google",
+              "timings": [
+                {
+                  "rtt": 0.567
+                },
+                {
+                  "rtt": 0.561
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "South-eastern Asia",
+          "country": "SG",
+          "state": null,
+          "city": "Singapore",
+          "asn": 31898,
+          "longitude": 103.96,
+          "latitude": 1.38,
+          "network": "Oracle",
+          "tags": [
+            "oci-ap-singapore-1",
+            "oci",
+            "datacenter-network"
+          ],
+          "resolvers": [
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to dns.google (8.8.8.8), 20 hops max, 60 byte packets\n 1  _gateway (140.91.232.50)  0.166 ms  0.122 ms\n 2  142.250.174.167 (142.250.174.167)  1.001 ms  0.990 ms\n 3  142.250.174.166 (142.250.174.166)  0.774 ms  0.790 ms\n 4  216.239.43.181 (216.239.43.181)  2.414 ms  2.412 ms\n 5  142.251.52.49 (142.251.52.49)  1.187 ms  1.229 ms\n 6  dns.google (8.8.8.8)  1.068 ms  1.059 ms",
+          "status": "finished",
+          "resolvedAddress": "8.8.8.8",
+          "resolvedHostname": "dns.google",
+          "hops": [
+            {
+              "resolvedAddress": "140.91.232.50",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.166
+                },
+                {
+                  "rtt": 0.122
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "142.250.174.167",
+              "resolvedHostname": "142.250.174.167",
+              "timings": [
+                {
+                  "rtt": 1.001
+                },
+                {
+                  "rtt": 0.99
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "142.250.174.166",
+              "resolvedHostname": "142.250.174.166",
+              "timings": [
+                {
+                  "rtt": 0.774
+                },
+                {
+                  "rtt": 0.79
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "216.239.43.181",
+              "resolvedHostname": "216.239.43.181",
+              "timings": [
+                {
+                  "rtt": 2.414
+                },
+                {
+                  "rtt": 2.412
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "142.251.52.49",
+              "resolvedHostname": "142.251.52.49",
+              "timings": [
+                {
+                  "rtt": 1.187
+                },
+                {
+                  "rtt": 1.229
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "8.8.8.8",
+              "resolvedHostname": "dns.google",
+              "timings": [
+                {
+                  "rtt": 1.068
+                },
+                {
+                  "rtt": 1.059
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

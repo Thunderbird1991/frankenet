@@ -21,6 +21,7 @@
     "audit:submit": "node scripts/audit-submission.mjs",
     "ghosts:capture": "node scripts/capture-ghosts.mjs",
     "fixtures:capture": "node scripts/capture-fixtures.mjs",
+    "traceroute:capture": "npx tsx scripts/capture-traceroute-snapshots.ts",
     "invalid:capture": "npx tsx scripts/capture-invalid.ts",
     "mcp:build": "esbuild mcp-server/src/index.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=mcp-server/dist/index.js",
     "mcp:start": "node mcp-server/dist/index.js"

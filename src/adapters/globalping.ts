@@ -488,6 +488,47 @@ export function getTraceroute(
   return start(q, opts, ctx);
 }
 
+/**
+ * Only the bundled snapshot of a target: no network, no local cache. Used when a live request took too long
+ * (Floor 1 Judge Tour). Provenance is CACHED_SNAPSHOT with the snapshot's own `source` and `capturedAt`.
+ * Hops are enriched like on every other path. `ok: false` (`unavailable`) when no matching snapshot exists.
+ */
+export async function getBundledTraceroute(
+  q: TracerouteQuery,
+  opts: CommonOptions = {},
+  ctx?: AdapterContext,
+): Promise<TelemetryResult<TracerouteMeasurement>> {
+  const target = normalizeTracerouteTarget(q.target);
+  if (!target.ok) return { ok: false, error: target.error, attempts: [] };
+  const context = ctx ?? (defaultContext ??= createDefaultContext());
+  const name = `globalping-traceroute-${target.value.replace(/[^0-9a-zA-Z]+/g, '-')}`;
+  const miss = (message: string, outcome: 'miss' | 'error'): TelemetryResult<TracerouteMeasurement> => {
+    const error = adapterError('unavailable', message);
+    return { ok: false, error, attempts: [{ step: 'bundled', outcome, error }] };
+  };
+  let file: Awaited<ReturnType<AdapterContext['bundled']['find']>>;
+  try {
+    file = await context.bundled.find(name);
+  } catch {
+    return miss(`Bundled snapshot ${name} could not be read`, 'error');
+  }
+  if (file === null || file.provenance !== 'CACHED_SNAPSHOT') return miss(`No bundled snapshot named ${name}`, 'miss');
+  const m = parseTraceroute(file.raw);
+  if (!m.ok) return miss(`Bundled snapshot ${name} is not a traceroute`, 'error');
+  if (m.value.target.toLowerCase() !== target.value) return miss(`Bundled snapshot ${name} is for another target`, 'error');
+  let value = m.value;
+  try {
+    value = await enrich(m.value, opts, context);
+  } catch {
+    value = m.value;
+  }
+  return {
+    ok: true,
+    attempts: [{ step: 'bundled', outcome: 'hit' }],
+    telemetry: { value, provenance: { badge: 'CACHED_SNAPSHOT', source: file.source, capturedAt: file.capturedAt } },
+  };
+}
+
 /** Starts a traceroute early. A `getTraceroute` with the same query joins it while it is in flight. */
 export function prefetchTraceroute(q: TracerouteQuery, opts: CommonOptions = {}, ctx?: AdapterContext): void {
   void start(q, opts, ctx);

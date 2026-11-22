@@ -399,3 +399,32 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   .fn-prologue-slot[data-flash] { animation: none; }
 }
 .fn-reduce-flashing .fn-prologue-slot[data-flash="red"] { animation: none; }
+
+/* ---- Floor 1 (Routing Labyrinth) HUD. Body font, every state also has text or an icon. ---- */
+.fn-floor1-hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--fn-font-body); color: var(--fn-bone); }
+.fn-floor1-hud [hidden] { display: none; }
+.fn-floor1-badge { position: absolute; top: 1rem; left: 1rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+.fn-floor1-captured, .fn-floor1-notice, .fn-floor1-loading {
+  box-sizing: border-box; padding: 0.3rem 0.7rem; background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px; font-size: 1rem;
+}
+.fn-floor1-notice { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); max-width: min(92vw, 40rem); border-color: var(--fn-amber); }
+.fn-floor1-loading { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); font-size: 1.4rem; border-color: var(--fn-amber); }
+.fn-floor1-choice { position: absolute; top: 1rem; right: 1rem; display: flex; gap: 0.5rem; pointer-events: auto; }
+.fn-floor1-choice-btn {
+  padding: 0.4rem 0.9rem; background: var(--fn-charcoal); color: var(--fn-bone); font: 700 1.1rem var(--fn-font-body);
+  border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px;
+}
+.fn-floor1-choice-btn[data-selected="true"] { border-color: var(--fn-amber); color: var(--fn-amber); }
+.fn-floor1-choice-btn[data-selected="true"]::before { content: "\2713\00a0"; }
+.fn-floor1-choice-btn:disabled { opacity: 0.6; }
+.fn-floor1-choice-btn:focus-visible { outline: 3px solid var(--fn-amber); outline-offset: 4px; }
+.fn-floor1-card {
+  position: absolute; left: 50%; bottom: 5.5rem; transform: translateX(-50%); min-width: 16rem; box-sizing: border-box; padding: 0.6rem 1rem;
+  background: var(--fn-charcoal); color: var(--fn-bone); border: 3px solid var(--fn-amber); border-radius: 14px 18px 12px 16px; font-size: 1.1rem;
+}
+.fn-floor1-card-head { display: flex; align-items: center; gap: 0.5rem; color: var(--fn-amber); font-size: 1.25rem; }
+.fn-floor1-state-icon { display: inline-flex; }
+.fn-floor1-card-rows { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.8rem; margin: 0.4rem 0 0; }
+.fn-floor1-card-rows dt { font-weight: 700; }
+.fn-floor1-card-rows dd { margin: 0; word-break: break-word; }
