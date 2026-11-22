@@ -15,12 +15,18 @@ export class ClaySwitch {
     label: string,
     initial: boolean,
     private readonly onToggle: (next: boolean) => void,
+    image?: string,
+    hooks: { onHover?(): void; onPress?(): void } = {},
   ) {
     this.checked = initial;
-    this.button = new ClayButton({ label, onActivate: () => this.onToggle(!this.checked) }, doc);
+    this.button = new ClayButton(
+      { label, ...(image ? { image } : {}), ...hooks, onActivate: () => this.onToggle(!this.checked) },
+      doc,
+    );
     const el = this.button.element;
     el.setAttribute('role', 'switch');
     el.classList.add('fn-switch');
+    if (image) el.classList.add('fn-switch--sign');
     this.stateText = doc.createElement('span');
     this.stateText.className = 'fn-switch-state';
     this.stateText.setAttribute('aria-hidden', 'true'); // aria-checked carries the state

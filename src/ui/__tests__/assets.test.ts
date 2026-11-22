@@ -60,9 +60,15 @@ describe('asset paths', () => {
 
   it('every listed asset exists in public/assets, except the optional plate image', () => {
     const urls = [
-      ...Object.values(ASSETS.buttons.start),
-      ...Object.values(ASSETS.buttons.possessed),
-      ...Object.values(ASSETS.buttons.quit),
+      ...Object.values(ASSETS.buttons),
+      ASSETS.logo,
+      ASSETS.judgeTourSign,
+      ...Object.values(ASSETS.badges),
+      ASSETS.video.bootReveal.webm,
+      ASSETS.video.bootReveal.mp4,
+      ASSETS.video.titleStorm.webm,
+      ASSETS.video.titleStorm.mp4,
+      ASSETS.video.titlePoster,
       ASSETS.cursor,
       ASSETS.backdrops.title.narrow,
       ASSETS.backdrops.title.wide,
@@ -72,24 +78,26 @@ describe('asset paths', () => {
     for (const u of urls) expect(existsSync(publicPath(u)), u).toBe(true);
   });
 
-  it('the boot list has the loading backdrop first, 9 button files and the cursor', () => {
+  it('the boot list has the poster first, then the loading backdrop, the logo, 3 buttons, the sign, 3 badges and the cursor', () => {
     const list = bootAssetList(1280);
-    expect(list[0]).toBe(ASSETS.backdrops.loading.narrow);
-    expect(list.length).toBe(1 + 1 + 9 + 1);
+    expect(list[0]).toBe(ASSETS.video.titlePoster);
+    expect(list[1]).toBe(ASSETS.backdrops.loading.narrow);
+    expect(list.length).toBe(1 + 1 + 1 + 3 + 1 + 3 + 1);
     expect(list.at(-1)).toBe(ASSETS.cursor);
     expect(new Set(list).size).toBe(list.length);
   });
 
-  it('each title button has three distinct files', () => {
-    for (const set of Object.values(ASSETS.buttons)) {
-      expect(new Set([set.idle, set.hover, set.pressed]).size).toBe(3);
-    }
+  it('each title button is one webp image, and no hover or pressed file is referenced', () => {
+    for (const src of Object.values(ASSETS.buttons)) expect(src).toMatch(/\/btn-[a-z]+\.webp$/);
+    expect(new Set(Object.values(ASSETS.buttons)).size).toBe(3);
+    const all = JSON.stringify(ASSETS);
+    expect(all).not.toMatch(/-hover|-pressed/);
   });
 
-  it('the cursor css uses the fingertip hotspot 8 1', () => {
-    expect(UI_CONFIG.cursor.hotspotX).toBe(8);
+  it('the cursor css uses the fingertip hotspot measured from the 64 px file (3, 1)', () => {
+    expect(UI_CONFIG.cursor.hotspotX).toBe(3);
     expect(UI_CONFIG.cursor.hotspotY).toBe(1);
-    expect(cursorCss()).toBe('url(/assets/ui/cursor-hand.png) 8 1, auto');
+    expect(cursorCss()).toBe('url(/assets/ui/cursor-hand.png) 3 1, auto');
   });
 });
 

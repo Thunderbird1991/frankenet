@@ -1,5 +1,3 @@
-import type { ButtonImages } from './assets';
-
 export type Visual = 'idle' | 'hover' | 'pressed' | 'disabled';
 
 export interface ButtonState {
@@ -68,16 +66,4 @@ export function visualOf(s: ButtonState): Visual {
   if ((s.pointerDown && s.hover) || s.keyDown) return 'pressed';
   if (s.hover || s.focusVisible) return 'hover';
   return 'idle';
-}
-
-/** The image for a visual. Disabled shows the idle image, CSS desaturates it. */
-export function buttonImage(set: ButtonImages, v: Visual): string {
-  switch (v) {
-    case 'hover':
-      return set.hover;
-    case 'pressed':
-      return set.pressed;
-    default:
-      return set.idle;
-  }
 }

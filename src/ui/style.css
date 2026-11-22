@@ -1,3 +1,26 @@
+/* ---- Fonts (self hosted through Fontsource, loaded in src/main.ts) ---- */
+:root {
+  --font-horror: 'Creepster', cursive;
+  --font-clay: 'Chewy', cursive;
+  --font-body: 'Inter', system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+}
+
+/* Clay text: any font looks like rolled clay. The #clay-lumpy filter is in index.html. */
+.clay-text {
+  font-family: var(--font-clay);
+  color: #f08a24;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 -1px 0 #ffc184,
+    0 1px 0 #d96f1c,
+    0 2px 0 #b85a14,
+    0 3px 0 #8f440e,
+    0 5px 10px rgba(0, 0, 0, 0.6);
+  filter: url(#clay-lumpy);
+}
+.clay-text--horror { font-family: var(--font-horror); }
+
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 #stage { display: block; width: 100%; height: 100%; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
@@ -17,30 +40,42 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   -webkit-tap-highlight-color: transparent;
 }
 .fn-btn img { display: block; width: 100%; height: auto; pointer-events: none; user-select: none; -webkit-user-drag: none; }
-.fn-btn[data-visual="hover"] { transform: scale(var(--fn-hover-scale, 1.04)); }
-/* The pressed PNG already carries the 5% squash, so there is no extra scale. */
-.fn-btn[data-visual="pressed"] { transform: none; }
-.fn-btn[data-visual="disabled"] { filter: grayscale(1) brightness(0.7); cursor: not-allowed; }
-.fn-btn:focus { outline: none; }
-.fn-btn:focus-visible { outline: 3px solid var(--fn-amber); outline-offset: 4px; border-radius: 12px; }
 
-/* Plate button: drawn with CSS, or with btn-plate-blank.png when that file exists. */
+/* States are CSS only (one image per button). data-visual is set from the pure state in button.ts. */
+.fn-btn[data-visual="hover"] { filter: brightness(1.15); transform: scale(var(--fn-hover-scale, 1.04)); }
+.fn-btn[data-visual="pressed"] { filter: brightness(1.15); transform: scaleY(0.95); transform-origin: 50% 100%; }
+.fn-btn[data-visual="disabled"] { filter: grayscale(1) saturate(0.2) brightness(0.7); cursor: not-allowed; }
+/* No square browser outline. Keyboard users get a soft rounded orange glow. */
+.fn-btn:focus { outline: none; }
+.fn-btn:focus-visible {
+  outline: none; border-radius: 22px;
+  box-shadow: 0 0 0 3px rgba(232, 163, 61, 0.55), 0 0 18px 6px rgba(232, 163, 61, 0.4);
+}
+
+/* Plate button (reusable, for dynamic labels): Chewy clay text on a CSS plate, or on btn-plate-blank.png
+   as a border-image when that file exists (the rounded ends keep their size, the middle stretches). */
 .fn-btn.fn-plate {
   width: auto; min-width: 9rem; padding: 0.7rem 1.6rem;
   background-color: var(--fn-charcoal); background-size: 100% 100%; background-repeat: no-repeat;
   border: 3px solid var(--fn-amber); border-radius: 14px 18px 12px 16px;
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.55);
 }
+.fn-btn.fn-plate.fn-plate--image {
+  /* 90 = pixels from the trimmed png edge to the end of the rounded corner. Measure after trimming and adjust. */
+  border: 28px solid transparent; border-image: var(--fn-plate-url) 90 fill / 28px stretch;
+  background: none; box-shadow: none; padding: 0.1rem 1rem;
+}
 .fn-plate-label {
-  font-family: var(--fn-font-display); font-size: 1.2rem; letter-spacing: 0.06em; color: var(--fn-amber);
+  font-family: var(--font-clay); font-size: 1.3rem; letter-spacing: 0.04em; color: #f08a24;
+  text-shadow: 0 -1px 0 #ffc184, 0 1px 0 #d96f1c, 0 2px 0 #b85a14, 0 3px 0 #8f440e, 0 4px 8px rgba(0, 0, 0, 0.6);
 }
 .fn-btn.fn-plate[data-visual="hover"] { border-color: var(--fn-bone); }
-.fn-btn.fn-plate[data-visual="hover"] .fn-plate-label { color: var(--fn-bone); }
-.fn-btn.fn-plate[data-visual="pressed"] { transform: translateY(3px) scale(0.95); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55); }
+.fn-btn.fn-plate[data-visual="pressed"] { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55); }
 .fn-btn.fn-plate[data-visual="disabled"] { border-style: dashed; }
+.fn-btn.fn-plate:focus-visible { border-radius: 18px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fn-btn[data-visual="hover"] { transform: none; }
+  .fn-btn[data-visual="hover"], .fn-btn[data-visual="pressed"] { transform: none; }
 }
 
 /* ---- Clay smear (the stop-motion wipe between screens) ---- */
@@ -107,6 +142,21 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 @keyframes fn-dot { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-0.35rem); } }
 @media (prefers-reduced-motion: reduce) { .fn-dots span { animation: none; } }
 
+/* ---- Boot screen: pure black, the reveal video centred, then "Click to enter" ---- */
+.fn-boot { background: #000; display: flex; align-items: center; justify-content: center; cursor: var(--fn-cursor, pointer); }
+.fn-boot-video { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: #000; }
+.fn-boot-video[hidden] { display: none; }
+.fn-boot-prompt {
+  position: absolute; left: 0; right: 0; bottom: 10%; margin: 0; text-align: center;
+  font-family: var(--font-clay); font-size: clamp(1.4rem, 3vw, 2.2rem); letter-spacing: 0.05em; color: var(--fn-bone);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); opacity: 0; pointer-events: none;
+}
+.fn-boot-prompt.is-visible { opacity: 1; transition: opacity 1.2s ease-in; animation: fn-boot-pulse 3s steps(12, end) infinite 1.2s; }
+@keyframes fn-boot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .fn-boot-prompt.is-visible { transition: none; animation: none; }
+}
+
 /* ---- Title screen ---- */
 /* The zoom is stepped at 12 FPS (stop motion). Values come from UI_CONFIG through custom properties. */
 .fn-zoom img { transform-origin: 50% 50%; animation: fn-zoom var(--fn-zoom-seconds, 30s) steps(var(--fn-zoom-steps, 360), end) forwards; }
@@ -116,17 +166,96 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .fn-zoom img { animation: none; } }
 
-.fn-menu {
-  position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 1.1rem;
-  width: min(90vw, 480px);
+/* Backdrop: poster under the storm video. Both fill the screen. */
+.fn-title-backdrop video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: transparent; }
+.fn-title-backdrop video[hidden] { display: none; }
+.fn-title-poster { background: var(--fn-charcoal); }
+/* Dark left side vignette, so the logo and menu always read. */
+.fn-title-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.6) 22%, rgba(0, 0, 0, 0.25) 42%, rgba(0, 0, 0, 0) 60%);
 }
-.fn-menu .fn-btn { margin-inline: auto; }
-.fn-menu .fn-btn.fn-plate { width: auto; }
-.fn-title-badge { position: absolute; top: 1rem; right: 1rem; }
-.fn-title-settings { position: absolute; left: 1rem; bottom: 1rem; }
+
+/* Title layout v3 ("gate"): one 16:9 stage that scales like background-size: cover. Everything inside is
+   placed in % of the stage (cqw/cqh are 1% of the stage), so the UI stays aligned with the backdrop. */
+/* No transform and no containment here: the menu column below is position: fixed and must stay tied to the viewport. */
+html, body, .fn-title { overflow: hidden; height: 100vh; }
+.fn-title-stage {
+  --stage-w: max(100vw, calc(100vh * 16 / 9)); --stage-h: max(100vh, calc(100vw * 9 / 16));
+  position: absolute; width: var(--stage-w); height: var(--stage-h);
+  left: calc((100vw - var(--stage-w)) / 2); top: calc((100vh - var(--stage-h)) / 2);
+}
+/* Logo, tagline and the three buttons: a column fixed to the viewport, vertically centred, sized by the smaller of vw and vh. */
+.fn-title-left {
+  position: fixed; left: 6vw; top: 50%; transform: translateY(-50%); max-height: 96vh; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: 1.6vh;
+}
+.fn-title-logo { display: block; width: min(30vw, 46vh); max-height: 30vh; object-fit: contain; height: auto; user-select: none; -webkit-user-drag: none; }
+.fn-title-logo-text { margin: 0; font-size: min(5vw, 9vh); text-align: center; }
+.fn-tagline {
+  margin: 0; text-align: center; font-family: var(--font-clay); font-size: min(1.3vw, 2.2vh);
+  letter-spacing: 0.05em; color: var(--fn-bone); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+.fn-menu { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
+.fn-menu .fn-btn { width: min(17vw, 26vh); max-height: 16vh; height: auto; }
+.fn-menu .fn-btn img { max-height: 16vh; object-fit: contain; }
+/* Judge Tour sign hangs on the mansion gate: centre at left 77%, top 76%, width 13%, rotated -3deg.
+   Kept higher than the gate itself because the cover stage crops the bottom on wide, short windows. */
+.fn-judge-row {
+  position: absolute; left: 77%; top: 76%; width: 13%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center;
+}
+.fn-judge-row .fn-switch { width: 100%; }
+.fn-switch--sign { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.fn-switch--sign img { width: 100%; min-width: 0; transform: rotate(-3deg); transition: transform 0.25s ease-out; }
+.fn-switch--sign:hover img, .fn-switch--sign:focus-visible img { transform: rotate(0deg); }
+.fn-switch--sign .fn-switch-state {
+  flex: 0 0 auto; min-height: 44px; min-width: 80px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-clay); font-size: 18px; background: #1c1a1f; border: 2px solid #f08a24; border-radius: 12px;
+}
+
+/* Data badge: viewport top-right, 24px margin. */
+.fn-title-badge { position: absolute; top: 24px; right: 24px; }
+.fn-title-badge-wrap { display: flex; justify-content: flex-end; }
+.fn-title-badge-wrap .fn-badge[hidden], .fn-badge-img[hidden] { display: none; }
+.fn-badge-img { display: block; width: clamp(56px, 4.5vw, 80px); height: auto; user-select: none; -webkit-user-drag: none; }
+/* Settings: viewport bottom-left, 24px margin, 48px round charcoal clay button with a gear. */
+.fn-title-settings { position: absolute; left: 24px; bottom: 24px; }
+.fn-title-settings .fn-btn.fn-plate {
+  width: 48px; height: 48px; min-width: 0; padding: 0; border-radius: 50%; background-color: #1c1a1f;
+  display: flex; align-items: center; justify-content: center;
+}
+.fn-title-settings .fn-plate-label { display: none; }
+.fn-title-settings .fn-gear { width: 28px; height: 28px; display: block; }
+
+/* Button behavior (title only): focus ring only from the keyboard, as a drop-shadow glow. */
+.fn-title .fn-btn:focus-visible { box-shadow: none; filter: drop-shadow(0 0 10px rgba(240, 138, 36, 0.9)); }
+.fn-title .fn-btn[data-visual="hover"]:focus-visible { filter: brightness(1.15) drop-shadow(0 0 10px rgba(240, 138, 36, 0.9)); }
+.fn-title .fn-btn[data-visual="disabled"]:focus-visible { filter: grayscale(1) saturate(0.2) brightness(0.7) drop-shadow(0 0 10px rgba(240, 138, 36, 0.9)); }
+.fn-title .fn-btn:not(:focus-visible) { outline: none; }
+.fn-title .fn-btn[data-visual="pressed"] { transform: scaleY(0.95); }
+@media (prefers-reduced-motion: reduce) {
+  .fn-title .fn-btn[data-visual="hover"], .fn-title .fn-btn[data-visual="pressed"] { transform: none; }
+  .fn-switch--sign img { transition: none; }
+}
+
+/* Under 900px wide or portrait: drop the stage and stack everything centred in one column. */
+@media (max-width: 900px), (orientation: portrait) {
+  .fn-title-stage {
+    position: absolute; inset: 0; width: auto; height: auto;
+    display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 1.5rem 1rem 5rem; overflow-y: auto;
+  }
+  .fn-title-left { position: static; transform: none; max-height: none; width: min(90vw, 420px); gap: 0.8rem; }
+  .fn-title-logo { width: min(70vw, 320px); max-height: none; }
+  .fn-menu .fn-btn { max-height: none; }
+  .fn-title-logo-text { font-size: clamp(2.4rem, 10vw, 4rem); }
+  .fn-tagline { font-size: clamp(1rem, 4vw, 1.35rem); }
+  .fn-menu { width: 100%; gap: 0.7rem; }
+  .fn-menu .fn-btn { width: min(80vw, 340px); }
+  .fn-judge-row { position: static; transform: none; width: min(50vw, 220px); }
+}
 .fn-notice {
-  position: absolute; left: 50%; bottom: calc(8% + 0.25rem); transform: translate(-50%, 100%);
+  position: absolute; left: clamp(1rem, 4vw, 4rem); bottom: 4.5rem; transform: none;
   margin: 0; padding: 0.5rem 1rem; max-width: 90vw; text-align: center;
   background: var(--fn-charcoal); color: var(--fn-bone); border: 2px solid var(--fn-blood); border-radius: 10px;
 }

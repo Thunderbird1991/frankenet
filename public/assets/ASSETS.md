@@ -5,28 +5,34 @@ Prepared from the original clay renders. Backgrounds removed, buttons split, sta
 ## ui/
 | File | Size | Use |
 |---|---|---|
-| btn-start.png, -hover, -pressed | 941 x 287 | Title: START EXORCISM |
-| btn-possessed.png, -hover, -pressed | 994 x 203 | Title: IS YOUR NETWORK POSSESSED? |
-| btn-quit.png, -hover, -pressed | 336 x 158 | Title: QUIT |
-| cursor-hand.png | 64 x 64 | Menu cursor. CSS hotspot: x 8, y 1 (fingertip) |
-| cursor-hand-large.png | full size | Source for a bigger cursor or HUD art |
+| btn-start.webp | | Title: START EXORCISM |
+| btn-possessed.webp | | Title: IS YOUR NETWORK POSSESSED? |
+| btn-quit.webp | | Title: QUIT |
+| sign-frankenet.webp | | Title logo (static) |
+| sign-judge-tour.webp | | Title: 90 SECOND JUDGE TOUR, with the ON/OFF toggle beside it |
+| badge-live.webp, badge-cached.webp, badge-ghost.webp | | Title data badge, by data mode |
+| cursor-hand.png | 64 x 64 | Menu cursor. CSS hotspot: x 3, y 1 (fingertip, measured from the alpha channel) |
+| cursor-hand-large.png | 256 x 256 | Larger cursor source. Hotspot would be x 12, y 4. Not used yet |
 
-States: hover = brighter and more saturated; pressed = darker and squashed 5% on the same baseline.
-Display buttons scaled down with CSS (for example max-width 420px for Start). Keep aspect ratio.
+Hover, pressed and disabled are CSS only (brightness 1.15 and scale 1.04, scaleY 0.95, desaturated). There are no -hover or -pressed files.
+All three menu buttons render at the same width with height auto.
 
 ## bg/
 | File | Use |
 |---|---|
-| title-mansion-1920.jpg / -1280.jpg | Title screen backdrop (cables running to the gate) |
+| boot-reveal.webm / .mp4 | Boot screen reveal, plays once on the first visit |
+| boot-heartbeat.webm / .mp4 | Optional. Loops after the reveal while loading, only if the file exists |
+| title-storm-loop.webm / .mp4 | Title backdrop loop |
+| title-storm-poster.jpg | Title poster: shown when reduce flashing is on or the video fails |
+| title-mansion-1920.jpg / -1280.jpg | Still backdrop (also used by the Finale dawn) |
 | loading-mansion-1920.jpg / -1280.jpg | Loading screen and intro first shot (rainbow sign) |
 
 Use the 1280 version on screens narrower than 1400 px.
 
 ## Fonts
 
-No web font is bundled yet. Both roles use system font stacks (see `src/ui/theme.ts`):
-display (titles, button labels) is Georgia or a serif, body (readable text, numbers, badges) is the system sans-serif, mono is the system monospace. The display font is never used for telemetry numbers, IPs or ASNs.
-If a web font is added, record its name and licence here first, and only bundle fonts whose licence allows embedding.
+Self hosted through Fontsource, loaded once in `src/main.ts`. CSS variables: `--font-horror` Creepster (SIL OFL), `--font-clay` Chewy (Apache 2.0), `--font-body` Inter (SIL OFL), `--font-mono` JetBrains Mono (SIL OFL).
+The boot and title screens use these. Other screens still use the system stacks in `src/ui/theme.ts` until their polish pass. Never use a display font for telemetry numbers, IPs or ASNs.
 
 ## Picked up automatically when added
 

@@ -1,33 +1,29 @@
 import { UI_CONFIG } from './config';
 
-export interface ButtonImages {
-  idle: string;
-  hover: string;
-  pressed: string;
-}
-
-/** Asset paths, from public/assets/ASSETS.md. */
+/** Asset paths, from public/assets/ASSETS.md. Hover, pressed and disabled are CSS only: one image per button. */
 export const ASSETS = Object.freeze({
   buttons: {
-    start: {
-      idle: '/assets/ui/btn-start.png',
-      hover: '/assets/ui/btn-start-hover.png',
-      pressed: '/assets/ui/btn-start-pressed.png',
-    },
-    possessed: {
-      idle: '/assets/ui/btn-possessed.png',
-      hover: '/assets/ui/btn-possessed-hover.png',
-      pressed: '/assets/ui/btn-possessed-pressed.png',
-    },
-    quit: {
-      idle: '/assets/ui/btn-quit.png',
-      hover: '/assets/ui/btn-quit-hover.png',
-      pressed: '/assets/ui/btn-quit-pressed.png',
-    },
+    start: '/assets/ui/btn-start.webp',
+    possessed: '/assets/ui/btn-possessed.webp',
+    quit: '/assets/ui/btn-quit.webp',
   },
-  /** Optional. Not in the repo yet. When it loads, plate buttons use it, otherwise CSS draws the plate. */
+  logo: '/assets/ui/sign-frankenet.webp',
+  judgeTourSign: '/assets/ui/sign-judge-tour.webp',
+  badges: {
+    live: '/assets/ui/badge-live.webp',
+    cached: '/assets/ui/badge-cached.webp',
+    ghost: '/assets/ui/badge-ghost.webp',
+  },
+  /** Optional. Not in the repo yet. When it loads, plate buttons use it as a border-image, otherwise CSS draws the plate. */
   plate: '/assets/ui/btn-plate-blank.png',
   cursor: '/assets/ui/cursor-hand.png',
+  video: {
+    bootReveal: { webm: '/assets/bg/boot-reveal.webm', mp4: '/assets/bg/boot-reveal.mp4' },
+    /** Optional. Looped after the reveal while loading, only when the file exists. */
+    bootHeartbeat: { webm: '/assets/bg/boot-heartbeat.webm', mp4: '/assets/bg/boot-heartbeat.mp4' },
+    titleStorm: { webm: '/assets/bg/title-storm-loop.webm', mp4: '/assets/bg/title-storm-loop.mp4' },
+    titlePoster: '/assets/bg/title-storm-poster.jpg',
+  },
   backdrops: {
     title: { narrow: '/assets/bg/title-mansion-1280.jpg', wide: '/assets/bg/title-mansion-1920.jpg' },
     loading: { narrow: '/assets/bg/loading-mansion-1280.jpg', wide: '/assets/bg/loading-mansion-1920.jpg' },
@@ -56,13 +52,13 @@ export function cursorCss(): string {
 
 /** The files to preload at boot, loading backdrop first. */
 export function bootAssetList(widthPx: number): string[] {
-  const b = ASSETS.buttons;
   return [
+    ASSETS.video.titlePoster,
     pickBackdrop(widthPx, 'loading'),
-    pickBackdrop(widthPx, 'title'),
-    ...Object.values(b.start),
-    ...Object.values(b.possessed),
-    ...Object.values(b.quit),
+    ASSETS.logo,
+    ...Object.values(ASSETS.buttons),
+    ASSETS.judgeTourSign,
+    ...Object.values(ASSETS.badges),
     ASSETS.cursor,
   ];
 }

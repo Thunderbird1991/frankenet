@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { ASSETS } from '../assets';
-import { INITIAL_BUTTON, buttonImage, reduceButton, visualOf, type ButtonEvent, type ButtonState, type Visual } from '../button';
+import { INITIAL_BUTTON, reduceButton, visualOf, type ButtonEvent, type ButtonState } from '../button';
 
 const RUNS = { numRuns: 200 };
 
@@ -97,35 +98,51 @@ describe('button visual', () => {
   });
 });
 
-describe('button image', () => {
-  const visuals: Visual[] = ['idle', 'hover', 'pressed', 'disabled'];
+describe('button states are CSS only', () => {
+  const css = readFileSync(join(process.cwd(), 'src', 'ui', 'style.css'), 'utf8');
+  const rule = (selector: string): string => {
+    const i = css.indexOf(`${selector} {`);
+    expect(i, `rule ${selector}`).toBeGreaterThanOrEqual(0);
+    return css.slice(i, css.indexOf('}', i) + 1);
+  };
 
-  // Feature: ui-kit-and-title, Property 5: Button image choice
-  it('Property 5: every visual maps to one of the three paths, disabled shows the idle image', () => {
-    for (const set of Object.values(ASSETS.buttons)) {
-      const paths = new Set<string>([set.idle, set.hover, set.pressed]);
-      expect(paths.size).toBe(3);
-      for (const v of visuals) expect(paths.has(buttonImage(set, v))).toBe(true);
-      expect(buttonImage(set, 'idle')).toBe(set.idle);
-      expect(buttonImage(set, 'disabled')).toBe(set.idle);
-      expect(buttonImage(set, 'hover')).toBe(set.hover);
-      expect(buttonImage(set, 'pressed')).toBe(set.pressed);
+  it('hover: brightness 1.15 and scale from the config (1.04)', () => {
+    const r = rule('.fn-btn[data-visual="hover"]');
+    expect(r).toContain('brightness(1.15)');
+    expect(r).toContain('scale(var(--fn-hover-scale');
+  });
+
+  it('pressed: scaleY(0.95)', () => {
+    expect(rule('.fn-btn[data-visual="pressed"]')).toContain('scaleY(0.95)');
+  });
+
+  it('disabled: desaturated', () => {
+    expect(rule('.fn-btn[data-visual="disabled"]')).toContain('grayscale(1)');
+  });
+
+  it('no square outline: focus has none, :focus-visible is a soft rounded orange glow', () => {
+    expect(rule('.fn-btn:focus')).toContain('outline: none');
+    const r = rule('.fn-btn:focus-visible');
+    expect(r).toContain('outline: none');
+    expect(r).toContain('border-radius');
+    expect(r).toContain('box-shadow');
+    expect(r).toContain('232, 163, 61'); // candle amber #e8a33d
+  });
+
+  it('reduced motion removes the hover and pressed transforms', () => {
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.fn-btn\[data-visual="hover"\], \.fn-btn\[data-visual="pressed"\] \{ transform: none; \}/);
+  });
+
+  it('the plate button uses Chewy clay text, and border-image when btn-plate-blank.png loads', () => {
+    expect(rule('.fn-plate-label')).toContain('--font-clay');
+    expect(rule('.fn-btn.fn-plate.fn-plate--image')).toContain('border-image: var(--fn-plate-url)');
+  });
+
+  it('no source file loads a deleted hover or pressed button image', () => {
+    const files = ['assets.ts', 'clayButton.ts', 'button.ts', join('screens', 'titleScreen.ts')];
+    for (const f of files) {
+      const src = readFileSync(join(process.cwd(), 'src', 'ui', f), 'utf8');
+      expect(src, f).not.toMatch(/btn-[a-z]+-(hover|pressed)/);
     }
-  });
-
-  it('Property 5: keyboard focus shows the hover image', () => {
-    const set = ASSETS.buttons.start;
-    expect(buttonImage(set, visualOf(run([{ type: 'focus', visible: true }])))).toBe(set.hover);
-  });
-
-  it('Property 5: the image of any event sequence is one of the set', () => {
-    const set = ASSETS.buttons.quit;
-    fc.assert(
-      fc.property(fc.array(event, { maxLength: 30 }), (events) => {
-        const paths: string[] = [set.idle, set.hover, set.pressed];
-        expect(paths).toContain(buttonImage(set, visualOf(run(events))));
-      }),
-      RUNS,
-    );
   });
 });

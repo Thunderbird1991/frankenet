@@ -47,8 +47,8 @@ Rule of thumb: if the player walks around it, make it 3D. If it's only seen from
 
 | Your file | Use in game | Fix needed before Kiro uses it |
 |---|---|---|
-| `Clay_game_UI_buttons` | Title menu buttons | 1. Remove black background, export transparent **PNG**. 2. Cut into 3 separate files. 3. Make a **hover** version (brighter orange rim) and a **pressed** version (squashed 5% shorter). 4. Also make one **blank plate** with no text, so code can write any label on it (Retry, Back, Copy config). |
-| `Clay_hand_cursor` | Menu and HUD cursor | Transparent PNG at **64 x 64 px**. Hotspot = fingertip (x 8, y 1 at that size, measured from the processed `cursor-hand.png`). Used only on menus and overlays. In first-person walking, the cursor hides and a small clay dot crosshair shows instead. |
+| `Clay_game_UI_buttons` | Title menu buttons | 1. Remove black background, export transparent **PNG**. 2. Cut into 3 separate files. 3. Hover and pressed are CSS only (no extra images). 4. Also make one **blank plate** with no text, so code can write any label on it (Retry, Back, Copy config). |
+| `Clay_hand_cursor` | Menu and HUD cursor | Transparent PNG at **64 x 64 px**. Hotspot = fingertip (x 3, y 1 at that size, measured from the processed `cursor-hand.png`). Used only on menus and overlays. In first-person walking, the cursor hides and a small clay dot crosshair shows instead. |
 | `Title_Screen__Menu_Backdrop` (mansion, rainbow sign) | **Title screen** background | Split into 3 parallax layers if you can (sky / mansion / gate). If not, one plane with a slow 2% zoom works. |
 | `Cables_covering_Victorian_mansion` (cables to the gate) | **Loading screen** and **Intro cutscene** first shot | Fine as is. |
 | `Machine_with_copper_strands` | **Prologue** backdrop and reference for the Heart Machine .glb | Convert the machine to .glb. Use the brick walls as a tiling texture. |
@@ -58,7 +58,7 @@ Naming and location in the repo:
 
 ```
 public/assets/
-  ui/        btn-start.png, btn-start-hover.png, btn-start-pressed.png, btn-plate-blank.png, cursor-hand.png
+  ui/        btn-start.webp, btn-possessed.webp, btn-quit.webp, btn-plate-blank.png, cursor-hand.png
   bg/        title-sky.png, title-mansion.png, title-gate.png, loading.jpg
   textures/  brick-crypt.jpg, stone-labyrinth.jpg, wood-ouija.jpg, tile-theater.jpg
   props/     heart-machine.glb, ouija-table.glb, grimoire.glb, monster.glb, lever.glb, crt.glb

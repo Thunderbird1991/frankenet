@@ -3,9 +3,15 @@ import { UI } from '../engine/strings';
 
 export const TITLE = Object.freeze({
   name: 'FRANKENET',
+  tagline: 'Exorcise the internet',
   judgeTour: '90 SECOND JUDGE TOUR',
   on: 'ON',
   off: 'OFF',
+} as const);
+
+export const BOOT = Object.freeze({
+  enterClick: UI.clickToEnter, // the engine's own string, one wording
+  enterTap: 'Tap to enter',
 } as const);
 
 export const BUTTONS = Object.freeze({

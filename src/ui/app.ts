@@ -11,6 +11,8 @@ import type { FloorModule } from '../engine/floorContext';
 import { SensitivityStore } from '../engine/sensitivity';
 import { safeLocalStorage } from '../engine/storage';
 import { PreloadCounter, bootAssetList, preloadAssets, probePlate } from './assets';
+import { hasSeenReveal, skipBootScreen } from './bootPlan';
+import { BootScreen } from './screens/bootScreen';
 import { setPlateImage } from './clayButton';
 import { ClaySmear } from './claySmear';
 import { DataModeMonitor, defaultProbe } from './dataMode';
@@ -61,6 +63,9 @@ export class App {
   private panel: SettingsPanel | null = null;
   private lockOff: (() => void) | null = null;
   private bootScreen: LoadingScreen | null = null;
+  /** The black boot screen with the reveal video. Null with ?tour=1, which shows the plain loading screen. */
+  private bootView: BootScreen | null = null;
+  private storage: ReturnType<typeof safeLocalStorage> = null;
   private readonly offs: Array<() => void> = [];
   /** One session for the whole run: it survives a retry (the floor is remounted) and is reset on the way to the title. */
   private readonly finaleSession = createFinaleSession();
@@ -83,6 +88,7 @@ export class App {
     applyTheme(html);
 
     const storage = safeLocalStorage();
+    this.storage = storage;
     const reduced = typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.settings = new SettingsStore(storage, reduced);
     this.sensitivity = new SensitivityStore(storage); // the one store, shared with the Engine
@@ -137,12 +143,22 @@ export class App {
   async boot(): Promise<void> {
     const list = bootAssetList(this.win.innerWidth);
     const counter = new PreloadCounter(list);
+    let covered = false;
     await this.flow.boot(async () => {
       this.bootScreen?.setProgress(counter.settled, counter.total);
       const plate = probePlate().then(setPlateImage); // optional art, never counted
       await preloadAssets(list, counter, undefined, () => this.bootScreen?.setProgress(counter.settled, counter.total));
       await plate;
+      const boot = this.bootView;
+      if (boot) {
+        // Wait for "Click to enter" (the click also unlocks audio), then the clay smear to the title.
+        boot.setAssetsDone();
+        await boot.whenEntered();
+        covered = true;
+        await this.smear.cover();
+      }
     });
+    if (covered) await this.smear.reveal();
   }
 
   dispose(): void {
@@ -240,9 +256,21 @@ export class App {
     let screen: UiScreen;
     switch (id) {
       case 'boot': {
-        const s = new LoadingScreen(this.doc, LOADING.boot(0, bootAssetList(this.win.innerWidth).length));
-        this.bootScreen = s;
-        screen = s;
+        if (skipBootScreen(this.win.location.search)) {
+          // ?tour=1: no boot screen, no reveal, no "Click to enter". The plain loading screen shows while assets load.
+          const s = new LoadingScreen(this.doc, LOADING.boot(0, bootAssetList(this.win.innerWidth).length));
+          this.bootScreen = s;
+          screen = s;
+        } else {
+          const coarse = typeof this.win.matchMedia === 'function' && this.win.matchMedia('(pointer: coarse)').matches;
+          const b = new BootScreen(
+            { storage: this.storage, touch: coarse, reduceFlashing: this.settings.get().reduceFlashing },
+            this.doc,
+            hasSeenReveal(this.storage),
+          );
+          this.bootView = b;
+          screen = b;
+        }
         break;
       }
       case 'loading-game':
@@ -260,6 +288,7 @@ export class App {
           this.monitor,
           state,
           this.doc,
+          this.settings,
         );
         this.monitor.start();
         break;
@@ -297,5 +326,6 @@ export class App {
     this.screen?.dispose();
     this.screen = null;
     this.bootScreen = null;
+    this.bootView = null;
   }
 }

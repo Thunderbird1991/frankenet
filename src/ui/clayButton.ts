@@ -1,16 +1,15 @@
-import { buttonImage, INITIAL_BUTTON, reduceButton, visualOf, type ButtonEvent, type ButtonState, type Visual } from './button';
-import type { ButtonImages } from './assets';
+import { INITIAL_BUTTON, reduceButton, visualOf, type ButtonEvent, type ButtonState, type Visual } from './button';
 import { UI_CONFIG } from './config';
 import { BUTTONS } from './strings';
 
 export interface ClayButtonOptions {
   /** The accessible name. Also the text of a Plate_Button. */
   label: string;
-  /** The three PNGs of an Image_Button. Leave out for a Plate_Button. */
-  images?: ButtonImages;
+  /** The one image of an Image_Button (label baked in). Leave out for a Plate_Button. Hover and pressed are CSS only. */
+  image?: string;
   maxWidthPx?: number;
   onActivate(): void;
-  /** Empty hooks for the sound spec (clay squish, clay thud). */
+  /** Sound hooks (clay squish on hover, clay thud on press). */
   onHover?(): void;
   onPress?(): void;
 }
@@ -33,7 +32,6 @@ export class ClayButton {
   private state: ButtonState = INITIAL_BUTTON;
   private visual: Visual = 'idle';
   private img: HTMLImageElement | null = null;
-  private images: ButtonImages | null;
   private readonly describedBy: HTMLSpanElement;
   private readonly removers: Array<() => void> = [];
 
@@ -54,8 +52,7 @@ export class ClayButton {
     this.describedBy.id = `fn-btn-desc-${nextId++}`;
     this.describedBy.textContent = BUTTONS.unavailable;
 
-    this.images = opts.images ?? null;
-    if (this.images) this.buildImage(this.images);
+    if (opts.image) this.buildImage(opts.image);
     else this.buildPlate();
 
     this.listen(el, 'pointerenter', () => {
@@ -121,19 +118,15 @@ export class ClayButton {
     const v = visualOf(this.state);
     if (v === this.visual && this.element.dataset['visual'] !== undefined) return;
     this.visual = v;
-    this.element.dataset['visual'] = v;
-    if (this.img && this.images) {
-      const src = buttonImage(this.images, v);
-      if (this.img.getAttribute('src') !== src) this.img.setAttribute('src', src);
-    }
+    this.element.dataset['visual'] = v; // CSS draws hover, pressed and disabled from this attribute
   }
 
-  private buildImage(images: ButtonImages): void {
+  private buildImage(src: string): void {
     const img = this.doc.createElement('img');
-    img.alt = ''; // the label is baked into the PNG, the button has the accessible name
+    img.alt = ''; // the label is baked into the image, the button has the accessible name
     img.draggable = false;
     img.decoding = 'async';
-    img.setAttribute('src', images.idle);
+    img.setAttribute('src', src);
     this.listen(img, 'error', () => this.switchToPlate());
     this.img = img;
     this.element.appendChild(img);
@@ -142,15 +135,17 @@ export class ClayButton {
   private switchToPlate(): void {
     this.img?.remove();
     this.img = null;
-    this.images = null;
-    this.element.classList.add('fn-plate');
     this.buildPlate();
     this.render();
   }
 
   private buildPlate(): void {
     this.element.classList.add('fn-plate');
-    if (plateUrl) this.element.style.backgroundImage = `url(${plateUrl})`;
+    if (plateUrl) {
+      // border-image plate: the rounded ends keep their size, the middle stretches (docs/TITLE_REDO.md).
+      this.element.classList.add('fn-plate--image');
+      this.element.style.setProperty('--fn-plate-url', `url(${plateUrl})`);
+    }
     const text = this.doc.createElement('span');
     text.className = 'fn-plate-label';
     text.textContent = this.opts.label;

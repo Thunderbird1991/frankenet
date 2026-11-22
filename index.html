@@ -7,6 +7,13 @@
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
+    <!-- Lumpy displacement that makes any font look like rolled clay. Used by .clay-text. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+      <filter id="clay-lumpy">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7" />
+        <feDisplacementMap in="SourceGraphic" scale="2.5" />
+      </filter>
+    </svg>
     <canvas id="stage"></canvas>
     <div id="hud"></div>
     <div id="ui-root"></div>
