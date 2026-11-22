@@ -187,10 +187,10 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 }
 /* Logo, tagline and the three buttons: a column fixed to the viewport, vertically centred, sized by the smaller of vw and vh. */
 .fn-title-left {
-  position: fixed; left: 6vw; top: 50%; transform: translateY(-50%); max-height: 96vh; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; gap: 1.6vh;
+  position: fixed; left: 5vw; top: 50%; transform: translateY(-50%); max-height: 97vh; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: 1.2vh;
 }
-.fn-title-logo { display: block; width: min(30vw, 46vh); max-height: 30vh; object-fit: contain; height: auto; user-select: none; -webkit-user-drag: none; }
+.fn-title-logo { display: block; width: min(40vw, 57vh); max-height: 38vh; object-fit: contain; height: auto; user-select: none; -webkit-user-drag: none; }
 .fn-title-logo-text { margin: 0; font-size: min(5vw, 9vh); text-align: center; }
 /* Logo heartbeat: a double "lub-dub" pulse every 2.4 s with a faint green glow, like the monster is alive. */
 .fn-title-logo { transform-origin: 50% 60%; animation: fn-logo-heartbeat 2.4s ease-in-out infinite; }
@@ -205,9 +205,10 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
   margin: 0; text-align: center; font-family: var(--font-clay); font-size: min(1.3vw, 2.2vh);
   letter-spacing: 0.05em; color: var(--fn-bone); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
 }
-.fn-menu { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; }
-.fn-menu .fn-btn { width: min(17vw, 26vh); max-height: 16vh; height: auto; }
-.fn-menu .fn-btn img { max-height: 16vh; object-fit: contain; }
+.fn-menu { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; }
+/* Bigger buttons. Width 30vh keeps START (the tallest image) under 17vh, so all three stay the same width. */
+.fn-menu .fn-btn { width: min(23vw, 30vh); max-height: 17.5vh; height: auto; }
+.fn-menu .fn-btn img { max-height: 17.5vh; object-fit: contain; }
 /* Judge Tour sign hangs on the mansion gate: centre at left 77%, top 76%, width 13%, rotated -3deg.
    Kept higher than the gate itself because the cover stage crops the bottom on wide, short windows. */
 .fn-judge-row {
