@@ -394,7 +394,7 @@ export const DOCTOR_LINES = {
              fallback: 'Sparks, but no pulse. Some pins are in the wrong place.' },
   fail2:   { id: 'fail2',   template: 'Remember: the blue pair sits in the middle on pins 4 and 5, and the green pair is split around it on 3 and 6.' },
   solved:  { id: 'solved',  template: 'A pulse! One gigabit, full duplex. All four pairs are carrying the signal. Climb.' },
-  doorOpen:{ id: 'doorOpen',template: 'Most gigabit ports detect crossover cables by themselves now. The old rituals still matter for the B order, though.' },
+  doorOpen:{ id: 'doorOpen',template: 'Most gigabit ports detect crossover cables by themselves now. What still matters is keeping each pair on its own twist, or crosstalk kills the link.' },
 } as const satisfies Record<string, DoctorLine>;
 
 export const PROLOGUE_TEXT = { linkUp: 'LINK UP 1000BASE-T FULL DUPLEX', selected: 'selected', wrong: 'wrong' } as const;

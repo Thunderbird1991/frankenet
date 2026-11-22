@@ -71,3 +71,15 @@ Found while the finale capture (`npm run invalid:capture`, 900 s) ended with 56 
 | `scripts/capture-invalid.ts`, `capture-fixtures.mjs`, `capture-ghosts.mjs` | Node's address-family auto-selection ("happy eyeballs") gives each connection attempt 250 ms by default. On a high-latency path to stat.ripe.net (Singapore) that is too short, so fetch fails with `ETIMEDOUT`. The 56 failed calls in the capture run are traced to this. | Found by the maintainer: `--network-family-autoselection-attempt-timeout=1000` returns 200. Each script now calls `setDefaultAutoSelectFamilyAttemptTimeout(1000)` from `node:net` at the top, with a comment. |
 
 Not changed: the in-browser game is not affected (browsers do their own connection racing). The agent had stopped on the timeout and did not work around it, as instructed.
+
+## 2026-11-22: Prologue gameplay, T568B description in the storyboard itself
+
+`network-accuracy-reviewer` reviewed the Prologue implementation and failed the Doctor `board` line, which had been copied word for word from `docs/STORYBOARD_AND_GAME_SCRIPT.md` section 5. The error was in the storyboard, not in the new code.
+
+| Where | What was wrong | How it was fixed |
+|---|---|---|
+| Storyboard section 5, "Board opens" line (copied into the prologue-gameplay requirements, design and `strings.ts`) | The line said "blue split in the middle". In T568B the green pair is the split one (pins 1 and 2 orange, 3 and 6 green, 4 and 5 blue, 7 and 8 brown). The blue pair sits together on pins 4 and 5. | `strings.ts`, the spec and the storyboard now describe the green pair split around the blue pair, so the board line agrees with the second-wrong hint ("the blue pair sits in the middle on pins 4 and 5, and the green pair is split around it on 3 and 6"). |
+
+Same review, left as a finding and then fixed on the maintainer's decision: the door-open fun fact ended with "The old rituals still matter for the B order, though." That gave no technical reason, which the Doctor's voice rules require. It now ends with "What still matters is keeping each pair on its own twist, or crosstalk kills the link."
+
+Reviewer limit: it checked pin order and pairs against the T568B rules in the steering file, not against the TIA-568 standard text.

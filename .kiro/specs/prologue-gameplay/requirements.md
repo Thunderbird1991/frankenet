@@ -166,7 +166,7 @@ Out of scope: the Floor 1 prefetch, real sound (the `sfx-*` and `amb-crypt` asse
 2. WHEN the phase changes to `solved`, THE Prologue SHALL play the heart thump, SHALL turn the Link_LED green, and SHALL show the Link_HUD_Text `LINK UP 1000BASE-T FULL DUPLEX` in the HUD with an icon and text.
 3. WHEN the phase changes to `solved`, THE Prologue SHALL show the Doctor_Line "A pulse! One gigabit, full duplex. All four pairs are carrying the signal. Climb."
 4. WHEN the phase changes to `solved`, THE Prologue SHALL close the Board_View, resume player movement input, unlock the Crypt_Door, and play the door opening upward.
-5. WHEN the Crypt_Door has finished opening, THE Prologue SHALL show the Doctor_Line "Most gigabit ports detect crossover cables by themselves now. The old rituals still matter for the B order, though."
+5. WHEN the Crypt_Door has finished opening, THE Prologue SHALL show the Doctor_Line "Most gigabit ports detect crossover cables by themselves now. What still matters is keeping each pair on its own twist, or crosstalk kills the link."
 6. WHEN the Crypt_Door is unlocked and the player enters `crypt-door-zone`, THE Prologue SHALL start the transition to Floor 1 through the SceneManager.
 7. WHILE the Prologue_Phase is `solved`, THE Prologue SHALL accept no further Placement change and no further crimp.
 8. WHILE `prefers-reduced-motion: reduce` is set, THE Prologue SHALL show the open Crypt_Door and the green Link_LED without the opening animation.

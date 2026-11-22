@@ -33,7 +33,7 @@ export const DOCTOR_LINES = {
   doorOpen: {
     id: 'doorOpen',
     template:
-      'Most gigabit ports detect crossover cables by themselves now. The old rituals still matter for the B order, though.',
+      'Most gigabit ports detect crossover cables by themselves now. What still matters is keeping each pair on its own twist, or crosstalk kills the link.',
   },
 } as const satisfies Record<string, DoctorLine>;
 

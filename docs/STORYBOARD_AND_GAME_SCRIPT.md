@@ -96,11 +96,11 @@ public/assets/
 | Moment | Line |
 |---|---|
 | Enter crypt | "Before routes and protocols, there was copper. Eight wires, four pairs. Get the order wrong and nothing above this floor will ever wake." |
-| Board opens | "The B standard. Orange first, then green, blue split in the middle, brown last." |
+| Board opens | "The B standard. Orange pair first, then the green pair split around the blue pair in the middle, brown last." |
 | Wrong, first time | "Sparks, but no pulse. Pins {wrongPins} are in the wrong place." |
 | Wrong, second time | "Remember: the blue pair sits in the middle on pins 4 and 5, and the green pair is split around it on 3 and 6." |
 | Success | "A pulse! One gigabit, full duplex. All four pairs are carrying the signal. Climb." |
-| Fun fact on door open | "Most gigabit ports detect crossover cables by themselves now. The old rituals still matter for the B order, though." |
+| Fun fact on door open | "Most gigabit ports detect crossover cables by themselves now. What still matters is keeping each pair on its own twist, or crosstalk kills the link." |
 
 **Judge Tour:** strands snap into place one by one (0.2s each), auto crimp, door opens. 8 seconds total.
 
@@ -198,7 +198,7 @@ public/assets/
    2. **Too Specific**: the prefix is longer than the ROA's max length allows.
 5. Then the player taps the **fake origin ASN** (or the offending prefix) to mark it.
 6. Player walks to the **Exorcism Lever** and holds click for 2 seconds to pull it.
-7. **Correct:** white light, choir chime, red drains from the room, the monster goes calm. HUD: `ROUTE REJECTED. ORIGIN VALIDATED. (SEALED)`.
+7. **Correct:** white light, choir chime, red drains from the room, the monster goes calm. HUD: `ROUTE REJECTED BY ROV`. The announcement stays Invalid (Cursed); it is never shown as Sealed.
 8. **Wrong:** the monster strains against its straps, one strap breaks. 3 wrong tries = **Bad Ending**.
 
 **Doctor lines:**
