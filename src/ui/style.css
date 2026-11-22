@@ -192,6 +192,15 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 }
 .fn-title-logo { display: block; width: min(30vw, 46vh); max-height: 30vh; object-fit: contain; height: auto; user-select: none; -webkit-user-drag: none; }
 .fn-title-logo-text { margin: 0; font-size: min(5vw, 9vh); text-align: center; }
+/* Logo heartbeat: a double "lub-dub" pulse every 2.4 s with a faint green glow, like the monster is alive. */
+.fn-title-logo { transform-origin: 50% 60%; animation: fn-logo-heartbeat 2.4s ease-in-out infinite; }
+@keyframes fn-logo-heartbeat {
+  0%, 100% { transform: scale(1);     filter: drop-shadow(0 0 0 rgba(90, 255, 120, 0)); }
+  8%       { transform: scale(1.035); filter: drop-shadow(0 0 14px rgba(90, 255, 120, 0.35)); }
+  16%      { transform: scale(1);     filter: drop-shadow(0 0 4px rgba(90, 255, 120, 0.1)); }
+  24%      { transform: scale(1.025); filter: drop-shadow(0 0 10px rgba(90, 255, 120, 0.25)); }
+  40%      { transform: scale(1);     filter: drop-shadow(0 0 0 rgba(90, 255, 120, 0)); }
+}
 .fn-tagline {
   margin: 0; text-align: center; font-family: var(--font-clay); font-size: min(1.3vw, 2.2vh);
   letter-spacing: 0.05em; color: var(--fn-bone); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
@@ -249,6 +258,7 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 @media (prefers-reduced-motion: reduce) {
   .fn-title .fn-btn[data-visual="hover"], .fn-title .fn-btn[data-visual="pressed"] { transform: none; }
   .fn-switch--sign img, .fn-menu .fn-btn img { transition: none; animation: none !important; }
+  .fn-title-logo { animation: none; }
 }
 
 /* Under 900px wide or portrait: drop the stage and stack everything centred in one column. */
