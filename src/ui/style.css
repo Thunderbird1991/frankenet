@@ -173,7 +173,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 /* Dark left side vignette, so the logo and menu always read. */
 .fn-title-vignette {
   position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.6) 22%, rgba(0, 0, 0, 0.25) 42%, rgba(0, 0, 0, 0) 60%);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.62) 30%, rgba(0, 0, 0, 0.3) 48%, rgba(0, 0, 0, 0) 64%);
 }
 
 /* Title layout v3 ("gate"): one 16:9 stage that scales like background-size: cover. Everything inside is
@@ -187,13 +187,13 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 }
 /* Logo, tagline and the three buttons: a column fixed to the viewport, vertically centred, sized by the smaller of vw and vh. */
 .fn-title-left {
-  position: fixed; left: 5vw; top: 50%; transform: translateY(-50%); max-height: 97vh; box-sizing: border-box;
+  position: fixed; left: 15vw; top: 50%; transform: translateY(-50%); max-height: 97vh; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; gap: 1.2vh;
 }
 .fn-title-logo { display: block; width: min(40vw, 60vh); max-height: 42vh; object-fit: contain; height: auto; user-select: none; -webkit-user-drag: none; }
 .fn-title-logo-text { margin: 0; font-size: min(5vw, 9vh); text-align: center; }
 /* Logo heartbeat: a double "lub-dub" pulse every 2.4 s with a faint green glow, like the monster is alive. */
-.fn-title-logo { transform-origin: 50% 60%; animation: fn-logo-heartbeat 2.4s ease-in-out infinite; }
+.fn-title-logo { transform-origin: 50% 60%; animation: fn-logo-heartbeat 2.4s ease-in-out infinite; scale: 1.30; margin-bottom: 2vh; }
 @keyframes fn-logo-heartbeat {
   0%, 100% { transform: scale(1);     filter: drop-shadow(0 0 0 rgba(90, 255, 120, 0)); }
   8%       { transform: scale(1.035); filter: drop-shadow(0 0 14px rgba(90, 255, 120, 0.35)); }
