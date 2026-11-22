@@ -190,7 +190,7 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
   position: fixed; left: 5vw; top: 50%; transform: translateY(-50%); max-height: 97vh; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: center; gap: 1.2vh;
 }
-.fn-title-logo { display: block; width: min(40vw, 57vh); max-height: 38vh; object-fit: contain; height: auto; user-select: none; -webkit-user-drag: none; }
+.fn-title-logo { display: block; width: min(40vw, 60vh); max-height: 42vh; object-fit: contain; height: auto; user-select: none; -webkit-user-drag: none; }
 .fn-title-logo-text { margin: 0; font-size: min(5vw, 9vh); text-align: center; }
 /* Logo heartbeat: a double "lub-dub" pulse every 2.4 s with a faint green glow, like the monster is alive. */
 .fn-title-logo { transform-origin: 50% 60%; animation: fn-logo-heartbeat 2.4s ease-in-out infinite; }
@@ -205,10 +205,17 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
   margin: 0; text-align: center; font-family: var(--font-clay); font-size: min(1.3vw, 2.2vh);
   letter-spacing: 0.05em; color: var(--fn-bone); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
 }
-.fn-menu { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; }
-/* Bigger buttons. Width 30vh keeps START (the tallest image) under 17vh, so all three stay the same width. */
-.fn-menu .fn-btn { width: min(23vw, 30vh); max-height: 17.5vh; height: auto; }
-.fn-menu .fn-btn img { max-height: 17.5vh; object-fit: contain; }
+/* Menu as a reverse triangle: START and POSSESSED side by side, QUIT centred under them.
+   DOM order stays START, POSSESSED, QUIT, so Tab and arrow keys keep the same order. */
+.fn-menu {
+  display: grid; grid-template-columns: repeat(2, auto); justify-content: center; align-items: center;
+  column-gap: 1.4vw; row-gap: 1.4vh;
+}
+/* Width 28vh keeps START (the tallest image) under 16.5vh, so all three stay the same width. */
+.fn-menu .fn-btn { width: min(19vw, 28vh); max-height: 16.5vh; height: auto; }
+.fn-menu .fn-btn img { max-height: 16.5vh; object-fit: contain; }
+.fn-menu .fn-btn:nth-child(3) { grid-column: 1 / span 2; justify-self: center; }
+.fn-menu .fn-btn:nth-child(2) { width: min(22vw, 33vh); }
 /* Judge Tour sign hangs on the mansion gate: centre at left 77%, top 76%, width 13%, rotated -3deg.
    Kept higher than the gate itself because the cover stage crops the bottom on wide, short windows. */
 .fn-judge-row {
@@ -273,7 +280,8 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
   .fn-menu .fn-btn { max-height: none; }
   .fn-title-logo-text { font-size: clamp(2.4rem, 10vw, 4rem); }
   .fn-tagline { font-size: clamp(1rem, 4vw, 1.35rem); }
-  .fn-menu { width: 100%; gap: 0.7rem; }
+  .fn-menu { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
+  .fn-menu .fn-btn:nth-child(3) { grid-column: auto; }
   .fn-menu .fn-btn { width: min(80vw, 340px); }
   .fn-judge-row { position: static; transform: none; width: min(50vw, 220px); }
 }
