@@ -3,8 +3,14 @@
 ## Setup (done Nov 15)
 - Repo: github.com/Thunderbird1991/frankenet (private until ~Dec 1, MIT license, Node .gitignore)
 - Local: Documents\Projects\frankenet, Kiro IDE, Kiro Pro (Auto model; Opus/Sonnet 5.x not offered in this region)
-- Devpost draft created: name, elevator pitch, placeholder story. Hackathon 4,000 credit request still to do (deadline Dec 1).
+- Devpost draft created: name, elevator pitch, placeholder story.
+- Credits (Nov 22 23:41): Nov plan 516 used up; bonus trial 327.35/500 used (~173 left); 1,000 from Dec 1; hackathon 4,000 requested (ID verification done Nov 17), waiting.
+- Kiro modes: build in "Default"; "Quick Spec" for lean specs; custom agent "frankenet-lead".
 - Steering: product, network-accuracy, art-style, threejs-conventions, workflow. Hook spec-readme-sync disabled until README has Features / How Kiro was used sections.
+
+## Credit saving rule (Nov 22)
+- Kiro only for logic and new features. CSS/layout nudges done by hand (Net + Claude chat), zero Kiro credits.
+- Kiro prompts: short, point to one doc section, limit files, "no new tests, no refactor, run npm test once, 3 line summary", fresh chat per task.
 
 ## Data layer spec (.kiro/specs/data-layer)
 - P0 complete (P0-1 to P0-24): types, fetchJson, cache, bundled loaders, resolveTelemetry, ASN/CIDR/domain normalizers, T568B validator, property tests incl. IPv6 oracle, RIPEstat RPKI adapter, barrel, boundaries test.
@@ -21,10 +27,10 @@
 - Deferred to UI/Doctor specs: never guess a cause for RPKI "unspecified" invalids.
 - docs/AGENT_CATCHES.md logs real bugs caught by the custom reviewer agents (write-up material).
 
-## Next
-1. Copy FRANKENET_UI_Assets.zip public/ folder into the repo and commit.
-2. Create spec ui-kit-and-title (prompt is in the chat of Nov 15).
-3. Then Finale spec (needs RIS Live + RPKI, both done).
+## Next (old, Nov 15, done)
+1. ~~Copy FRANKENET_UI_Assets.zip public/ folder into the repo and commit.~~
+2. ~~Create spec ui-kit-and-title.~~
+3. ~~Finale spec.~~ See current plan at the end of this file.
 
 ## Engine and greybox spec (.kiro/specs/engine-and-greybox)
 
@@ -131,6 +137,48 @@ Run `npm run dev`.
 - The adapters barrel pulls the bundled snapshot data into the main bundle (about 200 kB in a separate chunk). Check the title load time on a slow connection.
 - The in-game HUD frame (floor name, data badge in the corner, heart health) is not part of this spec. The badge and subtitle components are reusable for it.
 
+## Title and boot redo (polish pass 1 of 5, Nov 22)
+
+Spec: `docs/TITLE_REDO.md` (single source of truth). This supersedes parts of the UI kit spec above: U2 (hotspot is now near 2,1 on the new clay cursor), U12 (web fonts are now bundled), the hover/pressed images (now CSS only), and the title manual checks about hover images and the 1280/1920 backdrops.
+
+### What was built
+- Boot screen: pure black, emblem reveal video `bg/boot-reveal.webm/.mp4`, then "Click to enter" ("Tap to enter" on touch) in Chewy. Reveal plays once (localStorage), skipped on repeat visits; any key skips; the enter click unlocks audio; `?tour=1` skips boot.
+- Title: storm loop video `bg/title-storm-loop.webm/.mp4` (poster `title-storm-poster.jpg` when flashing is off or the video fails), dark left vignette.
+- Layout v3 in `src/ui/style.css`: logo + tagline + 3 buttons in a viewport column (left 6vw, sized by min(vw, vh) so it always fits); Judge Tour wooden sign hangs on the mansion gate on a 16:9 cover stage (left 77%, top 76%), ON/OFF toggle under it; gear bottom-left; data badge image top-right.
+- Logo `ui/sign-frankenet.webp` (monster gripping wooden sign) with a CSS heartbeat (double pulse every 2.4 s, faint green glow).
+- Buttons `ui/btn-start.webp`, `btn-possessed.webp`, `btn-quit.webp` (clay-lettered images), same width, CSS hover/pressed/disabled, shared `fn-clay-nudge` wobble on hover (also on the Judge sign). Focus only on :focus-visible as a drop-shadow glow.
+- Badges `ui/badge-live.webp`, `badge-cached.webp`, `badge-ghost.webp`. Cursor `ui/cursor-hand.png` (64) + `cursor-hand-large.png` (256), new clay hand pointing top-left.
+- Fonts via Fontsource: Creepster (--font-horror), Chewy (--font-clay), Inter (--font-body), JetBrains Mono (--font-mono). Clay text CSS + `#clay-lumpy` SVG filter in index.html.
+- Favicon from `brand/emblem.png`.
+- Old `btn-*-hover.png` / `btn-*-pressed.png` deleted.
+
+### Assets and sizes
+- ui images are .webp (ffmpeg libwebp, yuva420p, quality 85; buttons/signs 1000 px, badges 400 px): about 0.5 MB total.
+- Storm loop mp4 1.9 MB / webm 1.4 MB, backdrop 0.2 MB, boot reveal mp4 1.9 MB / webm 1.4 MB.
+- Masters stay in Downloads; only compressed files are in the repo.
+
+### Decisions
+- T1 Two logos: wooden monster sign on the title (static position, heartbeat only); round heart emblem for boot, favicon, social card, YouTube, Autopsy stamp.
+- T2 Main menu labels are sculpted clay letters in the images; the blank plate component stays for dynamic labels (Retry, Back, Copy config).
+- T3 Only the storm video moves in the background; logo pulses; buttons react only on hover.
+- T4 Art pipeline: Google Flow (Nano Banana) with Net's clay base prompt, 16:9 on flat gray, reference image for matching sets, Photoshop background removal, ffmpeg to webp/mp4/webm.
+
+### Still to make
+- `bg/boot-heartbeat.webm/.mp4` loop (optional), `ui/icon-gear.png` (inline SVG gear for now), `ui/btn-plate-blank.png` (bg removed).
+
+### Manual checks (fill in by hand)
+| Check | Result |
+|---|---|
+| First visit: boot reveal plays, "Click to enter" fades in, click goes to the title with sound | |
+| Reload: reveal skipped | |
+| `?tour=1`: no boot screen | |
+| Title at a wide short window and at 1920x1080: menu fully visible, no scrollbar | |
+| Judge sign sits on the gate, OFF/ON fully visible | |
+| Hover each button and the Judge sign: same clay wobble | |
+| Logo heartbeat visible; off with reduced motion | |
+| Tab only: soft orange glow follows the clay shape, no square box | |
+| Flashing off in Settings: poster instead of the storm video | |
+
 ## Finale gameplay spec (.kiro/specs/finale-gameplay)
 
 ### What was built
@@ -193,3 +241,11 @@ Run `npm run dev`, open the Finale (`?unlock=1` walks the floors). Leave measure
 - Not verified in a browser: the tour camera flight (the floor writes `camera.position` each frame, the engine may fight it), the tour zone entry ending the floor, the hop cards and HUD, the loading timeout path, the real Prologue to Floor 1 prefetch join.
 - Gap: when the tour loading timeout finds no bundled snapshot, the unavailable panel shows (Try again, Back to title). The "Finale continue path" of 9.4 is not implemented.
 - Optional tests (2.2, 3.2, 4.3, 5.4 to 5.6, 6.2, 8.6 to 8.9, 10.3, 11.2) skipped.
+
+## Status at Nov 22 23:41
+- npm test: 843 tests passing (79 files). Doctor line "lower than the hop before it" reworded Nov 22 (strings.ts + requirement 8.4); STORYBOARD section 6 updated to match.
+
+## Plan
+Next: Prologue (Cable Crypt) art + polish pass 2, same approach (assets first, one tight Kiro prompt).
+Before Dec 1 (~173 bonus): Prologue polish, Floor 1 browser checks and fixes, Kiro powers, MCP server.
+From Dec 1 (1,000): Floor 2 (IODA + ghost), Possessed mode (simple), textures + instanced props, polish batch, sounds, hooks, CLI, judge agent, README, video, write-up, submit by Dec 4 (deadline Dec 5 06:00 SGT).
