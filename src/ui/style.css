@@ -207,8 +207,20 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 }
 .fn-judge-row .fn-switch { width: 100%; }
 .fn-switch--sign { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
-.fn-switch--sign img { width: 100%; min-width: 0; transform: rotate(-3deg); transition: transform 0.25s ease-out; }
-.fn-switch--sign:hover img, .fn-switch--sign:focus-visible img { transform: rotate(0deg); }
+.fn-switch--sign img { width: 100%; min-width: 0; --fn-rest: -3deg; transform: rotate(-3deg); transition: transform 0.25s ease-out; }
+
+/* Clay nudge: the same little wobble on hover for every clickable title image (3 buttons + Judge sign). */
+@keyframes fn-clay-nudge {
+  0%   { transform: rotate(var(--fn-rest, 0deg)); }
+  35%  { transform: rotate(3deg); }
+  65%  { transform: rotate(-2deg); }
+  100% { transform: rotate(0deg); }
+}
+.fn-menu .fn-btn img { transition: transform 0.25s ease-out; }
+.fn-switch--sign:hover img, .fn-switch--sign:focus-visible img,
+.fn-menu .fn-btn[data-visual="hover"] img, .fn-menu .fn-btn:focus-visible img {
+  animation: fn-clay-nudge 0.45s ease-out forwards;
+}
 .fn-switch--sign .fn-switch-state {
   flex: 0 0 auto; min-height: 44px; min-width: 80px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
   font-family: var(--font-clay); font-size: 18px; background: #1c1a1f; border: 2px solid #f08a24; border-radius: 12px;
@@ -236,7 +248,7 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 .fn-title .fn-btn[data-visual="pressed"] { transform: scaleY(0.95); }
 @media (prefers-reduced-motion: reduce) {
   .fn-title .fn-btn[data-visual="hover"], .fn-title .fn-btn[data-visual="pressed"] { transform: none; }
-  .fn-switch--sign img { transition: none; }
+  .fn-switch--sign img, .fn-menu .fn-btn img { transition: none; animation: none !important; }
 }
 
 /* Under 900px wide or portrait: drop the stage and stack everything centred in one column. */
