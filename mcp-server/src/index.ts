@@ -1,0 +1,63 @@
+// FRANKENET MCP server (stdio). Tools: check_rpki, capture_ghost_snapshot, ris_live_sample.
+// stdout carries the MCP protocol, so this file must never write to it. Log to stderr only.
+
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { z } from 'zod';
+import { createDefaultContext } from '../../src/adapters';
+import { createNodeBundledLoader } from '../../src/adapters/cache/bundled.node';
+import type { AdapterContext } from '../../src/adapters';
+import { CAPTURE_KINDS, RIS_MAX_SECONDS, captureGhostSnapshot, checkRpki, risLiveSample } from './tools';
+
+// Node's default 250 ms per address family attempt is too short on a slow path to stat.ripe.net.
+setDefaultAutoSelectFamilyAttemptTimeout(1000);
+
+// mcp-server/dist/index.js and mcp-server/src/index.ts are both two levels below the repo root.
+const CACHE_ROOT = fileURLToPath(new URL('../../data/cache', import.meta.url));
+
+const makeContext = (): AdapterContext => ({
+  ...createDefaultContext({ env: 'node' }),
+  bundled: createNodeBundledLoader(CACHE_ROOT),
+});
+
+const asnSchema = z.union([z.string(), z.number()]).describe('ASN as 13335, as13335 or AS13335');
+const prefixSchema = z.string().describe('IPv4 or IPv6 prefix in CIDR form, for example 1.1.1.0/24');
+
+const server = new McpServer({ name: 'frankenet-telemetry', version: '0.1.0' });
+
+server.registerTool(
+  'check_rpki',
+  {
+    description:
+      'RFC 6811 route origin validation of an origin ASN and prefix via RIPEstat. Returns state (Valid, Invalid, NotFound), the Invalid cause (unauthorized origin ASN or maxLength violation), the validating ROAs and the provenance badge.',
+    inputSchema: { asn: asnSchema, prefix: prefixSchema },
+  },
+  (args) => checkRpki(args, makeContext()),
+);
+
+server.registerTool(
+  'capture_ghost_snapshot',
+  {
+    description:
+      'Fetches a real API response live and saves it under data/cache/ with its source URL and capturedAt. Writes nothing if no live response was received. Supported kind: ripestat-rpki.',
+    inputSchema: {
+      kind: z.enum(CAPTURE_KINDS),
+      params: z.object({ asn: asnSchema, prefix: prefixSchema }),
+    },
+  },
+  (args) => captureGhostSnapshot(args, { makeContext, cacheRoot: CACHE_ROOT }),
+);
+
+server.registerTool(
+  'ris_live_sample',
+  {
+    description: `Listens to RIPE RIS Live (rrc00, UPDATE) for up to ${RIS_MAX_SECONDS} seconds. Returns update count, rate, sample origin ASNs and prefixes, and provenance.`,
+    inputSchema: { seconds: z.number().int().min(1).max(RIS_MAX_SECONDS).describe(`Listening time, 1 to ${RIS_MAX_SECONDS}`) },
+  },
+  (args) => risLiveSample(args, makeContext()),
+);
+
+await server.connect(new StdioServerTransport());
+console.error('frankenet-telemetry MCP server running on stdio');

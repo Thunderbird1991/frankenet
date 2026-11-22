@@ -21,14 +21,19 @@
     "audit:submit": "node scripts/audit-submission.mjs",
     "ghosts:capture": "node scripts/capture-ghosts.mjs",
     "fixtures:capture": "node scripts/capture-fixtures.mjs",
-    "invalid:capture": "npx tsx scripts/capture-invalid.ts"
+    "invalid:capture": "npx tsx scripts/capture-invalid.ts",
+    "mcp:build": "esbuild mcp-server/src/index.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=mcp-server/dist/index.js",
+    "mcp:start": "node mcp-server/dist/index.js"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
     "fast-check": "^4.10.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

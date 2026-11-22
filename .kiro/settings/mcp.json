@@ -5,7 +5,7 @@
       "args": ["mcp-server/dist/index.js"],
       "env": {},
       "disabled": false,
-      "autoApprove": ["run_traceroute", "get_outage_signals", "check_rpki"]
+      "autoApprove": ["check_rpki", "ris_live_sample"]
     }
   }
 }
