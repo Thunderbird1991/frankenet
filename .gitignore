@@ -150,3 +150,6 @@ vite.config.ts.timestamp-*
 
 # Draco decoder files, copied from three by `npm run copy:draco`
 public/draco/
+
+# Local Netlify folder
+.netlify
