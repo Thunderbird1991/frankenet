@@ -1,4 +1,4 @@
-// FRANKENET MCP server (stdio). Tools: check_rpki, capture_ghost_snapshot, ris_live_sample.
+// FRANKENET MCP server (stdio). Tools: check_rpki, run_traceroute, capture_ghost_snapshot, ris_live_sample.
 // stdout carries the MCP protocol, so this file must never write to it. Log to stderr only.
 
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
@@ -9,7 +9,15 @@ import { z } from 'zod';
 import { createDefaultContext } from '../../src/adapters';
 import { createNodeBundledLoader } from '../../src/adapters/cache/bundled.node';
 import type { AdapterContext } from '../../src/adapters';
-import { CAPTURE_KINDS, RIS_MAX_SECONDS, captureGhostSnapshot, checkRpki, risLiveSample } from './tools';
+import {
+  CAPTURE_KINDS,
+  RIS_MAX_SECONDS,
+  TRACEROUTE_MAX_PROBES,
+  captureGhostSnapshot,
+  checkRpki,
+  risLiveSample,
+  runTraceroute,
+} from './tools';
 
 // Node's default 250 ms per address family attempt is too short on a slow path to stat.ripe.net.
 setDefaultAutoSelectFamilyAttemptTimeout(1000);
@@ -35,6 +43,19 @@ server.registerTool(
     inputSchema: { asn: asnSchema, prefix: prefixSchema },
   },
   (args) => checkRpki(args, makeContext()),
+);
+
+server.registerTool(
+  'run_traceroute',
+  {
+    description: `Runs a Globalping traceroute to a domain or IP address from up to ${TRACEROUTE_MAX_PROBES} probes. Returns each probe's hops with RTT, hop origin ASN (from RIPEstat, not the probe's ASN), and the provenance badge. Uses the shared Globalping rate limit (250 per hour anonymous).`,
+    inputSchema: {
+      target: z.string().describe('Domain or IP address, for example one.one.one.one'),
+      country: z.string().length(2).optional().describe('Two letter country code for the probe, for example US'),
+      limit: z.number().int().min(1).max(TRACEROUTE_MAX_PROBES).optional().describe('Number of probes, default 1'),
+    },
+  },
+  (args) => runTraceroute(args, makeContext()),
 );
 
 server.registerTool(

@@ -1,0 +1,444 @@
+{
+  "source": "https://api.globalping.io/v1/measurements/2NiOD8bjA5cZWQdof00021Y4j",
+  "capturedAt": "2026-11-22T03:49:41.643Z",
+  "httpStatus": 200,
+  "raw": {
+    "id": "2NiOD8bjA5cZWQdof00021Y4j",
+    "type": "traceroute",
+    "status": "finished",
+    "createdAt": "2026-11-22T03:49:36.649Z",
+    "updatedAt": "2026-11-22T03:49:41.479Z",
+    "target": "one.one.one.one",
+    "probesCount": 3,
+    "locations": [
+      {
+        "country": "US"
+      },
+      {
+        "country": "DE"
+      },
+      {
+        "country": "JP"
+      }
+    ],
+    "results": [
+      {
+        "probe": {
+          "continent": "NA",
+          "region": "Northern America",
+          "country": "US",
+          "state": "NY",
+          "city": "Buffalo",
+          "asn": 36352,
+          "longitude": -78.88,
+          "latitude": 42.89,
+          "network": "HostPapa",
+          "tags": [
+            "datacenter-network"
+          ],
+          "resolvers": [
+            "8.8.8.8",
+            "8.8.4.4"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to one.one.one.one (1.1.1.1), 20 hops max, 60 byte packets\n 1  _gateway (107.173.21.129)  1.780 ms  1.700 ms\n 2  10.8.22.85 (10.8.22.85)  14.738 ms  14.810 ms\n 3  10.8.23.137 (10.8.23.137)  3.909 ms *\n 4  10.8.6.53 (10.8.6.53)  21.698 ms  21.687 ms\n 5  10.8.5.189 (10.8.5.189)  1.418 ms  1.343 ms\n 6  buf-b3-link.ip.twelve99.net (62.115.43.198)  1.547 ms  1.505 ms\n 7  buf-b4-link.ip.twelve99.net (62.115.139.228)  2.820 ms  2.799 ms\n 8  chi-bb2-link.ip.twelve99.net (62.115.141.183)  13.504 ms  13.493 ms\n 9  chi-b23-link.ip.twelve99.net (62.115.126.159)  13.010 ms  13.079 ms\n10  cloudflareusinc-ic-328261.ip.twelve99-cust.net (62.115.63.53)  12.929 ms  12.971 ms\n11  141.101.73.125 (141.101.73.125)  15.993 ms  16.015 ms\n12  one.one.one.one (1.1.1.1)  12.896 ms  12.928 ms",
+          "status": "finished",
+          "resolvedAddress": "1.1.1.1",
+          "resolvedHostname": "one.one.one.one",
+          "hops": [
+            {
+              "resolvedAddress": "107.173.21.129",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 1.78
+                },
+                {
+                  "rtt": 1.7
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.8.22.85",
+              "resolvedHostname": "10.8.22.85",
+              "timings": [
+                {
+                  "rtt": 14.738
+                },
+                {
+                  "rtt": 14.81
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.8.23.137",
+              "resolvedHostname": "10.8.23.137",
+              "timings": [
+                {
+                  "rtt": 3.909
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.8.6.53",
+              "resolvedHostname": "10.8.6.53",
+              "timings": [
+                {
+                  "rtt": 21.698
+                },
+                {
+                  "rtt": 21.687
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.8.5.189",
+              "resolvedHostname": "10.8.5.189",
+              "timings": [
+                {
+                  "rtt": 1.418
+                },
+                {
+                  "rtt": 1.343
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "62.115.43.198",
+              "resolvedHostname": "buf-b3-link.ip.twelve99.net",
+              "timings": [
+                {
+                  "rtt": 1.547
+                },
+                {
+                  "rtt": 1.505
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "62.115.139.228",
+              "resolvedHostname": "buf-b4-link.ip.twelve99.net",
+              "timings": [
+                {
+                  "rtt": 2.82
+                },
+                {
+                  "rtt": 2.799
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "62.115.141.183",
+              "resolvedHostname": "chi-bb2-link.ip.twelve99.net",
+              "timings": [
+                {
+                  "rtt": 13.504
+                },
+                {
+                  "rtt": 13.493
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "62.115.126.159",
+              "resolvedHostname": "chi-b23-link.ip.twelve99.net",
+              "timings": [
+                {
+                  "rtt": 13.01
+                },
+                {
+                  "rtt": 13.079
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "62.115.63.53",
+              "resolvedHostname": "cloudflareusinc-ic-328261.ip.twelve99-cust.net",
+              "timings": [
+                {
+                  "rtt": 12.929
+                },
+                {
+                  "rtt": 12.971
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "141.101.73.125",
+              "resolvedHostname": "141.101.73.125",
+              "timings": [
+                {
+                  "rtt": 15.993
+                },
+                {
+                  "rtt": 16.015
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "1.1.1.1",
+              "resolvedHostname": "one.one.one.one",
+              "timings": [
+                {
+                  "rtt": 12.896
+                },
+                {
+                  "rtt": 12.928
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "EU",
+          "region": "Western Europe",
+          "country": "DE",
+          "state": null,
+          "city": "Falkenstein",
+          "asn": 24940,
+          "longitude": 12.37,
+          "latitude": 50.48,
+          "network": "Hetzner Online",
+          "tags": [
+            "datacenter-network"
+          ],
+          "resolvers": [
+            "private",
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to one.one.one.one (1.1.1.1), 20 hops max, 60 byte packets\n 1  _gateway (213.133.117.205)  0.387 ms  0.349 ms\n 2  core23.fsn1.hetzner.com (213.133.126.23)  27.996 ms  27.991 ms\n 3  core4.fra.hetzner.com (213.239.224.74)  5.117 ms  5.114 ms\n 4  core8.fra.hetzner.com (213.239.245.86)  5.211 ms  5.207 ms\n 5  static.213-133-112-34.clients.your-server.de (213.133.112.34)  20.547 ms  20.543 ms\n 6  162.158.84.79 (162.158.84.79)  5.394 ms  5.389 ms\n 7  162.158.84.39 (162.158.84.39)  6.422 ms  6.418 ms\n 8  one.one.one.one (1.1.1.1)  5.567 ms  5.562 ms",
+          "status": "finished",
+          "resolvedAddress": "1.1.1.1",
+          "resolvedHostname": "one.one.one.one",
+          "hops": [
+            {
+              "resolvedAddress": "213.133.117.205",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.387
+                },
+                {
+                  "rtt": 0.349
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "213.133.126.23",
+              "resolvedHostname": "core23.fsn1.hetzner.com",
+              "timings": [
+                {
+                  "rtt": 27.996
+                },
+                {
+                  "rtt": 27.991
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "213.239.224.74",
+              "resolvedHostname": "core4.fra.hetzner.com",
+              "timings": [
+                {
+                  "rtt": 5.117
+                },
+                {
+                  "rtt": 5.114
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "213.239.245.86",
+              "resolvedHostname": "core8.fra.hetzner.com",
+              "timings": [
+                {
+                  "rtt": 5.211
+                },
+                {
+                  "rtt": 5.207
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "213.133.112.34",
+              "resolvedHostname": "static.213-133-112-34.clients.your-server.de",
+              "timings": [
+                {
+                  "rtt": 20.547
+                },
+                {
+                  "rtt": 20.543
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "162.158.84.79",
+              "resolvedHostname": "162.158.84.79",
+              "timings": [
+                {
+                  "rtt": 5.394
+                },
+                {
+                  "rtt": 5.389
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "162.158.84.39",
+              "resolvedHostname": "162.158.84.39",
+              "timings": [
+                {
+                  "rtt": 6.422
+                },
+                {
+                  "rtt": 6.418
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "1.1.1.1",
+              "resolvedHostname": "one.one.one.one",
+              "timings": [
+                {
+                  "rtt": 5.567
+                },
+                {
+                  "rtt": 5.562
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "probe": {
+          "continent": "AS",
+          "region": "Eastern Asia",
+          "country": "JP",
+          "state": null,
+          "city": "Tokyo",
+          "asn": 31898,
+          "longitude": 139.69,
+          "latitude": 35.69,
+          "network": "Oracle",
+          "tags": [
+            "oci-ap-tokyo-1",
+            "oci",
+            "datacenter-network",
+            "u-RednotePL"
+          ],
+          "resolvers": [
+            "private"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to one.one.one.one (1.0.0.1), 20 hops max, 60 byte packets\n 1  _gateway (140.91.206.240)  0.299 ms  0.245 ms\n 2  140.204.10.80 (140.204.10.80)  1.293 ms  1.285 ms\n 3  * *\n 4  103.22.201.4 (103.22.201.4)  19.553 ms  19.547 ms\n 5  103.22.201.133 (103.22.201.133)  2.342 ms  2.334 ms\n 6  one.one.one.one (1.0.0.1)  1.445 ms  1.285 ms",
+          "status": "finished",
+          "resolvedAddress": "1.0.0.1",
+          "resolvedHostname": "one.one.one.one",
+          "hops": [
+            {
+              "resolvedAddress": "140.91.206.240",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 0.299
+                },
+                {
+                  "rtt": 0.245
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "140.204.10.80",
+              "resolvedHostname": "140.204.10.80",
+              "timings": [
+                {
+                  "rtt": 1.293
+                },
+                {
+                  "rtt": 1.285
+                }
+              ]
+            },
+            {
+              "resolvedAddress": null,
+              "resolvedHostname": null,
+              "timings": []
+            },
+            {
+              "resolvedAddress": "103.22.201.4",
+              "resolvedHostname": "103.22.201.4",
+              "timings": [
+                {
+                  "rtt": 19.553
+                },
+                {
+                  "rtt": 19.547
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "103.22.201.133",
+              "resolvedHostname": "103.22.201.133",
+              "timings": [
+                {
+                  "rtt": 2.342
+                },
+                {
+                  "rtt": 2.334
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "1.0.0.1",
+              "resolvedHostname": "one.one.one.one",
+              "timings": [
+                {
+                  "rtt": 1.445
+                },
+                {
+                  "rtt": 1.285
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "headers": {},
+  "create": {
+    "request": {
+      "type": "traceroute",
+      "target": "one.one.one.one",
+      "locations": [
+        {
+          "country": "US"
+        },
+        {
+          "country": "DE"
+        },
+        {
+          "country": "JP"
+        }
+      ]
+    },
+    "httpStatus": 202,
+    "headers": {
+      "x-ratelimit-limit": "250",
+      "x-ratelimit-remaining": "246",
+      "x-ratelimit-reset": "3594",
+      "x-request-cost": "3"
+    },
+    "body": {
+      "id": "2NiOD8bjA5cZWQdof00021Y4j",
+      "probesCount": 3
+    }
+  }
+}

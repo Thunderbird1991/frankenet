@@ -1,0 +1,187 @@
+{
+  "source": "https://api.globalping.io/v1/measurements/2ODpQIsePCD7Cibiw00021Y4j",
+  "capturedAt": "2026-11-22T03:49:36.173Z",
+  "httpStatus": 200,
+  "raw": {
+    "id": "2ODpQIsePCD7Cibiw00021Y4j",
+    "type": "traceroute",
+    "status": "finished",
+    "createdAt": "2026-11-22T03:49:30.777Z",
+    "updatedAt": "2026-11-22T03:49:35.615Z",
+    "target": "one.one.one.one",
+    "probesCount": 1,
+    "locations": [
+      {
+        "country": "US"
+      }
+    ],
+    "results": [
+      {
+        "probe": {
+          "continent": "NA",
+          "region": "Northern America",
+          "country": "US",
+          "state": "CA",
+          "city": "Los Angeles",
+          "asn": 36352,
+          "longitude": -118.24,
+          "latitude": 34.05,
+          "network": "HostPapa",
+          "tags": [
+            "datacenter-network",
+            "u-munafs4s"
+          ],
+          "resolvers": [
+            "8.8.8.8",
+            "1.1.1.1"
+          ]
+        },
+        "result": {
+          "rawOutput": "traceroute to one.one.one.one (1.0.0.1), 20 hops max, 60 byte packets\n 1  _gateway (23.95.36.9)  14.602 ms  14.518 ms\n 2  10.9.10.137 (10.9.10.137)  0.591 ms  0.580 ms\n 3  * *\n 4  be8767.agr22.lax01.atlas.cogentco.com (154.24.87.121)  0.825 ms  0.818 ms\n 5  be2586.ccr41.lax01.atlas.cogentco.com (154.54.29.245)  1.302 ms  1.386 ms\n 6  be2931.ccr31.phx01.atlas.cogentco.com (154.54.44.85)  11.163 ms  11.158 ms\n 7  be5039.rcr71.b047087-1.phx01.atlas.cogentco.com (154.54.163.78)  11.221 ms  11.276 ms\n 8  38.32.111.42 (38.32.111.42)  47.660 ms  47.654 ms\n 9  162.158.140.21 (162.158.140.21)  30.817 ms  30.813 ms\n10  one.one.one.one (1.0.0.1)  30.775 ms  30.766 ms",
+          "status": "finished",
+          "resolvedAddress": "1.0.0.1",
+          "resolvedHostname": "one.one.one.one",
+          "hops": [
+            {
+              "resolvedAddress": "23.95.36.9",
+              "resolvedHostname": "_gateway",
+              "timings": [
+                {
+                  "rtt": 14.602
+                },
+                {
+                  "rtt": 14.518
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "10.9.10.137",
+              "resolvedHostname": "10.9.10.137",
+              "timings": [
+                {
+                  "rtt": 0.591
+                },
+                {
+                  "rtt": 0.58
+                }
+              ]
+            },
+            {
+              "resolvedAddress": null,
+              "resolvedHostname": null,
+              "timings": []
+            },
+            {
+              "resolvedAddress": "154.24.87.121",
+              "resolvedHostname": "be8767.agr22.lax01.atlas.cogentco.com",
+              "timings": [
+                {
+                  "rtt": 0.825
+                },
+                {
+                  "rtt": 0.818
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "154.54.29.245",
+              "resolvedHostname": "be2586.ccr41.lax01.atlas.cogentco.com",
+              "timings": [
+                {
+                  "rtt": 1.302
+                },
+                {
+                  "rtt": 1.386
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "154.54.44.85",
+              "resolvedHostname": "be2931.ccr31.phx01.atlas.cogentco.com",
+              "timings": [
+                {
+                  "rtt": 11.163
+                },
+                {
+                  "rtt": 11.158
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "154.54.163.78",
+              "resolvedHostname": "be5039.rcr71.b047087-1.phx01.atlas.cogentco.com",
+              "timings": [
+                {
+                  "rtt": 11.221
+                },
+                {
+                  "rtt": 11.276
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "38.32.111.42",
+              "resolvedHostname": "38.32.111.42",
+              "timings": [
+                {
+                  "rtt": 47.66
+                },
+                {
+                  "rtt": 47.654
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "162.158.140.21",
+              "resolvedHostname": "162.158.140.21",
+              "timings": [
+                {
+                  "rtt": 30.817
+                },
+                {
+                  "rtt": 30.813
+                }
+              ]
+            },
+            {
+              "resolvedAddress": "1.0.0.1",
+              "resolvedHostname": "one.one.one.one",
+              "timings": [
+                {
+                  "rtt": 30.775
+                },
+                {
+                  "rtt": 30.766
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "headers": {},
+  "create": {
+    "request": {
+      "type": "traceroute",
+      "target": "one.one.one.one",
+      "limit": 1,
+      "locations": [
+        {
+          "country": "US"
+        }
+      ]
+    },
+    "httpStatus": 202,
+    "headers": {
+      "x-ratelimit-limit": "250",
+      "x-ratelimit-remaining": "249",
+      "x-ratelimit-reset": "3600",
+      "x-request-cost": "1"
+    },
+    "body": {
+      "id": "2ODpQIsePCD7Cibiw00021Y4j",
+      "probesCount": 1
+    }
+  }
+}

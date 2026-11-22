@@ -29,6 +29,11 @@ const HTTP_CAPTURES = [
   { name: 'ripestat-rpki-invalid-length', url: rpki('AS13335', '1.1.1.0/25') },
   { name: 'ripestat-rpki-unknown', url: rpki('AS64500', '192.0.2.0/24') },
   { name: 'ripestat-rpki-bad-input-400', url: rpki('AS13335', 'garbage') },
+  // Hop ASN lookup: Cogent router hop seen in a traceroute on 2026-11-15.
+  {
+    name: 'ripestat-network-info-154-54-164-233',
+    url: 'https://stat.ripe.net/data/network-info/data.json?resource=154.54.164.233&sourceapp=frankenet',
+  },
 ];
 
 async function captureHttp({ name, url }) {
@@ -224,8 +229,73 @@ async function captureRisLive(cfg) {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Globalping traceroute: POST /v1/measurements, then poll GET /v1/measurements/{id},
+// waiting 500 ms AFTER each response. Anonymous limit is 250 measurements per hour, so run
+// these once. With several locations the API takes the probe count per location (each
+// location gets 1 probe), so the three-country capture sends no top-level `limit`.
+// File: { source, capturedAt, httpStatus, raw: <final measurement body>, headers, create: {...} }.
+// ---------------------------------------------------------------------------
+const GP_BASE = 'https://api.globalping.io/v1/measurements';
+const GP_TOTAL_TIMEOUT_MS = 60_000;
+const GP_HEADERS = ['x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'x-credits-remaining', 'x-request-cost'];
+const GP_CAPTURES = [
+  {
+    name: 'globalping-traceroute-1probe',
+    body: { type: 'traceroute', target: 'one.one.one.one', limit: 1, locations: [{ country: 'US' }] },
+  },
+  {
+    name: 'globalping-traceroute-3probes',
+    body: {
+      type: 'traceroute',
+      target: 'one.one.one.one',
+      locations: [{ country: 'US' }, { country: 'DE' }, { country: 'JP' }],
+    },
+  },
+];
+
+const pick = (res) => Object.fromEntries(GP_HEADERS.filter((h) => res.headers.has(h)).map((h) => [h, res.headers.get(h)]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function captureGlobalping({ name, body }) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), GP_TOTAL_TIMEOUT_MS);
+  try {
+    const created = await fetch(GP_BASE, {
+      method: 'POST',
+      signal: ctrl.signal,
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const createBody = await created.json();
+    const create = { request: body, httpStatus: created.status, headers: pick(created), body: createBody };
+    if (created.status !== 202) {
+      console.log(`FAILED ${name}: create returned HTTP ${created.status} ${JSON.stringify(createBody)}`);
+      return false;
+    }
+    const url = `${GP_BASE}/${createBody.id}`;
+    let res;
+    let raw;
+    for (;;) {
+      await sleep(500); // wait after the previous response, never in parallel with it
+      res = await fetch(url, { signal: ctrl.signal, headers: { accept: 'application/json' } });
+      raw = await res.json();
+      if (res.status !== 200 || raw.status !== 'in-progress') break;
+    }
+    save(name, { source: url, capturedAt: new Date().toISOString(), httpStatus: res.status, raw, headers: pick(res), create }, 2);
+    console.log(`SAVED  ${name} (HTTP ${res.status}, status ${raw.status}, ${raw.results?.length} results of ${createBody.probesCount} probes)`);
+    return res.status === 200 && raw.status !== 'in-progress';
+  } catch (error) {
+    console.log(`FAILED ${name}: ${String(error)}`);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const ALL = [
   ...HTTP_CAPTURES.map((c) => ({ name: c.name, run: () => captureHttp(c) })),
+  ...GP_CAPTURES.map((c) => ({ name: c.name, run: () => captureGlobalping(c) })),
   ...RIS_CAPTURES.map((c) => ({ name: c.name, run: () => captureRisLive(c) })),
 ];
 

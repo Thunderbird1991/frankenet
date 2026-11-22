@@ -1,0 +1,27 @@
+{
+  "source": "https://stat.ripe.net/data/network-info/data.json?resource=154.54.164.233&sourceapp=frankenet",
+  "capturedAt": "2026-11-22T03:29:41.817Z",
+  "httpStatus": 200,
+  "raw": {
+    "messages": [],
+    "see_also": [],
+    "version": "1.1",
+    "data_call_name": "network-info",
+    "data_call_status": "supported",
+    "cached": false,
+    "query_id": "20261122032941-f5ea4f11-f636-4a7e-a6f6-55fb8ba301dd",
+    "process_time": 9,
+    "server_id": "app180",
+    "build_version": "v0.12.3-2-2026.11.16",
+    "pipeline": "1517264",
+    "status": "ok",
+    "status_code": 200,
+    "time": "2026-11-22T03:29:41.758216",
+    "data": {
+      "asns": [
+        "174"
+      ],
+      "prefix": "154.48.0.0/12"
+    }
+  }
+}

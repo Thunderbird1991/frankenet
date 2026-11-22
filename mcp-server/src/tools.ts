@@ -3,7 +3,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createRisLiveStream, getRpkiValidation, isIsoUtc } from '../../src/adapters';
+import { createRisLiveStream, getRpkiValidation, getTraceroute, isIsoUtc } from '../../src/adapters';
 import type { AdapterContext, Provenance } from '../../src/adapters';
 
 export interface ToolResult {
@@ -43,6 +43,62 @@ export async function checkRpki(input: { asn: string | number; prefix: string },
       verdict: roa.verdict,
     })),
     validator: v.validator,
+    provenance: r.telemetry.provenance,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// run_traceroute
+// ---------------------------------------------------------------------------
+
+export const TRACEROUTE_MAX_PROBES = 5;
+
+/**
+ * Globalping traceroute through getTraceroute. `probeAsn` is the ASN of the probe's own network.
+ * A hop's `asn` is the origin ASN of the prefix that covers the hop address (RIPEstat network-info),
+ * and is null for private hops, silent hops, or when a prefix has several origins (see `asns`).
+ */
+export async function runTraceroute(
+  input: { target: string; country?: string; limit?: number },
+  ctx: AdapterContext,
+): Promise<ToolResult> {
+  const limit = Math.min(Math.max(Math.trunc(input.limit ?? 1), 1), TRACEROUTE_MAX_PROBES);
+  const country = input.country?.trim().toUpperCase();
+  const r = await getTraceroute(
+    {
+      target: input.target,
+      limit,
+      ...(country !== undefined && country !== '' ? { locations: [{ country }] } : {}),
+    },
+    { initiator: 'user' },
+    ctx,
+  );
+  if (!r.ok) return failure(r.error);
+  const m = r.telemetry.value;
+  return json({
+    ok: true,
+    target: m.target,
+    measurementId: m.measurementId,
+    status: m.status,
+    rateLimitRemaining: m.rateLimitRemaining,
+    probes: m.results.map((t) => ({
+      country: t.probe.country,
+      city: t.probe.city,
+      probeAsn: `AS${t.probe.asn}`,
+      probeNetwork: t.probe.network,
+      status: t.status,
+      resolvedAddress: t.resolvedAddress,
+      hops: t.hops.map((h) => ({
+        ttl: h.index,
+        address: h.address,
+        hostname: h.hostname,
+        rttAvgMs: h.rttAvgMs,
+        timedOut: h.timedOut,
+        asn: h.asn === null ? null : `AS${h.asn}`,
+        asns: h.asns.map((a) => `AS${a}`),
+        asnStatus: h.asnStatus,
+      })),
+    })),
     provenance: r.telemetry.provenance,
   });
 }

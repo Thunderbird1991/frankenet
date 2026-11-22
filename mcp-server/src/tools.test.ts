@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDefaultContext } from '../../src/adapters';
 import type { AdapterContext } from '../../src/adapters';
 import { parseSnapshotFile } from '../../src/adapters/cache/snapshot';
-import { captureGhostSnapshot, checkRpki, risLiveSample } from './tools';
+import { captureGhostSnapshot, checkRpki, risLiveSample, runTraceroute } from './tools';
 import type { ToolResult } from './tools';
 
 // Test doubles for the network. These are inputs to the code under test, not telemetry shown to a player.
@@ -50,6 +50,33 @@ describe('check_rpki', () => {
   it('returns an error result for a bad prefix instead of throwing', async () => {
     const result = await checkRpki({ asn: 64500, prefix: 'not-a-prefix' }, contextWith({ fetch: fakeFetch(RIPESTAT_BODY) }));
     expect(result.isError).toBe(true);
+  });
+});
+
+describe('run_traceroute', () => {
+  it('returns hops with RTT, hop origin ASN apart from the probe ASN, and the provenance badge', async () => {
+    // Real Globalping fixture written by scripts/capture-fixtures.mjs.
+    const fixture = JSON.parse(
+      await readFile(new URL('../../src/adapters/__fixtures__/globalping-traceroute-1probe.json', import.meta.url), 'utf8'),
+    ) as { raw: unknown; create: { body: unknown; headers: Record<string, string> } };
+    const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
+      new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+    const fetchStub: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes('stat.ripe.net')) return json({ status: 'ok', data: { asns: ['174'], prefix: '154.48.0.0/12' } });
+      return init?.method === 'POST' ? json(fixture.create.body, 202, fixture.create.headers) : json(fixture.raw);
+    };
+    const result = await runTraceroute({ target: 'one.one.one.one', country: 'us', limit: 1 }, contextWith({ fetch: fetchStub, now: () => new Date() }));
+    const out = parse(result);
+    expect(result.isError).toBeUndefined();
+    expect(out['target']).toBe('one.one.one.one');
+    expect(out['provenance']).toMatchObject({ badge: 'LIVE_STREAM' });
+    const probe = (out['probes'] as { probeAsn: string; hops: Record<string, unknown>[] }[])[0];
+    expect(probe?.probeAsn).toBe('AS36352');
+    expect(probe?.hops.length).toBe(10);
+    expect(probe?.hops[2]).toMatchObject({ ttl: 3, timedOut: true, rttAvgMs: null });
+    expect(probe?.hops[1]).toMatchObject({ address: '10.9.10.137', asnStatus: 'private', asn: null });
+    expect(probe?.hops[3]).toMatchObject({ asn: 'AS174', asnStatus: 'resolved' });
   });
 });
 

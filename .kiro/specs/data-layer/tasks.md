@@ -151,38 +151,41 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
 
 ### Hop ASN lookup
 
-- [ ] P1-1. Fixtures: `network-info`
+- [x] P1-1. Fixtures: `network-info`
   - Extend `capture-fixtures.mjs` with one RIPEstat `network-info` call for a public router IP (for example the Cogent hop seen on 2026-11-15, `154.54.164.233`). Run, inspect, commit.
   - _Requirements: 20.2, 12.1_
 
-- [ ] P1-2. `network-info` adapter
+- [x] P1-2. `network-info` adapter
   - `src/adapters/ripestatNetworkInfo.ts`: `lookupAsnForIp(ip, opts, ctx)` through `resolveTelemetry` (adapter id `ripestat-network-info`, 24 h TTL), plus a `mapWithConcurrency(items, 4, fn)` helper.
   - Tests: the real fixture gives `asns: [174]`, `prefix: '154.48.0.0/12'`; an empty `asns` list (mutated fixture, named) gives an empty result; a private address makes no `fetch` call; the helper never runs more than 4 calls at once (instrumented fake).
   - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5_
 
 ### Globalping
 
-- [ ] P1-3. Fixtures: Globalping
+- [x] P1-3. Fixtures: Globalping
+  - Notes (2026-11-22, run once, `x-ratelimit-remaining` 249 then 246 of 250): `globalping-traceroute-1probe`: 1 probe (US, AS36352 HostPapa), finished, 10 hops, hop 3 has no reply (`timings: []`), hop 9 RTT (30.8 ms) is lower than hop 8 (47.7 ms). `globalping-traceroute-3probes`: 3 probes (US AS36352 12 hops, DE AS24940 8 hops, JP AS31898 6 hops, one timed-out hop), all `finished`, none failed. The 3-probe request uses one probe per location and no top-level `limit` (the per-location form guarantees three countries). Poll responses carried no rate-limit headers, so the create response headers are stored under `create.headers`. P1-4 expectations (11 hops, hop 5) must use these real values instead.
   - Extend `capture-fixtures.mjs` with two real measurements: a traceroute to `one.one.one.one` with `limit: 1` from `country: US`, and one with `limit: 3` from three different countries (for example US, DE, JP). Each uses create plus polling that waits 500 ms after each response. Save the final measurement body and the response headers needed (`x-ratelimit-remaining`). Run once only (limit is 250 per hour).
   - Inspect the files. Record in the task notes how many probes each returned and whether any probe failed.
   - _Requirements: 20.2, 11.1, 11.2_
 
-- [ ] P1-4. Globalping parser
+- [x] P1-4. Globalping parser
   - `src/adapters/globalping.ts` (parse part): map **every** `results[]` entry to a `ProbeTrace` and build a `TracerouteMeasurement` per design 7.4. Hop mapping: `timings: []` gives `timedOut: true` and null RTTs; `rttAvgMs` is the mean rounded to 0.1 ms; no reordering or smoothing.
   - Tests: for the `limit: 1` fixture, `results.length === probesCount`, 11 hops, hop 5 `timedOut`, RTT summary equals a hand calculation on one hop, hop 4 RTT stays lower than hop 3 (no smoothing). For the `limit: 3` fixture, `results.length === probesCount`, order matches the API, each probe's hop count equals its `hops` length. Mutated fixtures (titles start "mutated fixture:"): probe 2 `status: "failed"` keeps probes 1 and 3 and gives probe 2 an empty `hops`; `results: []` on a finished measurement gives a `schema` error.
   - _Requirements: 11.5, 11.6, 11.7, 11.8, 11.13_
 
-- [ ] P1-5. Globalping create and poll
+- [x] P1-5. Globalping create and poll
   - Add `fetchLive` to `globalping.ts`: validate the target with `classifyTarget`, `POST /v1/measurements`, handle 202 with `{ id, probesCount }`, poll `GET /v1/measurements/{id}` waiting 500 ms **after** each response until `status !== 'in-progress'`, bound by the total timeout, read `X-RateLimit-Remaining`. Build the query key from target, protocol, ip version, limit and sorted locations.
   - Tests with fake timers and a fake `fetch` serving the real fixtures: the wait happens after the response; polling stops when the status changes; 429 gives `rate-limited` with `retryAfterSeconds`; 400, 403 and 422 give `http` with the API message; the total timeout stops polling; `rateLimitRemaining` is read.
   - _Requirements: 11.1 to 11.4, 11.9, 11.10, 11.11, 11.14, 3.5_
 
-- [ ] P1-6. `getTraceroute`, enrichment, prefetch
+- [x] P1-6. `getTraceroute`, enrichment, prefetch
+  - Notes: the in-flight entry is removed when the promise settles (success or failure), not only on failure. After that the 15 minute cache serves repeat calls, so `initiator: 'user'` can still force a live run. Private hops are marked `private` in the parser, so enrichment never looks them up.
   - Add `getTraceroute()` and `prefetchTraceroute()`. Enrichment collects distinct routable addresses across all probes, looks each up once with `lookupAsnForIp` (concurrency 4), and sets `asn`, `asns`, `asnStatus`, `asnProvenance` on each hop. Enrichment runs after `resolveTelemetry` on every path. A failed enrichment still returns the trace. `initiator: 'user'` also bypasses the fresh cache for the enrichment calls. A rate-limited or failed measurement falls through to a bundled snapshot.
   - Tests: three probes sharing an address cause one `network-info` call for it; private hops get `asnStatus: 'private'` and no call; all lookups failing still returns the trace; `prefetchTraceroute` then `getTraceroute` with the same query makes one POST; a different `locations` value does not join the prefetch; `initiator: 'floor'` within 15 minutes makes no POST; `initiator: 'user'` makes one; 429 with a bundled snapshot returns `CACHED_SNAPSHOT`.
   - _Requirements: 11.12, 12.1 to 12.8, 4.9, 4.10_
 
-- [ ] P1-7. Globalping and hop ASN accuracy review
+- [x] P1-7. Globalping and hop ASN accuracy review
+  - Notes: one pass. Fixed: ghost traces are not enriched (a present-day origin must not land on a historical hop; `getTraceroute` has no ghost path today, so no test); hop `asn` is set only when there is one origin, MOAS uses `asns`; the test double for network-info is labeled as mutated. Not reviewed: range coverage of `isGloballyRoutable` (done in P0-13).
   - Delegate `globalping.ts` and `ripestatNetworkInfo.ts` to `network-accuracy-reviewer` (the probe ASN is not a hop ASN; private hops are not given an ASN; RTT is not smoothed). Fix every FAIL.
   - _Requirements: 11.7, 12.2_
 
