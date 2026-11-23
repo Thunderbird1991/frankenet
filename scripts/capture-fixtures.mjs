@@ -36,6 +36,19 @@ const HTTP_CAPTURES = [
   },
 ];
 
+// IODA v2. Times are epoch seconds (relative values such as "-7d" are NOT parsed: the API echoes from: 0).
+// Confirmed live on 2026-11-23, see docs/AGENT_CATCHES.md.
+const IODA = 'https://api.ioda.inetintel.cc.gatech.edu/v2';
+const nowS = Math.floor(Date.now() / 1000);
+const DAY_S = 86_400;
+const iodaWindow = (secs) => `from=${nowS - secs}&until=${nowS}`;
+HTTP_CAPTURES.push(
+  { name: 'ioda-outages-events', url: `${IODA}/outages/events?entityType=country&${iodaWindow(7 * DAY_S)}&limit=5` },
+  { name: 'ioda-outages-summary', url: `${IODA}/outages/summary?entityType=country&${iodaWindow(7 * DAY_S)}&orderBy=score/desc&limit=3` },
+  { name: 'ioda-signals-asn-13335-bgp', url: `${IODA}/signals/raw/asn/13335?${iodaWindow(6 * 3600)}&datasource=bgp&maxPoints=6` },
+  { name: 'ioda-signals-asn-13335-ping-slash24', url: `${IODA}/signals/raw/asn/13335?${iodaWindow(6 * 3600)}&datasource=ping-slash24&maxPoints=6` },
+);
+
 async function captureHttp({ name, url }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDefaultContext } from '../../src/adapters';
 import type { AdapterContext } from '../../src/adapters';
 import { parseSnapshotFile } from '../../src/adapters/cache/snapshot';
-import { captureGhostSnapshot, checkRpki, risLiveSample, runTraceroute } from './tools';
+import { captureGhostSnapshot, checkRpki, getOutageSignals, risLiveSample, runTraceroute } from './tools';
 import type { ToolResult } from './tools';
 
 // Test doubles for the network. These are inputs to the code under test, not telemetry shown to a player.
@@ -77,6 +77,35 @@ describe('run_traceroute', () => {
     expect(probe?.hops[2]).toMatchObject({ ttl: 3, timedOut: true, rttAvgMs: null });
     expect(probe?.hops[1]).toMatchObject({ address: '10.9.10.137', asnStatus: 'private', asn: null });
     expect(probe?.hops[3]).toMatchObject({ asn: 'AS174', asnStatus: 'resolved' });
+  });
+});
+
+describe('get_outage_signals', () => {
+  it('returns bgp and ping-slash24 series with null gaps kept and a provenance badge for each', async () => {
+    // Real IODA fixtures written by scripts/capture-fixtures.mjs.
+    const load = async (name: string): Promise<{ raw: unknown }> =>
+      JSON.parse(await readFile(new URL(`../../src/adapters/__fixtures__/${name}.json`, import.meta.url), 'utf8')) as { raw: unknown };
+    const bgp = await load('ioda-signals-asn-13335-bgp');
+    const ping = await load('ioda-signals-asn-13335-ping-slash24');
+    const urls: string[] = [];
+    const fetchStub: typeof fetch = async (input) => {
+      const url = String(input);
+      urls.push(url);
+      return new Response(JSON.stringify(url.includes('datasource=bgp') ? bgp.raw : ping.raw), { status: 200 });
+    };
+    const result = await getOutageSignals({ entityType: 'asn', code: 'AS13335', hours: 6 }, contextWith({ fetch: fetchStub }));
+    const out = parse(result);
+    expect(result.isError).toBeUndefined();
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain('/v2/signals/raw/asn/13335?');
+    expect(out['windowHours']).toBe(6);
+    const b = out['bgp'] as { series: { datasource: string; values: (number | null)[] }[]; provenance: unknown };
+    const p = out['pingSlash24'] as { series: { datasource: string }[]; provenance: unknown };
+    expect(b.series[0]?.datasource).toBe('bgp');
+    expect(b.series[0]?.values.at(-1)).toBeNull();
+    expect(p.series[0]?.datasource).toBe('ping-slash24');
+    expect(b.provenance).toMatchObject({ badge: 'LIVE_STREAM', capturedAt: fixedNow.toISOString() });
+    expect(p.provenance).toMatchObject({ badge: 'LIVE_STREAM' });
   });
 });
 

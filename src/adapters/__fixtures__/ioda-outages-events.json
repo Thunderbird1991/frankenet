@@ -1,0 +1,98 @@
+{
+  "source": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events?entityType=country&from=1794835645&until=1795440445&limit=5",
+  "capturedAt": "2026-11-23T13:27:32.366Z",
+  "httpStatus": 200,
+  "raw": {
+    "type": "outages.events",
+    "metadata": {
+      "requestTime": "2026-11-23T13:27:29+00:00",
+      "responseTime": "2026-11-23T13:27:33+00:00"
+    },
+    "requestParameters": {
+      "from": "1794835645",
+      "until": "1795440445",
+      "datasource": null,
+      "includeAlerts": false,
+      "format": "codf",
+      "limit": 5,
+      "page": null,
+      "relatedTo": null,
+      "entityType": "country",
+      "entityCode": null,
+      "orderBy": null,
+      "overall": false,
+      "ignoreMethods": null,
+      "extendWindow": 1209600
+    },
+    "error": null,
+    "perf": null,
+    "data": [
+      {
+        "location": "country/GI",
+        "start": 1793877900,
+        "duration": 1209600,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "bgp",
+        "status": 0,
+        "fraction": null,
+        "score": 23787.610619469026,
+        "location_name": "Gibraltar",
+        "overlaps_window": true
+      },
+      {
+        "location": "country/GQ",
+        "start": 1794410400,
+        "duration": 956100,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "bgp",
+        "status": 0,
+        "fraction": null,
+        "score": 25910.56910569106,
+        "location_name": "Equatorial Guinea",
+        "overlaps_window": true
+      },
+      {
+        "location": "country/SC",
+        "start": 1794418200,
+        "duration": 1022245,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "bgp",
+        "status": 0,
+        "fraction": null,
+        "score": 28343.207024029576,
+        "location_name": "Seychelles",
+        "overlaps_window": true
+      },
+      {
+        "location": "country/TJ",
+        "start": 1794430200,
+        "duration": 476700,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "bgp",
+        "status": 0,
+        "fraction": null,
+        "score": 8589.18918918919,
+        "location_name": "Tajikistan",
+        "overlaps_window": true
+      },
+      {
+        "location": "country/RS",
+        "start": 1794486300,
+        "duration": 954145,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "bgp",
+        "status": 0,
+        "fraction": null,
+        "score": 17671.258136440465,
+        "location_name": "Serbia",
+        "overlaps_window": true
+      }
+    ],
+    "copyright": "This data is Copyright (c) 2021-2025 Georgia Tech Research Corporation. All Rights Reserved."
+  }
+}

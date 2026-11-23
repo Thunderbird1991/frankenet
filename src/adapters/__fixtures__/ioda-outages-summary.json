@@ -1,0 +1,80 @@
+{
+  "source": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/summary?entityType=country&from=1794835652&until=1795440452&orderBy=score/desc&limit=3",
+  "capturedAt": "2026-11-23T13:27:38.495Z",
+  "httpStatus": 200,
+  "raw": {
+    "type": "outages.summary",
+    "metadata": {
+      "requestTime": "2026-11-23T13:27:35+00:00",
+      "responseTime": "2026-11-23T13:27:39+00:00"
+    },
+    "requestParameters": {
+      "from": "1794835652",
+      "until": "1795440452",
+      "limit": 3,
+      "page": null,
+      "relatedTo": null,
+      "entityType": "country",
+      "entityCode": null,
+      "orderBy": "score/desc",
+      "ignoreMethods": null,
+      "extendWindow": 1209600
+    },
+    "error": null,
+    "perf": null,
+    "data": [
+      {
+        "scores": {
+          "ping-slash24.median": 18883.953706599936,
+          "bgp.median": 5135.972461273667,
+          "overall": 34380272.4143816
+        },
+        "event_cnt": 7,
+        "entity": {
+          "code": "VI",
+          "name": "Us Virgin Islands",
+          "subnames": [],
+          "type": "country",
+          "attrs": {
+            "fqid": "geo.netacuity.NA.VI"
+          }
+        }
+      },
+      {
+        "scores": {
+          "bgp.median": 159.33232169954476,
+          "gtr.sarima": 12557.291016066814,
+          "overall": 800408.5321317241
+        },
+        "event_cnt": 4,
+        "entity": {
+          "code": "HT",
+          "name": "Haiti",
+          "subnames": [],
+          "type": "country",
+          "attrs": {
+            "fqid": "geo.netacuity.NA.HT"
+          }
+        }
+      },
+      {
+        "scores": {
+          "gtr.sarima": 14701.381054041696,
+          "bgp.median": 42.91845493562232,
+          "overall": 630960.5602593003
+        },
+        "event_cnt": 2,
+        "entity": {
+          "code": "GF",
+          "name": "French Guiana",
+          "subnames": [],
+          "type": "country",
+          "attrs": {
+            "fqid": "geo.netacuity.SA.GF"
+          }
+        }
+      }
+    ],
+    "copyright": "This data is Copyright (c) 2021-2025 Georgia Tech Research Corporation. All Rights Reserved."
+  }
+}

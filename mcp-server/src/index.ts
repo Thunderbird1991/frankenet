@@ -1,4 +1,4 @@
-// FRANKENET MCP server (stdio). Tools: check_rpki, run_traceroute, capture_ghost_snapshot, ris_live_sample.
+// FRANKENET MCP server (stdio). Tools: check_rpki, run_traceroute, get_outage_signals, capture_ghost_snapshot, ris_live_sample.
 // stdout carries the MCP protocol, so this file must never write to it. Log to stderr only.
 
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
@@ -12,9 +12,12 @@ import type { AdapterContext } from '../../src/adapters';
 import {
   CAPTURE_KINDS,
   RIS_MAX_SECONDS,
+  SIGNALS_DEFAULT_HOURS,
+  SIGNALS_MAX_HOURS,
   TRACEROUTE_MAX_PROBES,
   captureGhostSnapshot,
   checkRpki,
+  getOutageSignals,
   risLiveSample,
   runTraceroute,
 } from './tools';
@@ -56,6 +59,19 @@ server.registerTool(
     },
   },
   (args) => runTraceroute(args, makeContext()),
+);
+
+server.registerTool(
+  'get_outage_signals',
+  {
+    description: `Read only. IODA BGP visibility and active probing (ping-slash24) series for a country or ASN over the last N hours (default ${SIGNALS_DEFAULT_HOURS}, max ${SIGNALS_MAX_HOURS}), each with its provenance badge. Raw IODA values with null gaps kept. It does not say what caused an outage.`,
+    inputSchema: {
+      entityType: z.enum(['country', 'asn']),
+      code: z.union([z.string(), z.number()]).describe('Two letter country code such as SG, or an ASN such as AS13335'),
+      hours: z.number().int().min(1).max(SIGNALS_MAX_HOURS).optional().describe(`Window in hours, default ${SIGNALS_DEFAULT_HOURS}`),
+    },
+  },
+  (args) => getOutageSignals(args, makeContext()),
 );
 
 server.registerTool(

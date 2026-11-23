@@ -1,0 +1,53 @@
+{
+  "source": "https://api.ioda.inetintel.cc.gatech.edu/v2/signals/raw/asn/13335?from=1795418861&until=1795440461&datasource=ping-slash24&maxPoints=6",
+  "capturedAt": "2026-11-23T13:27:42.112Z",
+  "httpStatus": 200,
+  "raw": {
+    "type": "signals",
+    "metadata": {
+      "requestTime": "2026-11-23T13:27:43+00:00",
+      "responseTime": "2026-11-23T13:27:43+00:00"
+    },
+    "requestParameters": {
+      "from": 1795418861,
+      "until": 1795440461,
+      "datasource": "ping-slash24",
+      "sourceParams": null,
+      "maxPoints": 6
+    },
+    "error": null,
+    "perf": [
+      {
+        "datasource": "ping-slash24",
+        "backend": "influxv2",
+        "timeUsed": 0.12985801696777344
+      }
+    ],
+    "data": [
+      [
+        {
+          "entityType": "asn",
+          "entityCode": "13335",
+          "entityName": "AS13335 (CLOUDFLARENET)",
+          "entityFqid": "asn.13335",
+          "datasource": "ping-slash24",
+          "subtype": "",
+          "from": 1795417200,
+          "until": 1795442400,
+          "step": 3600,
+          "nativeStep": 600,
+          "values": [
+            3562.3333333333335,
+            3569.5,
+            3561,
+            3565.3333333333335,
+            3559.8333333333335,
+            3562.6666666666665,
+            3571
+          ]
+        }
+      ]
+    ],
+    "copyright": "This data is Copyright (c) 2021-2025 Georgia Tech Research Corporation. All Rights Reserved."
+  }
+}

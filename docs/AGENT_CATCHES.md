@@ -1,5 +1,16 @@
 # Agent catches
 
+## 2026-11-23: IODA v2 response shape, confirmed live before writing `ioda.ts` (P1-8, P1-9)
+
+Base `https://api.ioda.inetintel.cc.gatech.edu`. The docs page fetch returned no readable text, so shapes come from real requests (fixtures `ioda-*.json`, captured by `scripts/capture-fixtures.mjs`).
+
+- **Times are epoch seconds.** `from=-7d&until=now` is accepted but ignored (the echo shows `from: 0`, empty data, and `events` returned HTTP 400). Always send integers.
+- `GET /v2/outages/events?entityType=country&from&until&limit` gives `{type, metadata, requestParameters, error, perf, data[], copyright}`. Each `data[]` item: `location` (`"country/GI"`), `start`, `duration`, `uncertainty`, `method`, `datasource`, `status`, `fraction`, `score`, `location_name`, `overlaps_window`.
+- `GET /v2/outages/summary?entityType=country&from&until&orderBy=score/desc&limit` gives `data[]` items `{scores{<name>: number}, event_cnt, entity{code, name, subnames, type, attrs{fqid}}}`. Score names vary per entity (`bgp.median`, `ping-slash24.median`, `gtr.sarima`, `overall`).
+- `GET /v2/signals/raw/asn/13335?from&until&datasource=bgp|ping-slash24&maxPoints` gives `data` as an **array of arrays** of series: `{entityType, entityCode, entityName, entityFqid, datasource, subtype, from, until, step, nativeStep, values[]}`. `values` may hold `null` (the live bgp series ended with one). The series `from`/`until` are aligned to `step` and differ from the request.
+- `error` is `null` on success. A non-null `error` is mapped to an `http` AdapterError.
+- No ASN or country outage verdict is computed in `ioda.ts`.
+
 Real findings from the `network-accuracy-reviewer` sub-agent, with what was wrong and how it was fixed.
 
 ## 2026-11-15: P0 normalizers and T568B (`cidr.ts`, `ip.ts`, `t568b.ts`)

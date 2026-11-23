@@ -4,6 +4,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRisLiveStream, getRpkiValidation, getTraceroute, isIsoUtc } from '../../src/adapters';
+import { getOutageSignalPair } from '../../src/adapters/ioda';
 import type { AdapterContext, Provenance } from '../../src/adapters';
 
 export interface ToolResult {
@@ -100,6 +101,42 @@ export async function runTraceroute(
       })),
     })),
     provenance: r.telemetry.provenance,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// get_outage_signals
+// ---------------------------------------------------------------------------
+
+export const SIGNALS_MAX_HOURS = 168;
+export const SIGNALS_DEFAULT_HOURS = 24;
+
+/**
+ * IODA `bgp` and `ping-slash24` series through getOutageSignalPair, one window for both. The series
+ * are IODA's values untouched (`null` is a gap). No outage verdict is computed here: The Doctor's
+ * rules engine decides, not this tool. Each datasource carries its own provenance.
+ */
+export async function getOutageSignals(
+  input: { entityType: 'country' | 'asn'; code: string | number; hours?: number },
+  ctx: AdapterContext,
+): Promise<ToolResult> {
+  const hours = Math.min(Math.max(Math.trunc(input.hours ?? SIGNALS_DEFAULT_HOURS), 1), SIGNALS_MAX_HOURS);
+  const untilSeconds = Math.floor(ctx.now().getTime() / 1000);
+  const pair = await getOutageSignalPair(
+    { entityType: input.entityType, entityCode: input.code, maxPoints: Math.min(hours, 48) },
+    { initiator: 'user', fromSeconds: untilSeconds - hours * 3600, untilSeconds },
+    ctx,
+  );
+  if (!pair.bgp.ok && !pair.ping.ok) return failure(pair.bgp.error);
+  const part = (r: typeof pair.bgp) =>
+    r.ok ? { ok: true, series: r.telemetry.value, provenance: r.telemetry.provenance } : { ok: false, error: { kind: r.error.kind, message: r.error.message } };
+  return json({
+    ok: true,
+    entityType: input.entityType,
+    code: String(input.code),
+    windowHours: hours,
+    bgp: part(pair.bgp),
+    pingSlash24: part(pair.ping),
   });
 }
 
