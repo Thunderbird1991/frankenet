@@ -1,5 +1,43 @@
 # Agent catches
 
+## 2026-11-23: IODA retention probe and the Rogers AS812 ghost candidate (Floor 2 spec, task 1.3)
+
+All with the web fetch tool, nothing saved, nothing hand written. Base `https://api.ioda.inetintel.cc.gatech.edu/v2`.
+
+| Request | Result |
+|---|---|
+| `signals/raw/asn/13335`, `bgp`, 2021-11-15, 2021-12-15, 2022-01-15 (one day each) | HTTP 200, `data: [[]]` each time. IODA serves nothing for these dates. |
+| `signals/raw/asn/812`, `bgp` and `ping-slash24`, 2022-07-07 12:00 to 2022-07-09 00:00 | Both series returned with values. So the retention starts somewhere between 2022-01-15 and 2022-07-08 (the exact boundary was not probed, it is not needed). |
+| `outages/events?entityType=asn&entityCode=812&from=1657152000&until=1657411200&limit=20` | `entityCode` is accepted. Four events for AS812 (ROGERS-COMMUNICATIONS): `ping-slash24` start 1657269600 (2022-07-08T08:40:00Z), duration 92,400 s, score 87,815.8; `merit-nt` start 1657269840 (08:44:00Z), score 219,893.3; `bgp` start 1657269900 (08:45:00Z), duration 55,200 s, score 71,771.0; a short `ping-slash24` event at 1657363200 (2022-07-09T10:40:00Z), 1,800 s, score 670.8. Start times were read from the endpoint, not assumed. |
+
+Checking the verdict on the real series, computed by hand from the fetched numbers (the capture task recomputes it with the real code and overwrites this note if it differs). The series were requested with `from=1657226640&until=1657356240` (a window anchored on the 08:44 event). IODA aligned `from` down to 1657225800, which is the same series as for the 08:40 anchor that the design uses (`from=1657226400&until=1657356000`), and the event part starts at the same point (09:00Z). Window: 12 h before the event start to 24 h after, baseline = median of the points before the start, drop = `1 - sustainedLow / baseline`, `sustainedLow` = lowest level held for 2 consecutive points.
+
+| Series step | BGP baseline | BGP sustained low | BGP drop | Probing baseline | Probing sustained low | Probing drop | Verdict under option A (`GONE = 0.90`) |
+|---|---|---|---|---|---|---|---|
+| 1800 s (`maxPoints=72`) | 21,398 | 1,101.8 | 0.949 | 8,486 | 91.7 | 0.989 | Broken Route, branch "routes gone" |
+| 3600 s (`maxPoints=36`) | 21,398 | 3,485.4 | 0.837 | about 8,490 | 92.2 | 0.989 | Power Cut |
+
+**Catch: the verdict depends on the series step.** Averaging over 60 minutes smears the BGP dip (it flaps: the 30 minute series goes 20,892, 14,690, 2,384, 3,683, 11,872, 4,290, 4,489, 9,911, 5,473, 1,498, 290, 1,102, 3,743, 6,699, 19,112), so the same event reads as a 0.84 drop at one step and a 0.95 drop at the other. The Floor 2 design therefore fixes the step (1800 s, `maxPoints` computed from the window) and requires the returned `step` to be at most 3600 s. The `0.90` boundary is a placeholder and this event sits 0.05 above it at the chosen step, so it is a weak check of that value. A second real event is needed to say more.
+
+Ground truth for context, not used by any code: the Rogers outage was publicly reported as a core network change and not as a power loss. Under option A the 1800 s reading is Broken Route "routes gone", the pattern of withdrawn routes, and the Doctor's lines do not name a cause.
+
+Optus AS4804 (2023-11-08) was not probed: the instruction was to use the first event that qualifies, and Rogers does.
+
+## 2026-11-23: Facebook 2021-10-04 ghost, historical IODA and RIPEstat checks (P1-16, P1-18). No ghost file written.
+
+One live request first, as required, with the web fetch tool (nothing saved, nothing hand written):
+
+| Call | Result |
+|---|---|
+| IODA `signals/raw/asn/32934?from=1633348800&until=1633402800&datasource=bgp` | HTTP 200, `error: null`, `data: [[]]` (no series). |
+| same, `datasource=ping-slash24` | HTTP 200, `data: [[]]`. |
+| control: IODA `signals/raw/asn/13335`, same window, `bgp` | HTTP 200, `data: [[]]`. Empty for another ASN too, so the 2021 window is not served at all, not only for AS32934. |
+| RIPEstat `bgp-update-activity` AS32934, 2021-10-04T12:00 to 2021-10-05T03:00 | `withdrawals: null` in every hourly bin. `announcements`: 7,343 (14:00), 101,897 (15:00), 5,182 (16:00), 64,721 (17:00), 102,481 (18:00), 97,740 (19:00), 92,488 (20:00), 268,435 (21:00), 10,911 (22:00). It shows a change in announcement volume and no withdrawal. |
+| RIPEstat `bgp-updates` `2a03:2881:4009::/48`, 15:00 to 22:00 | `updates: []`, `nr_updates: 0`. |
+| RIPEstat `routing-history` AS32934, same window | `time_granularity: 28800` (8 h bins). For example `2a03:2881:4009::/48` has `full_peers_seeing` 17 in 2021-10-04T16:00 to 23:59:59 and 357 in 2021-10-05T00:00 to 07:59:59. Real, but 8 h resolution, no withdrawal time. |
+
+Outcome: P1-18 says an empty IODA response is reported and not committed, so no IODA ghost file exists. P1-16 says to stop and ask when no call shows the withdrawal, and the rules forbid filling gaps by hand. P1-16 to P1-20 are not done. Open question for the user: accept `routing-history` (coarse, 8 h) as the only ghost evidence, find an archive source, or drop the ghost.
+
 ## 2026-11-23: IODA v2 response shape, confirmed live before writing `ioda.ts` (P1-8, P1-9)
 
 Base `https://api.ioda.inetintel.cc.gatech.edu`. The docs page fetch returned no readable text, so shapes come from real requests (fixtures `ioda-*.json`, captured by `scripts/capture-fixtures.mjs`).

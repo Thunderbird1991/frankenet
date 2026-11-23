@@ -1,0 +1,87 @@
+{
+  "name": "ghost-rogers-2022-07-08-ioda-events-asn-812",
+  "source": "https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events?entityType=asn&entityCode=812&from=1657152000&until=1657411200&limit=20",
+  "capturedAt": "2026-11-23T16:25:36.630Z",
+  "provenance": "HISTORICAL_GHOST",
+  "httpStatus": 200,
+  "raw": {
+    "type": "outages.events",
+    "metadata": {
+      "requestTime": "2026-11-23T16:25:36+00:00",
+      "responseTime": "2026-11-23T16:25:36+00:00"
+    },
+    "requestParameters": {
+      "from": "1657152000",
+      "until": "1657411200",
+      "datasource": null,
+      "includeAlerts": false,
+      "format": "codf",
+      "limit": 20,
+      "page": null,
+      "relatedTo": null,
+      "entityType": "asn",
+      "entityCode": "812",
+      "orderBy": null,
+      "overall": false,
+      "ignoreMethods": null,
+      "extendWindow": 1209600
+    },
+    "error": null,
+    "perf": null,
+    "data": [
+      {
+        "location": "asn/812",
+        "start": 1657269600,
+        "duration": 92400,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "ping-slash24",
+        "status": 0,
+        "fraction": null,
+        "score": 87815.78016275504,
+        "location_name": "AS812 (ROGERS-COMMUNICATIONS)",
+        "overlaps_window": false
+      },
+      {
+        "location": "asn/812",
+        "start": 1657269840,
+        "duration": 141360,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "merit-nt",
+        "status": 0,
+        "fraction": null,
+        "score": 219893.3333333333,
+        "location_name": "AS812 (ROGERS-COMMUNICATIONS)",
+        "overlaps_window": true
+      },
+      {
+        "location": "asn/812",
+        "start": 1657269900,
+        "duration": 55200,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "bgp",
+        "status": 0,
+        "fraction": null,
+        "score": 71771.00663613422,
+        "location_name": "AS812 (ROGERS-COMMUNICATIONS)",
+        "overlaps_window": false
+      },
+      {
+        "location": "asn/812",
+        "start": 1657363200,
+        "duration": 1800,
+        "uncertainty": null,
+        "method": "median",
+        "datasource": "ping-slash24",
+        "status": 0,
+        "fraction": null,
+        "score": 670.833824743484,
+        "location_name": "AS812 (ROGERS-COMMUNICATIONS)",
+        "overlaps_window": false
+      }
+    ],
+    "copyright": "This data is Copyright (c) 2021-2025 Georgia Tech Research Corporation. All Rights Reserved."
+  }
+}

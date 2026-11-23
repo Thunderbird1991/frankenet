@@ -1,9 +1,14 @@
 // FRANKENET fixture capture. Saves REAL API responses for adapter tests.
 // Run all:   npm run fixtures:capture
 // Run one:   npm run fixtures:capture -- --only <name>     (names are printed as SAVED lines)
-// Each file is { source, capturedAt, httpStatus, raw } in src/adapters/__fixtures__/.
+// Each HTTP file is { source, capturedAt, httpStatus, raw } in src/adapters/__fixtures__/.
+// Globalping files add `headers` and `create`. RIS Live captures are WebSocket captures, so they have
+// no httpStatus (a WebSocket gives the page no HTTP status); they keep source, capturedAt and raw.
 // Fixtures are never edited by hand. To change one, run this script again.
-// Current captures: RIPEstat rpki-validation (four statuses plus an HTTP 400), RIS Live rrc00.
+// Captures run one at a time in a fixed order: RIPEstat (rpki-validation x5, network-info), IODA (events,
+// summary, signals), Globalping (two traceroutes, 250 per hour limit, run rarely), RIS Live (fixture, sample).
+// A failed capture prints FAILED and the run continues. Exit code is 1 if any capture failed, 2 for an unknown --only name.
+// Ghost captures of past events are NOT here: see scripts/capture-ghosts.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { join } from 'node:path';
@@ -323,7 +328,14 @@ if (selected.length === 0) {
 // One at a time: be polite to public APIs, and keep the output order stable.
 let failed = 0;
 for (const c of selected) {
-  if (!(await c.run())) failed++;
+  // A capture that throws (for example no global WebSocket) must not stop the others.
+  let done = false;
+  try {
+    done = await c.run();
+  } catch (error) {
+    console.log(`FAILED ${c.name}: ${String(error)}`);
+  }
+  if (!done) failed++;
 }
 console.log(`\n${selected.length - failed}/${selected.length} fixtures saved to ${OUT}`);
 process.exit(failed === 0 ? 0 : 1);

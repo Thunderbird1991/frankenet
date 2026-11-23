@@ -1,0 +1,10 @@
+{
+  "id": "rogers-2022-07-08",
+  "title": "AS812 (ROGERS-COMMUNICATIONS) outage seen by IODA",
+  "occurredAt": "2022-07-08T08:40:00Z",
+  "snapshots": [
+    "ghost-rogers-2022-07-08-ioda-events-asn-812",
+    "ghost-rogers-2022-07-08-ioda-signals-asn-812-bgp",
+    "ghost-rogers-2022-07-08-ioda-signals-asn-812-ping-slash24"
+  ]
+}

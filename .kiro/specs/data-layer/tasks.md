@@ -241,7 +241,8 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
 
 ### Capture script and Facebook ghost
 
-- [ ] P1-15. `capture-fixtures` script finish
+- [x] P1-15. `capture-fixtures` script finish
+  - Notes (2026-11-23): reviewed as a whole. One command runs every capture in a fixed order; a capture that throws no longer stops the run (try/catch in the main loop); `--only <name>` already existed; header now lists every capture and the exit codes. RIS Live captures have no `httpStatus` because a WebSocket exposes none, and the header says so (a value was not invented). `capture-ghosts.mjs` untouched.
   - Review the script as a whole: one command runs every capture, a failed API does not stop the others, each output has `source`, `capturedAt` and `httpStatus`, output order is stable, a `--only <name>` flag runs one capture. Document usage in the script header. Do not change the existing `capture-ghosts.mjs` behavior.
   - _Requirements: 20.2, 6.3_
 

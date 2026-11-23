@@ -23,7 +23,7 @@
 - Only RIPEstat Invalid counts as RFC 6811. Radar hijack = "Cloudflare hijack detection".
 - Globalping returns all probe results (Floor 1 needs one corridor per probe).
 - Facebook 2021 ghost built from RIPEstat + IODA signals; which floor uses it decided in Floor 2 spec.
-- Known issue for Floor 2 spec: Doctor rule 3 (BGP drop with probing up) rarely fires because withdrawn routes also kill probing. Redesign the rule there.
+- Doctor rule 3 redesigned (decided 2026-11-23, Floor 2 spec, option A depth split): rule 1 now needs a BGP drop under 90%, and rule 3 has a second branch "routes gone" (BGP drop 90% or more with probing down over 50%), because withdrawn routes also kill probing. The 90% value is a placeholder, to be checked against a real two-signal event after capture (see docs/AGENT_CATCHES.md). Steering network-accuracy.md and the section 7 hint lines of the storyboard are updated.
 - Deferred to UI/Doctor specs: never guess a cause for RPKI "unspecified" invalids.
 - docs/AGENT_CATCHES.md logs real bugs caught by the custom reviewer agents (write-up material).
 

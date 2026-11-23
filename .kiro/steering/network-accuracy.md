@@ -27,10 +27,12 @@ Pin 1 White/Orange, 2 Orange, 3 White/Green, 4 Blue, 5 White/Blue, 6 Green, 7 Wh
 
 Compare against the entity's own recent baseline, not absolute values.
 
-1. **Power or physical blackout:** Active Probing drop over 50% AND BGP visibility drop over 50%.
+1. **Power or physical blackout:** Active Probing drop over 50% AND BGP visibility drop over 50% and under 90%.
 2. **Firewall or traffic shutdown:** Active Probing drop over 50% AND BGP visibility drop under 15%.
-3. **BGP routing failure:** BGP visibility drop over 40% while Active Probing drop under 30%, OR an RFC 6811 Invalid origin reported by RIPEstat or Radar.
+3. **BGP routing failure:** BGP visibility drop over 40% while Active Probing drop under 30% ("routes down, hosts up"), OR BGP visibility drop of 90% or more AND Active Probing drop over 50% ("routes gone"), OR an RFC 6811 Invalid origin reported by RIPEstat or Radar.
 4. **Inconclusive:** anything else. The Doctor says the evidence is unclear. It never guesses.
+
+The 90% boundary between rules 1 and 3 is a placeholder. It was set on 2026-11-23 and is checked against real two-signal events (see `docs/AGENT_CATCHES.md`). The signals show a pattern, not a cause: a verdict names the pattern, and no Doctor line may claim who or what caused it.
 
 The rules engine decides the verdict. Any LLM only rephrases the verdict and may not change it.
 

@@ -1,3 +1,4 @@
+import { parseCidr } from '../../adapters';
 import type { ProvenanceBadge, RisPulse } from '../../adapters';
 import { FINALE_CONFIG } from './config';
 
@@ -21,7 +22,11 @@ export class TickerBuffer {
     const w = withdrawn[0];
     let item: TickerItem | null = null;
     if (a !== undefined) item = { text: a, kind: 'announce', badge: pulse.provenance.badge };
-    else if (w !== undefined) item = { text: w, kind: 'withdraw', badge: pulse.provenance.badge };
+    else if (w !== undefined) {
+      // RFC 5952 form via the adapters' parseCidr. An unparseable prefix is shown as received.
+      const parsed = parseCidr(w);
+      item = { text: parsed.ok ? parsed.value.canonical : w, kind: 'withdraw', badge: pulse.provenance.badge };
+    }
     if (item === null || this.capacity < 1) return false;
     this.buf.push(item);
     while (this.buf.length > this.capacity) this.buf.shift();

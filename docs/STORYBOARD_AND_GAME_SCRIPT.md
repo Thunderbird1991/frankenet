@@ -155,11 +155,11 @@ public/assets/
 4. Player picks up one Tarot card and places it on the planchette:
    1. **The Power Cut**: both BGP and probing collapsed.
    2. **The Firewall**: routes still announced, but nothing answers.
-   3. **The Broken Route**: routes vanished, but hosts that are reachable still answer.
+   3. **The Broken Route**: the routes vanished from the map. There are two cases. Routes down, hosts up: the routes vanished, but the hosts that can still be reached answer. Routes gone: nearly every route vanished and nothing answers either. The flames show the pattern, not the cause.
 5. **Correct:** candles relight, the map region glows, door to the Finale unlocks.
 6. **Wrong:** the card burns, the Doctor explains which signal contradicts it, and the player picks again.
 
-**Ghost event to keep on hand:** the **Oct 4, 2021 Facebook outage (AS32934)**. Facebook's routes were withdrawn from BGP, so this is a textbook **Broken Route** answer. It's a perfect ghost for this floor.
+**Ghost event to keep on hand:** the **Jul 8, 2022 Rogers outage (AS812)**. It is real data captured from the IODA API (both the `bgp` and the `ping-slash24` signals) and shown with the `HISTORICAL_GHOST` badge when no live event has a clear verdict. The rules engine decides its verdict like any other event. The **Oct 4, 2021 Facebook outage (AS32934)** is not data in the game, because IODA has no series for that date. It stays only as a Doctor story line, told after a correct Broken Route reading of the "routes gone" kind.
 
 **Doctor lines:**
 
@@ -167,9 +167,10 @@ public/assets/
 |---|---|
 | Planchette stops | "The spirits point to {entity}. Something went wrong there {timeAgo}." |
 | Reading candles | "The routes are at {bgpPct} percent of normal. The living answer at {probePct} percent." |
-| Hint, Power Cut case | "Both flames have fallen together. The routes vanished and so did every voice. That is not a choice someone made in a config file." |
+| Hint, Power Cut case | "Both flames have fallen together. The routes are partly gone and so are the voices." |
 | Hint, Firewall case | "The routes are still announced to the world, yet no one answers. The door exists, but someone has bolted it from inside." |
-| Hint, Broken Route case | "The routes have vanished from the map, but the few who can still be reached answer clearly. The road is gone, not the house." |
+| Hint, Broken Route case, routes down and hosts up | "The routes have vanished from the map, but the few who can still be reached answer clearly. The road is gone, not the house." |
+| Hint, Broken Route case, routes gone | "The routes have vanished from the map, and with them every road to the house. Whether the house still stands, these two flames cannot tell." |
 | Wrong card | "No. {contradictingSignal} is still at {value} percent. A {wrongCard} would have taken it too." |
 | Correct | "Well read. {entity}: {verdict}. Real people lost their connection to the world in this event. Remember that." |
 
