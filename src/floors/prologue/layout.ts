@@ -41,7 +41,7 @@ const props: PropSpec[] = [
     name: 'crypt-door',
     kind: 'door',
     position: [3, 1.1, -3.85],
-    size: [1.4, 2.2, 0.3],
+    size: [1.6, 2.2, 0.6],
     hero: false,
     solid: true,
     locked: true,
