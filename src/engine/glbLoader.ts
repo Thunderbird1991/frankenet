@@ -91,8 +91,8 @@ export class GlbLoader implements GlbLike {
   }
 
   /**
-   * Replaces the placeholder with `model` at the same position and rotation, scaled uniformly
-   * to fit the placeholder's bounding box. Returns false when no such placeholder is registered.
+   * Replaces the placeholder with `model` at the same rotation, scaled uniformly to fit inside the
+   * placeholder's bounding box, centred horizontally, with its bottom on the placeholder's bottom. Returns false when no such placeholder is registered.
    */
   swap(propName: string, model: THREE.Object3D): boolean {
     const ref = this.refs.get(propName);
@@ -115,8 +115,13 @@ export class GlbLoader implements GlbLike {
     if (ratios.length > 0) model.scale.multiplyScalar(Math.min(...ratios));
     model.quaternion.copy(placeholder.quaternion);
     model.updateMatrixWorld(true);
-    const mCenter = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
-    model.position.add(phCenter.sub(mCenter));
+    // Centre on the placeholder horizontally and stand the model on the placeholder's bottom face.
+    const mBox = new THREE.Box3().setFromObject(model);
+    const mCenter = mBox.getCenter(new THREE.Vector3());
+    model.position.x += phCenter.x - mCenter.x;
+    model.position.z += phCenter.z - mCenter.z;
+    model.position.y += phBox.min.y - mBox.min.y;
+    model.updateMatrixWorld(true);
     model.name = propName;
 
     const parent = placeholder.parent;
@@ -133,6 +138,7 @@ export class GlbLoader implements GlbLike {
     }
     ref.object = model;
     this.models.push(model);
+    ref.onSwap?.(model);
     return true;
   }
 

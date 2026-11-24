@@ -56,7 +56,19 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
       b.visualBox('ceiling', [cx, h + 0.15, cz], [w, 0.3, d], c.ceiling);
 
       b.registerLayoutBasics(layout);
+      // The far end of each corridor has an opening and a dark passage behind its exit door.
+      const isEnd = (id: string): boolean => id.startsWith('corridor-end-');
+      b.doorways(
+        'corridor-end',
+        layout.colliders
+          .filter((col) => isEnd(col.id))
+          .map((col) => ({ x0: col.minX, x1: col.maxX, z: (col.minZ + col.maxZ) / 2, t: col.maxZ - col.minZ })),
+        h,
+        layout.props.filter((p) => p.kind === 'door'),
+        c.wall,
+      );
       for (const col of layout.colliders) {
+        if (isEnd(col.id)) continue;
         b.visualBox(
           col.id,
           [(col.minX + col.maxX) / 2, h / 2, (col.minZ + col.maxZ) / 2],

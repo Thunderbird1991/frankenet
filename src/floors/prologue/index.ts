@@ -26,7 +26,7 @@ export function createPrologue(deps?: PrologueDeps): FloorModule {
 
   return {
     layout,
-    mount(_scene, ctx) {
+    mount(scene, ctx) {
       scope = ctx.scope;
       clock = ctx.clock;
       const b = new BlockBuilder(ctx);
@@ -34,7 +34,11 @@ export function createPrologue(deps?: PrologueDeps): FloorModule {
       let door: Door | null = null;
       let heart: THREE.Mesh | null = null;
 
-      b.roomShell(layout.room, { floor: c.floor, wall: c.wall, ceiling: c.ceiling });
+      b.roomShell(
+        layout.room,
+        { floor: c.floor, wall: c.wall, ceiling: c.ceiling },
+        layout.props.filter((p) => p.kind === 'door'),
+      );
       b.registerLayoutBasics(layout);
 
       for (const spec of layout.props) {
@@ -60,7 +64,7 @@ export function createPrologue(deps?: PrologueDeps): FloorModule {
 
       if (!deps || !door || !heart) return; // the greybox
 
-      const vis = new PrologueVisuals({ ctx, heart, door });
+      const vis = new PrologueVisuals({ ctx, heart, door, scene });
       const ctl = new PrologueController(deps, vis);
       vis.setOnDoorOpened(() => ctl.onDoorOpened());
       visuals = vis;

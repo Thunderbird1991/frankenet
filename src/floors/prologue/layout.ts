@@ -104,5 +104,20 @@ export const PROLOGUE_COLORS = {
 export const HEART_LED = { position: [0.7, 1.2, MACHINE_SIZE[2] / 2 + 0.03] as Vec3, radius: 0.1 } as const;
 export const SPARK_ANCHOR: Vec3 = [0, MACHINE_SIZE[1] + 0.1, MACHINE_SIZE[2] / 2];
 
+/**
+ * Anchors once heart-machine.glb has replaced the greybox. Model-local metres, before the loader's fit.
+ * Read with `gltf-transform inspect`: bounds x -0.366..0.366, y 0..1.0, z -0.360..0.360, with the front
+ * panel on +Z (flat at z 0.354). The RJ45 socket centre is about (-0.04, 0.16) on that panel, found from the
+ * vertices that carry the socket's UV patch. The LED sits just to its right, the sparks over the top front.
+ * `ledScale` shrinks the LED sphere so it matches the socket size after the loader's uniform scale.
+ */
+export const HEART_GLB_ANCHORS = {
+  led: [0.1, 0.16, 0.36] as Vec3,
+  ledScale: 0.35,
+  spark: [0, 1.0, 0.3] as Vec3,
+  /** World metres above the top anchor, as the greybox anchor sits above its box. */
+  sparkLift: 0.1,
+} as const;
+
 export const CANDLE_STUB = { radius: 0.05, height: CANDLE_HEIGHT } as const;
 export const CABLE_STUB = { radius: 0.02, height: CABLE_LENGTH } as const;

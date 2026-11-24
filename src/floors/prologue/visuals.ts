@@ -6,7 +6,7 @@ import { PALETTE } from '../../engine/palette';
 import { mulberry32 } from '../../engine/prng';
 import { CONFIG } from '../../engine/config';
 import type { FlashMode, PrologueVisualsPort } from './deps';
-import { HEART_LED, SPARK_ANCHOR } from './layout';
+import { HEART_GLB_ANCHORS, HEART_LED, SPARK_ANCHOR } from './layout';
 
 const SPARKS = 8;
 /** Strobe failure: 9 ticks (0.75 s) of flying sparks and a decaying twitch. */
@@ -22,6 +22,8 @@ export interface PrologueVisualsOptions {
   /** The heart-machine mesh, scaled for the twitch and the thump. */
   heart: THREE.Mesh;
   door: Door;
+  /** Used to find the .glb model that replaces the heart greybox. Without it the greybox anchors stay. */
+  scene?: THREE.Object3D;
 }
 
 /**
@@ -31,7 +33,14 @@ export interface PrologueVisualsOptions {
  */
 export class PrologueVisuals implements PrologueVisualsPort {
   private readonly ctx: FloorContext;
-  private readonly heart: THREE.Mesh;
+  /** The greybox, or the .glb model once it has replaced it. */
+  private heart: THREE.Object3D;
+  /** Scale the heart rests at: 1 for the greybox, the loader's fit scale for a model. */
+  private baseScale = 1;
+  private readonly led: THREE.Mesh;
+  private readonly scene: THREE.Object3D | undefined;
+  private adopted = false;
+  private sparkAnchor: readonly [number, number, number] = SPARK_ANCHOR;
   private readonly door: Door;
   private readonly ledMaterial: THREE.MeshStandardMaterial;
   private readonly sparkMaterial: THREE.MeshStandardMaterial;
@@ -56,6 +65,7 @@ export class PrologueVisuals implements PrologueVisualsPort {
     const { ctx } = opts;
     this.ctx = ctx;
     this.heart = opts.heart;
+    this.scene = opts.scene;
     this.door = opts.door;
 
     // LED: one sphere, off until the crimp succeeds.
@@ -64,6 +74,7 @@ export class PrologueVisuals implements PrologueVisualsPort {
     const led = new THREE.Mesh(ledGeo, this.ledMaterial);
     led.name = 'heart-led';
     led.position.set(HEART_LED.position[0], HEART_LED.position[1], HEART_LED.position[2]);
+    this.led = led;
     ctx.scope.object(led);
 
     // Sparks: one InstancedMesh of tiny clay boxes.
@@ -131,6 +142,9 @@ export class PrologueVisuals implements PrologueVisualsPort {
 
   /** Call every frame with the stepped clock time. Animation work happens only when the tick changes. */
   update(clockTime: number): void {
+    // The loader removes the greybox from the scene when the model arrives. Follow the model once.
+    if (!this.adopted && this.scene && this.heart.parent === null) this.adoptModel();
+
     if (this.doorWanted && !this.doorForwarded && this.door.isOpen) {
       this.doorForwarded = true;
       this.openedListener?.();
@@ -145,13 +159,35 @@ export class PrologueVisuals implements PrologueVisualsPort {
     if (this.thumpStart >= 0) this.stepThump(tick - this.thumpStart);
   }
 
+  /** Moves the LED and the spark anchor onto the model's front panel and scales the twitch from its fit scale. */
+  private adoptModel(): void {
+    this.adopted = true; // one lookup only, so a miss never costs a scene traversal per frame
+    const model = this.scene?.getObjectByName(this.heart.name);
+    if (!model || model === this.heart) return;
+    model.updateWorldMatrix(true, true);
+    this.heart = model;
+    this.baseScale = model.scale.x;
+
+    const [lx, ly, lz] = HEART_GLB_ANCHORS.led;
+    this.led.position.copy(model.localToWorld(new THREE.Vector3(lx, ly, lz)));
+    this.led.scale.setScalar(HEART_GLB_ANCHORS.ledScale);
+
+    const [sx, sy, sz] = HEART_GLB_ANCHORS.spark;
+    const spark = model.localToWorld(new THREE.Vector3(sx, sy, sz));
+    this.sparkAnchor = [spark.x, spark.y + HEART_GLB_ANCHORS.sparkLift, spark.z];
+  }
+
+  private setHeartScale(factor: number): void {
+    this.heart.scale.setScalar(this.baseScale * factor);
+  }
+
   private stepFailure(k: number): void {
     const pulse = this.failMode === 'pulse';
     const total = pulse ? PULSE_TICKS : FAIL_TICKS;
     if (k >= total) {
       this.failStart = -1;
       this.sparks.visible = false;
-      this.heart.scale.setScalar(1);
+      this.setHeartScale(1);
       return;
     }
     const t = pulse ? 0.5 : k / FAIL_TICKS;
@@ -160,11 +196,11 @@ export class PrologueVisuals implements PrologueVisualsPort {
     this.sparkMaterial.emissiveIntensity = pulse ? (Math.floor(k / PULSE_STEP) % 2 === 0 ? 1 : 0.4) : 1.2;
     // Heart twitch: decays to rest, ends with the heart dead (LED off).
     const twitch = pulse ? 0 : 0.06 * (1 - t) * (k % 2 === 0 ? 1 : -0.5);
-    this.heart.scale.setScalar(1 + twitch);
+    this.setHeartScale(1 + twitch);
   }
 
   private layoutSparks(t: number): void {
-    const [ax, ay, az] = SPARK_ANCHOR;
+    const [ax, ay, az] = this.sparkAnchor;
     const size = Math.max(0.05, 1 - t);
     this.q.identity();
     this.s.set(size, size, size);
@@ -184,9 +220,9 @@ export class PrologueVisuals implements PrologueVisualsPort {
   private stepThump(k: number): void {
     if (this.thumpReduced || k >= THUMP_TICKS) {
       this.thumpStart = -1;
-      this.heart.scale.setScalar(1);
+      this.setHeartScale(1);
       return;
     }
-    this.heart.scale.setScalar(k < 2 ? 1.1 : 1.04);
+    this.setHeartScale(k < 2 ? 1.1 : 1.04);
   }
 }

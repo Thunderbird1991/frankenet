@@ -12,6 +12,8 @@ export interface PlaceholderRef {
   name: string;
   object: THREE.Object3D;
   hero: boolean;
+  /** Called after a model has replaced the placeholder, so owners of the old object can follow it. */
+  onSwap?: (model: THREE.Object3D) => void;
 }
 
 /** Minimal GLB loader surface. Task 10.2 provides the real GlbLoader. */

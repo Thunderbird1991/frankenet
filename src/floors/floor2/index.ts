@@ -54,7 +54,11 @@ export function createFloor2(): FloorModule {
       const b = new BlockBuilder(ctx);
       const c = FLOOR2_COLORS;
 
-      b.roomShell(layout.room, { floor: c.floor, wall: c.wall, ceiling: c.ceiling });
+      b.roomShell(
+        layout.room,
+        { floor: c.floor, wall: c.wall, ceiling: c.ceiling },
+        layout.props.filter((p) => p.kind === 'door'),
+      );
       b.registerLayoutBasics(layout);
 
       for (const spec of layout.props) {

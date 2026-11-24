@@ -52,7 +52,9 @@ export class Door implements DoorHandle {
   private locked: boolean;
   private state: 'closed' | 'pending' | 'opening' | 'open' = 'closed';
   private startTime = 0;
-  private readonly baseY: number;
+  private baseY: number;
+  /** Current offset from baseY, so a mesh swapped in mid-animation lands in the right place. */
+  private offset = 0;
 
   constructor(private readonly opts: DoorOptions) {
     this.name = opts.name;
@@ -88,6 +90,13 @@ export class Door implements DoorHandle {
     this.syncPrompt();
   }
 
+  /** A .glb replaced the placeholder: animate the model from now on. */
+  setMesh(mesh: THREE.Object3D): void {
+    this.opts.mesh = mesh;
+    this.baseY = mesh.position.y;
+    mesh.position.y = this.baseY + this.offset;
+  }
+
   /** `clockTime` is the stepped Stop_Motion_Clock time in seconds. */
   update(clockTime: number): void {
     if (this.state === 'pending') {
@@ -98,7 +107,8 @@ export class Door implements DoorHandle {
 
     const progress = Math.min(1, Math.max(0, (clockTime - this.startTime) / this.openSeconds));
     const sign = this.opts.direction === 'up' ? 1 : -1;
-    this.opts.mesh.position.y = this.baseY + sign * progress * this.opts.drop;
+    this.offset = sign * progress * this.opts.drop;
+    this.opts.mesh.position.y = this.baseY + this.offset;
     if (progress >= 1) {
       this.state = 'open';
       this.opts.collider.enabled = false;
