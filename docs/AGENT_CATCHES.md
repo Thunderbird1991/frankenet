@@ -1,5 +1,18 @@
 # Agent catches
 
+## 2026-11-23: Rogers AS812 ghost verdict from the real code (Floor 2 spec, task 4.5)
+
+Run with `computeSignalMetrics` (`src/floors/floor2/metrics.ts`) and `decideVerdict` (`rules.ts`) on the captured files in `data/cache/ghosts/rogers-2022-07-08/` (stamp `2026-11-23T16-25-32-940Z`), anchor start 1657269600, both series `from` 1657225800 and `step` 1800 s, `FLOOR2_CONFIG` as committed.
+
+| Signal | Baseline | Sustained low | % of baseline | Drop |
+|---|---|---|---|---|
+| BGP | 21,398 | 1,101.83 | 5 | 0.9485 |
+| Active probing (`ping-slash24`) | 8,486 | 91.67 | 1 | 0.9892 |
+
+Verdict: Broken Route (`broken-route`), branch `routes-gone`, reason null.
+
+**The real code matches the hand check** (BGP drop 0.949, probing drop 0.989, `routes-gone`, baselines 21,398 and 8,486, lows 1,101.8 and 91.7). Boundary: the BGP drop is 0.0485 above `GONE = 0.90`, so the verdict holds at 1800 s but with a thin margin, and one event is a weak test of a placeholder. A second real event (task 4.6, Optus) is still needed before the boundary is treated as checked.
+
 ## 2026-11-23: IODA retention probe and the Rogers AS812 ghost candidate (Floor 2 spec, task 1.3)
 
 All with the web fetch tool, nothing saved, nothing hand written. Base `https://api.ioda.inetintel.cc.gatech.edu/v2`.

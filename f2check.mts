@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { parseSignals } from './src/adapters/ioda';
+import { FLOOR2_CONFIG } from './src/floors/floor2/config';
+import { computeSignalMetrics } from './src/floors/floor2/metrics';
+import { decideVerdict } from './src/floors/floor2/rules';
+const d = 'data/cache/ghosts/rogers-2022-07-08/';
+const f = (n: string) => { const p = parseSignals(JSON.parse(readFileSync(d + '2026-11-23T16-25-32-940Z__ghost-rogers-2022-07-08-ioda-signals-asn-812-' + n + '.json', 'utf8')).raw); if (!p.ok) throw new Error(p.error.message); return p.value[0]!; };
+const bgp = f('bgp'), ping = f('ping-slash24');
+const start = 1657269600;
+const m1 = computeSignalMetrics(bgp, start, FLOOR2_CONFIG), m2 = computeSignalMetrics(ping, start, FLOOR2_CONFIG);
+console.log(JSON.stringify({ steps: [bgp.step, ping.step], from: [bgp.from, ping.from], bgp: m1, probing: m2, decision: decideVerdict(m1, m2, FLOOR2_CONFIG) }, null, 1));

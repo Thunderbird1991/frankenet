@@ -51,18 +51,18 @@ Dependencies on the data-layer spec (`.kiro/specs/data-layer/tasks.md`): `src/ad
     - **Validates: Requirements 1.1, 1.2**
 
 - [ ] 3. Metrics and rules engine (pure)
-  - [ ] 3.1 Implement `metrics.ts`
+  - [x] 3.1 Implement `metrics.ts`
     - `computeSignalMetrics(series, eventStartS, cfg)` as in `design.md` "Metrics definition": baseline median of the non-null points before the event, `k = ceil(sustainSeconds / step)`, `sustainedLow` = the lowest, over all runs of `k` consecutive non-null event points, of the highest value in the run, `pct` and `drop`
     - Returns `'no-baseline'`, `'no-event-data'`, `'no-signal'` or `'bad-step'` (step above `maxStepSeconds`) instead of guessing. No smoothing, no interpolation, `null` breaks a run, no `Math.random()`
     - `caseWindow(event, nowS, cfg)` in `selection.ts` (task 4.1) gives the window and `maxPoints`
     - _Requirements: 2.5, 3.2, Glossary (Baseline, Case_Window, Sustained_Low, Signal_Metrics)_
 
-  - [ ] 3.2 Implement `rules.ts`
+  - [x] 3.2 Implement `rules.ts`
     - `decideVerdict(bgp, probing, cfg)` returns the `Decision` (verdict, branch, both metrics, reason) with the rule table of `design.md`: `both-down`, `routes-up-hosts-down`, `routes-down-hosts-up`, `routes-gone`, else `inconclusive`
     - Code comment: the RFC 6811 Invalid-origin branch is not evaluated on Floor 2. No clock, no network, no language model
     - _Requirements: 3.1, 3.3 to 3.10_
 
-  - [ ] 3.3 Write the rules engine test (required)
+  - [x] 3.3 Write the rules engine test (required)
     - `src/floors/floor2/__tests__/rules.test.ts` with `fast-check`, at least 100 runs, `node` only
     - Generated metrics give exactly the verdict of the rule table; strict boundaries at 0.15, 0.30, 0.40, 0.50 and 0.90 are asserted with explicit cases (0.90 with probing over 0.50 is `routes-gone`, just under 0.90 is `power-cut`); the branch name matches; a missing signal gives `inconclusive`; scaling a signal's baseline and sustained low by one factor does not change the verdict; the returned metrics equal the inputs
     - Made-up inputs carry "constructed" in the test name
@@ -98,7 +98,7 @@ Dependencies on the data-layer spec (`.kiro/specs/data-layer/tasks.md`): `src/ad
     - Every bundled outage file passes `parseSnapshotFile`, has the right `provenance`, an ISO 8601 UTC `capturedAt`, a non-empty `source`, both signals parse with a step at most 3600 s, the manifest lists exactly the committed files, and the Rules_Engine gives the Clear_Verdict recorded in 4.5
     - **Validates: Requirements 10.1, 2.7**
 
-  - [ ] 4.5 Check the real verdict and the 0.90 boundary
+  - [x] 4.5 Check the real verdict and the 0.90 boundary
     - Run `computeSignalMetrics` and `decideVerdict` on the captured files (a small `npx tsx` run or the data test). Compare the verdict, the two baselines, the two sustained lows and the two drops with the hand-computed check in `docs/AGENT_CATCHES.md` (2026-11-23: BGP drop 0.949, probing drop 0.989, `routes-gone`)
     - Log the result in `docs/AGENT_CATCHES.md`: whether the numbers match, the distance of the BGP drop from 0.90, and whether the boundary holds. If the real verdict differs from the hand check, say so and stop and ask the maintainer
     - _Requirements: 10.6_
