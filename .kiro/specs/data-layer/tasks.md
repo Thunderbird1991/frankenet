@@ -246,16 +246,19 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
   - Review the script as a whole: one command runs every capture, a failed API does not stop the others, each output has `source`, `capturedAt` and `httpStatus`, output order is stable, a `--only <name>` flag runs one capture. Document usage in the script header. Do not change the existing `capture-ghosts.mjs` behavior.
   - _Requirements: 20.2, 6.3_
 
-- [ ] P1-16. Facebook ghost: choose the RIPEstat calls
+- [x] P1-16. Facebook ghost: choose the RIPEstat calls
+  - Notes (2026-11-28): `routing-history` (8 h buckets, 391 AS32934 prefixes): 47 prefixes show low visibility in the 2021-10-04T16:00 to 23:59 bucket and about 341 full peers from 2021-10-05T00:00 (e.g. `129.134.25.0/24` `full_peers_seeing` 23 then 342; `129.134.30.0/24` and `129.134.31.0/24` have no 16:00 bucket at all). Chosen. `bgp-update-activity` (1 h buckets): `withdrawals` is `null` in every bucket; `announcements` is 7,343 to 8,364 for 12:00 to 14:00, 101,897 in the 15:00 bucket, 268,435 at 21:00, back to 5,776 to 9,057 from 22:00. Chosen for the 15:00 burst, but it does not show withdrawals. `bgp-updates` for `129.134.30.0/24`, `129.134.25.0/24` and `157.240.0.0/17` (15:00 to 17:00): `nr_updates: 0`. Not chosen.
   - With the web fetch tool, inspect RIPEstat data calls for AS32934 around 2021-10-04 (for example `routing-history` with `resource=AS32934&starttime=2021-10-04T12:00:00&endtime=2021-10-05T03:00:00`, `bgp-update-activity`, and `bgp-updates` for prefixes that appear in the `routing-history` response, not guessed prefixes).
   - Write the findings in the task notes: for each call, whether the response shows the withdrawal and the exact evidence (field, value, time). Pick the calls that do. If none does, **stop and ask the user**.
   - _Requirements: 7.1, 7.5_
 
-- [ ] P1-17. Facebook ghost: capture RIPEstat snapshots
+- [x] P1-17. Facebook ghost: capture RIPEstat snapshots
+  - Notes (2026-11-28): `--event facebook-2021-10-04` added (60 s timeout, 3 tries, skips calls already saved). Saved `routing-history` and `bgp-update-activity`; both match P1-16. Not committed.
   - Extend `scripts/capture-ghosts.mjs` with `--event facebook-2021-10-04` (keep the nightly behavior unchanged). Write each chosen call to `data/cache/ghosts/facebook-2021-10-04/<stamp>__ghost-facebook-2021-10-04-<call>-AS32934.json` with `name`, `source`, `capturedAt` (real capture time), `provenance: "HISTORICAL_GHOST"` and the untouched `raw`. Run it. Read the files and check they match what P1-16 found. Do not commit a file that does not show the event.
   - _Requirements: 6.2, 6.3, 7.1, 7.5_
 
 - [ ] P1-18. Facebook ghost: IODA signals
+  - Notes (2026-11-28): blocked. IODA did not answer: four script runs (60 s timeout, `fetch failed` and aborts) and four web fetch attempts (30 s timeouts, also for AS13335). No IODA file saved. The capture code is in place; re-run `node scripts/capture-ghosts.mjs --event facebook-2021-10-04`.
   - Add to the ghost capture: IODA `GET /v2/signals/raw/asn/32934?from=1633348800&until=1633402800&datasource=bgp` and the same with `datasource=ping-slash24`, through the real IODA URL (no proxy; Node). Snapshot names `ghost-facebook-2021-10-04-ioda-signals-asn-32934-bgp` and `...-ping-slash24`.
   - Read both responses and **report what each series shows**: number of points, step, first and last timestamp, minimum and maximum, null count, and whether there is a visible drop and when it starts (state the values, do not label a cause). If a response is empty or all null, report that, do not commit that file, and say so.
   - Do not decide which floor uses this ghost.

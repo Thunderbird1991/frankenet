@@ -1,0 +1,109 @@
+{
+  "name": "ghost-facebook-2021-10-04-bgp-update-activity-AS32934",
+  "source": "https://stat.ripe.net/data/bgp-update-activity/data.json?resource=AS32934&starttime=2021-10-04T12:00:00&endtime=2021-10-05T03:00:00&sourceapp=frankenet",
+  "capturedAt": "2026-11-28T02:35:38.182Z",
+  "provenance": "HISTORICAL_GHOST",
+  "raw": {
+    "messages": [],
+    "see_also": [],
+    "version": "1.5",
+    "data_call_name": "bgp-update-activity",
+    "data_call_status": "supported",
+    "cached": true,
+    "query_id": "20261128023539-7713df43-de31-49b5-a862-7c0fbe419ed3",
+    "process_time": 24,
+    "server_id": "app161",
+    "build_version": "v0.12.3-2-2026.11.16",
+    "pipeline": "1517264",
+    "status": "ok",
+    "status_code": 200,
+    "time": "2026-11-28T02:35:39.434820",
+    "data": {
+      "max_samples": 50,
+      "query_endtime": "2021-10-05T03:00:00",
+      "query_starttime": "2021-10-04T12:00:00",
+      "related_prefixes": [],
+      "resource": "32934",
+      "resource_type": "asn",
+      "sampling_period": 3600,
+      "sampling_period_human": "1 hour",
+      "updates": [
+        {
+          "announcements": 8192,
+          "withdrawals": null,
+          "starttime": "2021-10-04T12:00:00"
+        },
+        {
+          "announcements": 8364,
+          "withdrawals": null,
+          "starttime": "2021-10-04T13:00:00"
+        },
+        {
+          "announcements": 7343,
+          "withdrawals": null,
+          "starttime": "2021-10-04T14:00:00"
+        },
+        {
+          "announcements": 101897,
+          "withdrawals": null,
+          "starttime": "2021-10-04T15:00:00"
+        },
+        {
+          "announcements": 5182,
+          "withdrawals": null,
+          "starttime": "2021-10-04T16:00:00"
+        },
+        {
+          "announcements": 64721,
+          "withdrawals": null,
+          "starttime": "2021-10-04T17:00:00"
+        },
+        {
+          "announcements": 102481,
+          "withdrawals": null,
+          "starttime": "2021-10-04T18:00:00"
+        },
+        {
+          "announcements": 97740,
+          "withdrawals": null,
+          "starttime": "2021-10-04T19:00:00"
+        },
+        {
+          "announcements": 92488,
+          "withdrawals": null,
+          "starttime": "2021-10-04T20:00:00"
+        },
+        {
+          "announcements": 268435,
+          "withdrawals": null,
+          "starttime": "2021-10-04T21:00:00"
+        },
+        {
+          "announcements": 10911,
+          "withdrawals": null,
+          "starttime": "2021-10-04T22:00:00"
+        },
+        {
+          "announcements": 9687,
+          "withdrawals": null,
+          "starttime": "2021-10-04T23:00:00"
+        },
+        {
+          "announcements": 5776,
+          "withdrawals": null,
+          "starttime": "2021-10-05T00:00:00"
+        },
+        {
+          "announcements": 9057,
+          "withdrawals": null,
+          "starttime": "2021-10-05T01:00:00"
+        },
+        {
+          "announcements": 7310,
+          "withdrawals": null,
+          "starttime": "2021-10-05T02:00:00"
+        }
+      ]
+    }
+  }
+}

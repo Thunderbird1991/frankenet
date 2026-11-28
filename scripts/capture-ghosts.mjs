@@ -1,7 +1,7 @@
 // FRANKENET ghost capture. Saves REAL API responses with source + capturedAt.
 // Run manually: npm run ghosts:capture   (or nightly via a Kiro Crew command job)
 // No LLM involved, so a Crew command job running this costs zero credits.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { join } from 'node:path';
 
@@ -47,6 +47,95 @@ async function grab({ name, url }) {
   } finally {
     clearTimeout(t);
   }
+}
+
+// ---- Historical event ghosts: node scripts/capture-ghosts.mjs --event <id> ----
+// Each snapshot is a real API response for a past window (HISTORICAL_GHOST), saved untouched.
+const EVENT_TIMEOUT_MS = 60000; // RIPEstat took over 30 s on uncached history queries.
+const EVENTS = {
+  'facebook-2021-10-04': [
+    {
+      name: 'ghost-facebook-2021-10-04-routing-history-AS32934',
+      url: 'https://stat.ripe.net/data/routing-history/data.json?resource=AS32934&starttime=2021-10-04T12:00:00&endtime=2021-10-05T03:00:00&sourceapp=frankenet'
+    },
+    {
+      name: 'ghost-facebook-2021-10-04-bgp-update-activity-AS32934',
+      url: 'https://stat.ripe.net/data/bgp-update-activity/data.json?resource=AS32934&starttime=2021-10-04T12:00:00&endtime=2021-10-05T03:00:00&sourceapp=frankenet'
+    },
+    // 2021-10-04T12:00:00Z to 2021-10-05T03:00:00Z
+    {
+      name: 'ghost-facebook-2021-10-04-ioda-signals-asn-32934-bgp',
+      url: 'https://api.ioda.inetintel.cc.gatech.edu/v2/signals/raw/asn/32934?from=1633348800&until=1633402800&datasource=bgp',
+      requireData: true
+    },
+    {
+      name: 'ghost-facebook-2021-10-04-ioda-signals-asn-32934-ping-slash24',
+      url: 'https://api.ioda.inetintel.cc.gatech.edu/v2/signals/raw/asn/32934?from=1633348800&until=1633402800&datasource=ping-slash24',
+      requireData: true
+    }
+  ]
+};
+
+// An IODA signals response with no series, or only null values, is not a ghost worth keeping.
+function hasSignalValues(raw) {
+  const groups = Array.isArray(raw?.data) ? raw.data : [];
+  return groups.flat().some((s) => Array.isArray(s?.values) && s.values.some((v) => v !== null));
+}
+
+const eventFlag = process.argv.indexOf('--event');
+if (eventFlag !== -1) {
+  const eventId = process.argv[eventFlag + 1];
+  const calls = EVENTS[eventId];
+  if (!calls) {
+    console.log(`Unknown event "${eventId}". Known: ${Object.keys(EVENTS).join(', ')}`);
+    process.exit(1);
+  }
+  const dir = join('data', 'cache', 'ghosts', eventId);
+  mkdirSync(dir, { recursive: true });
+  let savedEvent = 0;
+  for (const call of calls) {
+    // Re-runs fill in only the missing calls, so a retry does not duplicate a saved snapshot.
+    if (readdirSync(dir).some((f) => f.endsWith(`__${call.name}.json`))) {
+      console.log(`HAVE   ${call.name}`);
+      savedEvent++;
+      continue;
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), EVENT_TIMEOUT_MS);
+    try {
+      let res;
+      let raw;
+      let capturedAt;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          capturedAt = new Date();
+          res = await fetch(call.url, { signal: ctrl.signal, headers: { accept: 'application/json' } });
+          raw = await res.json();
+          break;
+        } catch (e) {
+          if (attempt === 3 || ctrl.signal.aborted) throw e;
+          console.log(`RETRY  ${call.name} (${String(e).slice(0, 60)})`);
+        }
+      }
+      if (!res.ok) {
+        console.log(`SKIP   ${call.name} (status ${res.status})`);
+      } else if (call.requireData && !hasSignalValues(raw)) {
+        console.log(`SKIP   ${call.name} (no non-null values)`);
+      } else {
+        const fileStamp = capturedAt.toISOString().replace(/[:.]/g, '-');
+        const snapshot = { name: call.name, source: call.url, capturedAt: capturedAt.toISOString(), provenance: 'HISTORICAL_GHOST', raw };
+        writeFileSync(join(dir, `${fileStamp}__${call.name}.json`), JSON.stringify(snapshot, null, 2));
+        savedEvent++;
+        console.log(`SAVED  ${call.name}`);
+      }
+    } catch (err) {
+      console.log(`SKIP   ${call.name} (${String(err)})`);
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  console.log(`\n${savedEvent}/${calls.length} ghost snapshots saved to ${dir}`);
+  process.exit(0);
 }
 
 mkdirSync(OUT, { recursive: true });

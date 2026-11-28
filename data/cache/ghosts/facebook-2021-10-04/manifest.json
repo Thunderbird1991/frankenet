@@ -1,0 +1,9 @@
+{
+  "id": "facebook-2021-10-04",
+  "title": "Facebook outage, 4 October 2021",
+  "occurredAt": "2021-10-04T15:39:00Z",
+  "snapshots": [
+    "ghost-facebook-2021-10-04-routing-history-AS32934",
+    "ghost-facebook-2021-10-04-bgp-update-activity-AS32934"
+  ]
+}
