@@ -191,24 +191,24 @@ Task ids (`P0-7`, `P1-16` and so on) are referenced from `design.md`.
 
 ### IODA
 
-- [ ] P1-8. IODA fixtures, events and summary
+- [x] P1-8. IODA fixtures, events and summary
   - Extend `capture-fixtures.mjs` with IODA `outages/events` (last 7 days, `entityType=country`, `limit=5`) and `outages/summary` (`orderBy=score/desc`, `limit=3`). Run, inspect, commit.
   - `src/adapters/ioda.ts`: `getOutageEvents()` and `getOutageSummary()` through the context's `iodaBase`. An empty `data` is an empty list. A non-null `error` is an `http` error. Parse `location` into `entityType` and `entityCode`.
   - Tests with the real fixtures plus mutated ones (empty `data`, non-null `error`).
   - _Requirements: 14.1 to 14.3, 14.8, 14.9, 20.2_
 
-- [ ] P1-9. IODA signals
+- [x] P1-9. IODA signals
   - Extend `capture-fixtures.mjs` with `signals/raw/asn/13335` for `bgp` and for `ping-slash24` over 6 hours with `maxPoints=6`. Run, inspect, commit.
   - Add `getSignals()` and `getOutageSignalPair()` to `ioda.ts`. Parse `data[][]` (array of arrays), keep only `bgp` and `ping-slash24` series, preserve `null` gaps, and apply no thresholds.
   - Tests: the real series have the fields in design 2.4; a mutated fixture with a `null` value keeps the gap; a series of another datasource is ignored; the pair helper makes exactly two calls.
   - _Requirements: 14.4, 14.5, 14.6, 14.7_
 
-- [ ] P1-10. IODA proxy
+- [x] P1-10. IODA proxy
   - `netlify/functions/ioda.ts`: path allowlist, query pass-through, 11 s upstream abort, `Cache-Control: public, max-age=60` on 2xx only, 404 for other paths, 504 on timeout. Update `netlify.toml` with the `/api/ioda/*` redirect (keep the build settings) and `vite.config.ts` with the dev proxy.
   - Tests import the handler with a fake `fetch`: an allowlisted path is forwarded with the same query; `/v2/entities/query` returns 404 with no upstream call; an upstream 500 passes through without the cache header; a timeout returns 504.
   - _Requirements: 15.1, 15.2, 15.3, 15.11_
 
-- [ ] P1-10b. IODA accuracy review
+- [x] P1-10b. IODA accuracy review
   - Delegate `ioda.ts` to `network-accuracy-reviewer`. Confirm no outage verdict is computed in the data layer. Fix every FAIL.
   - _Requirements: 14.7_
 
