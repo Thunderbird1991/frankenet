@@ -7,3 +7,5 @@
 - Windows: capture scripts print a harmless libuv assertion at exit (exit code 1).
 - Floor 1: provenance badge (top-left) is hidden under the F3 debug overlay; move the badge or the overlay.
 - Floor 1: lanterns are plain orange squares; needs lantern art (GLB or sprite).
+- Floor 2: card overlay has no Escape key; add Escape to close it plus a way to reopen it (press E on the side table again).
+- Floor 2: Rogers ghost needs the merit-nt capture when IODA is back: npm run outage:capture -- --ghost rogers-2022-07-08
