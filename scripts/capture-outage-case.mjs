@@ -7,9 +7,10 @@
 //  2. Picks the anchor event: only `bgp` and `ping-slash24` events, highest score first (same rule as
 //     the Floor 2 selection in .kiro/specs/floor2-gameplay/design.md).
 //  3. Refuses to continue if the anchor start is not the `occurredAt` the maintainer confirmed.
-//  4. Requests both signals over the Case_Window (12 h before the start, up to 24 h after, 1800 s step).
-//  5. Checks the structure (both series present, step at most 3600 s, enough baseline and event points).
-//     It does NOT decide a verdict: the rules engine does not exist yet, see task 4.5 of the spec.
+//  4. Requests bgp, ping-slash24 and merit-nt over the Case_Window (12 h before the start, up to 24 h after, 1800 s step).
+//  5. Checks the structure (series present, step at most 3600 s, enough baseline and event points).
+//     bgp and ping-slash24 must pass. merit-nt is saved even when empty (reported as EMPTY).
+//     It does NOT decide a verdict: the rules engine does (src/floors/floor2/rules.ts).
 //  6. Writes files only if every check passed. On any failure nothing is written and the exit code is 1.
 //
 // Output: data/cache/ghosts/<id>/<stamp>__ghost-<id>-ioda-*.json and manifest.json.
@@ -22,7 +23,10 @@ setDefaultAutoSelectFamilyAttemptTimeout(1000);
 
 const IODA = 'https://api.ioda.inetintel.cc.gatech.edu/v2';
 const TIMEOUT_MS = 30_000;
+// The anchor event is read from these two. `merit-nt` (the telescope) is captured too, but an empty or
+// unusable `merit-nt` response is saved as it is and reported, never fatal: the ghost then stays Inconclusive.
 const DATASOURCES = ['bgp', 'ping-slash24'];
+const TELESCOPE = 'merit-nt';
 const WINDOW = { baselineSeconds: 43_200, maxEventSeconds: 86_400, stepSeconds: 1_800, maxStepSeconds: 3_600 };
 const MIN_BASELINE_POINTS = 6;
 const MIN_EVENT_POINTS = 2;
@@ -159,6 +163,30 @@ async function captureGhost(id) {
         `min ${st.min} max ${st.max} nulls ${st.nulls} (baseline points ${checked.baselinePoints}, event points ${checked.eventPoints})`,
     );
     files.push({ name: `ghost-${id}-ioda-signals-${g.entityType}-${g.entityCode}-${ds}`, url, got });
+  }
+
+  // 5b. telescope over the same window. Never fatal; record what IODA says, even when it is empty.
+  {
+    const url =
+      `${IODA}/signals/raw/${g.entityType}/${g.entityCode}` +
+      `?from=${fromS}&until=${untilS}&datasource=${TELESCOPE}&maxPoints=${maxPoints}`;
+    const got = await getJson(url);
+    if (!got.ok) {
+      console.log(`FAILED ${TELESCOPE}: HTTP ${got.status}`);
+      return 1;
+    }
+    const checked = checkSeries(got.raw, TELESCOPE, anchor.start, g.entityCode);
+    if (checked.problem) {
+      console.log(`EMPTY  ${checked.problem}. Saved as returned; record it in docs/AGENT_CATCHES.md. The ghost stays Inconclusive.`);
+    } else {
+      const s = checked.series;
+      const st = stats(s.values);
+      console.log(
+        `SIGNAL ${TELESCOPE.padEnd(13)} points ${st.points} step ${s.step}s from ${isoSeconds(s.from)} until ${isoSeconds(s.until)} ` +
+          `min ${st.min} max ${st.max} nulls ${st.nulls} (baseline points ${checked.baselinePoints}, event points ${checked.eventPoints})`,
+      );
+    }
+    files.push({ name: `ghost-${id}-ioda-signals-${g.entityType}-${g.entityCode}-${TELESCOPE}`, url, got });
   }
 
   // 6. write, only now

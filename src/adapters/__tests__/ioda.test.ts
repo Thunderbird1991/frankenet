@@ -138,11 +138,33 @@ describe('getSignals', () => {
     const mutated = {
       ...f,
       title: 'mutated fixture: extra datasource',
-      data: [[{ ...series, datasource: 'merit-nt' }, series]],
+      data: [[{ ...series, datasource: 'gtr' }, series]],
     };
     const { ctx } = makeCtx(mutated);
     const r = await getSignals({ entityType: 'asn', entityCode: 13335, datasource: 'bgp' }, {}, ctx);
     expect(r.ok && r.telemetry.value.map((s) => s.datasource)).toEqual(['bgp']);
+  });
+
+  it('mutated fixture: a merit-nt series is kept with its null gaps', async () => {
+    const f = load('ioda-signals-asn-13335-bgp').raw as { data: Record<string, unknown>[][] };
+    const series = f.data[0]?.[0] as Record<string, unknown>;
+    const mutated = {
+      ...f,
+      title: 'mutated fixture: merit-nt with a gap',
+      data: [[{ ...series, datasource: 'merit-nt', values: [5, null, 7] }]],
+    };
+    const { ctx } = makeCtx(mutated);
+    const r = await getSignals({ entityType: 'asn', entityCode: 13335, datasource: 'merit-nt' }, {}, ctx);
+    expect(r.ok && r.telemetry.value[0]?.datasource).toBe('merit-nt');
+    expect(r.ok && r.telemetry.value[0]?.values).toEqual([5, null, 7]);
+  });
+
+  it('an unknown datasource is invalid-input and the message lists the three accepted values', async () => {
+    const { ctx, fetchMock } = makeCtx({});
+    const r = await getSignals({ entityType: 'asn', entityCode: 13335, datasource: 'gtr' as never }, {}, ctx);
+    expect(!r.ok && r.error.kind).toBe('invalid-input');
+    expect(!r.ok && r.error.message).toContain('bgp, ping-slash24 or merit-nt');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('bad ASN is invalid-input and makes no fetch', async () => {

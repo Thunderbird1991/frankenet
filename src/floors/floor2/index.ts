@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { CONFIG } from '../../engine/config';
 import type { FloorModule } from '../../engine/floorContext';
 import { PALETTE } from '../../engine/palette';
+import type { Door } from '../../engine/door';
 import { BlockBuilder } from '../shared/blocks';
+import { Floor2Controller } from './controller';
+import type { CardId, Floor2Deps } from './deps';
+import { Floor2Visuals } from './visuals';
 import {
   CANDLE_BODY,
   FLAME_MAX_HEIGHT,
@@ -38,21 +42,44 @@ export function setFlameHeight(name: SignalCandleName, normalised: number): void
   f.mesh.position.y = f.baseY + h / 2;
 }
 
-/** Floor 2 (Seance Ward) greybox. No IODA handling, verdict or card placement logic. */
-export function createFloor2(): FloorModule {
+/** Hides a flame (missing signal) or sets its height. */
+function setFlameState(name: SignalCandleName, n01: number | null): void {
+  const f = flames.get(name);
+  if (!f) return;
+  f.mesh.visible = n01 !== null;
+  if (n01 !== null) setFlameHeight(name, n01);
+}
+
+const CARD_OF_MESH: Readonly<Record<string, CardId>> = {
+  'tarot-power': 'power-cut',
+  'tarot-bgp': 'broken-route',
+  'tarot-firewall': 'firewall',
+};
+
+/**
+ * Floor 2 (Seance Ward). Without `deps` it is the inert greybox: no IODA call, verdict or card placement.
+ * With `deps` the Floor2Controller drives the floor and Floor2Visuals shows the real outage case.
+ */
+export function createFloor2(deps?: Floor2Deps): FloorModule {
   let scope: { disposeAll(): void } | null = null;
   let planchette: THREE.Object3D | null = null;
   let clock: { time: number } | null = null;
+  let camera: { position: { x: number; z: number } } | null = null;
+  let controller: Floor2Controller | null = null;
+  let visuals: Floor2Visuals | null = null;
   const layout = FLOOR2_LAYOUT;
 
   return {
     layout,
-    mount(_scene, ctx) {
+    mount(scene, ctx) {
       scope = ctx.scope;
       clock = ctx.clock;
+      camera = ctx.camera;
       flames.clear();
       const b = new BlockBuilder(ctx);
       const c = FLOOR2_COLORS;
+      let door: Door | null = null;
+      const cards = new Map<CardId, THREE.Object3D>();
 
       b.roomShell(
         layout.room,
@@ -62,10 +89,13 @@ export function createFloor2(): FloorModule {
       b.registerLayoutBasics(layout);
 
       for (const spec of layout.props) {
-        if (spec.kind === 'door') b.door(spec, c.door, { exit: true, zone: 'finale-door-zone' });
+        if (spec.kind === 'door') door = b.door(spec, c.door, { exit: true, zone: 'finale-door-zone' });
         else if (spec.name === 'planchette') planchette = b.block(spec, c.planchette).mesh;
-        else if (spec.name.startsWith('tarot')) b.block(spec, c.tarot);
-        else if (spec.name.startsWith('candle')) b.block(spec, c.candle);
+        else if (spec.name.startsWith('tarot')) {
+          const mesh = b.block(spec, c.tarot).mesh;
+          const id = CARD_OF_MESH[spec.name];
+          if (id) cards.set(id, mesh);
+        } else if (spec.name.startsWith('candle')) b.block(spec, c.candle);
         else b.block(spec, c.table);
       }
 
@@ -96,11 +126,38 @@ export function createFloor2(): FloorModule {
       // Room candles light through the rig. With the three signal lights the floor stays at
       // 7 point lights, under the limit of 8.
       ctx.rig.build({ candles: ROOM_CANDLES, spawn: layout.spawn.position, room: layout.room });
+
+      if (deps && planchette && door) {
+        const vis = new Floor2Visuals({
+          ctx,
+          builder: b,
+          scene,
+          planchette,
+          cards,
+          door,
+          flames: { set: setFlameState },
+        });
+        const ctl = new Floor2Controller(deps, vis);
+        visuals = vis;
+        controller = ctl;
+        ctl.mount();
+      }
     },
 
-    /** Planchette idle sway. Reads the stepped Stop_Motion_Clock, never raw frame time. */
+    /** Planchette idle sway until a case is shown. Reads the stepped Stop_Motion_Clock, never raw frame time. */
     update() {
       if (!planchette || !clock) return;
+      if (controller && visuals && deps) {
+        controller.tick(deps.now());
+        // Judge Tour: the script walks the camera to the Finale door zone on the injected clock.
+        const pose = controller.tourPose;
+        if (pose && camera) {
+          camera.position.x = pose.x;
+          camera.position.z = pose.z;
+        }
+        visuals.update(clock.time);
+        if (visuals.controlsPlanchette) return;
+      }
       const t = clock.time;
       planchette.position.x = PLANCHETTE_BASE[0] + Math.sin(t * 0.9) * 0.25;
       planchette.position.z = PLANCHETTE_BASE[2] + Math.sin(t * 0.7 + 1) * 0.15;
@@ -108,9 +165,13 @@ export function createFloor2(): FloorModule {
     },
 
     dispose() {
+      controller?.dispose();
+      controller = null;
+      visuals = null;
       flames.clear();
       planchette = null;
       clock = null;
+      camera = null;
       scope?.disposeAll();
     },
   };

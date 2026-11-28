@@ -14,7 +14,7 @@ import { adapterError, err, ok } from './types';
 import type { AdapterError, CommonOptions, Result, TelemetryResult } from './types';
 
 export type IodaEntityType = 'country' | 'region' | 'asn';
-export type IodaSignalDatasource = 'bgp' | 'ping-slash24';
+export type IodaSignalDatasource = 'bgp' | 'ping-slash24' | 'merit-nt';
 
 export interface OutageEvent {
   readonly entityType: string;
@@ -146,7 +146,7 @@ export function parseOutageSummary(raw: unknown): Result<OutageSummaryEntry[], A
   return ok(out);
 }
 
-/** Only `bgp` and `ping-slash24` series are kept. Values keep their `null` gaps. */
+/** Only `bgp`, `ping-slash24` and `merit-nt` series are kept. Values keep their `null` gaps. */
 export function parseSignals(raw: unknown): Result<SignalSeries[], AdapterError> {
   const env = envelope(raw);
   if (!env.ok) return env;
@@ -159,7 +159,7 @@ export function parseSignals(raw: unknown): Result<SignalSeries[], AdapterError>
       const path = `data[${i}][${j}]`;
       if (!isRecord(s)) return schema(path, 'series must be an object');
       const ds = s['datasource'];
-      if (ds !== 'bgp' && ds !== 'ping-slash24') continue;
+      if (ds !== 'bgp' && ds !== 'ping-slash24' && ds !== 'merit-nt') continue;
       const type = str(s['entityType']);
       const code = str(s['entityCode']);
       const from = num(s['from']);
@@ -274,7 +274,9 @@ export async function getSignals(
   opts: IodaWindowOptions = {},
   ctx?: AdapterContext,
 ): Promise<TelemetryResult<SignalSeries[]>> {
-  if (params.datasource !== 'bgp' && params.datasource !== 'ping-slash24') return invalid('datasource must be bgp or ping-slash24');
+  if (params.datasource !== 'bgp' && params.datasource !== 'ping-slash24' && params.datasource !== 'merit-nt') {
+    return invalid('datasource must be bgp, ping-slash24 or merit-nt');
+  }
   let code: string;
   if (params.entityType === 'asn') {
     const n = normalizeAsn(String(params.entityCode));
@@ -302,18 +304,38 @@ export async function getSignals(
   );
 }
 
-/** The two signals The Doctor compares. Exactly two calls, sequential. No verdict is computed here. */
+/** Two signals (bgp, ping-slash24). Kept for the MCP server tool; Floor 2 uses `getOutageSignalTrio`. */
 export async function getOutageSignalPair(
   params: { entityType: 'asn' | 'country'; entityCode: string | number; maxPoints?: number },
   opts: IodaWindowOptions = {},
   ctx?: AdapterContext,
 ): Promise<{ bgp: TelemetryResult<SignalSeries[]>; ping: TelemetryResult<SignalSeries[]> }> {
   const context = ctx ?? (defaultContext ??= createDefaultContext());
-  // One window for both calls, so The Doctor never compares series from different time ranges.
   const w = windowOf(context, opts, 6 * 3600);
   const sameWindow: IodaWindowOptions = { ...opts, fromSeconds: w.from, untilSeconds: w.until };
   const base = { entityType: params.entityType, entityCode: params.entityCode, ...(params.maxPoints !== undefined ? { maxPoints: params.maxPoints } : {}) };
   const bgp = await getSignals({ ...base, datasource: 'bgp' }, sameWindow, context);
   const ping = await getSignals({ ...base, datasource: 'ping-slash24' }, sameWindow, context);
   return { bgp, ping };
+}
+
+/** The three signals The Doctor compares. Exactly three calls, sequential. No verdict is computed here. */
+export async function getOutageSignalTrio(
+  params: { entityType: 'asn' | 'country'; entityCode: string | number; maxPoints?: number },
+  opts: IodaWindowOptions = {},
+  ctx?: AdapterContext,
+): Promise<{
+  bgp: TelemetryResult<SignalSeries[]>;
+  ping: TelemetryResult<SignalSeries[]>;
+  telescope: TelemetryResult<SignalSeries[]>;
+}> {
+  const context = ctx ?? (defaultContext ??= createDefaultContext());
+  // One window for all three calls, so The Doctor never compares series from different time ranges.
+  const w = windowOf(context, opts, 6 * 3600);
+  const sameWindow: IodaWindowOptions = { ...opts, fromSeconds: w.from, untilSeconds: w.until };
+  const base = { entityType: params.entityType, entityCode: params.entityCode, ...(params.maxPoints !== undefined ? { maxPoints: params.maxPoints } : {}) };
+  const bgp = await getSignals({ ...base, datasource: 'bgp' }, sameWindow, context);
+  const ping = await getSignals({ ...base, datasource: 'ping-slash24' }, sameWindow, context);
+  const telescope = await getSignals({ ...base, datasource: 'merit-nt' }, sameWindow, context);
+  return { bgp, ping, telescope };
 }

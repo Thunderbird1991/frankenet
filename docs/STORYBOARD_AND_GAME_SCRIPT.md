@@ -142,7 +142,16 @@ public/assets/
 
 **Setting:** candlelit room, a large Ouija table with a clay world map, a wooden planchette, 3 Tarot cards on a side table.
 
-**Live data:** IODA. The game looks at recent outage events and **only uses an event where the rules engine gives a clear verdict** (not "Inconclusive"). If none in the last 7 days, use a ghost event.
+**Live data:** IODA, three signals per event: `bgp`, `ping-slash24` and `merit-nt` (the telescope). The game looks at recent outage events and **only uses an event where the rules engine gives a clear verdict** (Power Cut, Broken Route or Firewall, not "Inconclusive"). If none in the last 7 days, use the Rogers ghost. If the Rogers verdict is not clear, use the Facebook lesson.
+
+**The four verdicts** (each signal is compared with its own baseline, never with absolute values):
+
+| Verdict | Signals needed | Pattern |
+|---|---|---|
+| Power Cut | bgp, ping-slash24, merit-nt | all three drop over 50% |
+| Broken Route | bgp, ping-slash24, merit-nt | bgp and probing drop over 50%, telescope drop 25% or less |
+| Firewall | bgp, ping-slash24 | probing drop over 50%, bgp drop 15% or less (telescope not needed) |
+| Inconclusive | | anything else, including a telescope drop above 25% and up to 50%, or a missing bgp or probing signal |
 
 **Gameplay:**
 
@@ -153,28 +162,33 @@ public/assets/
    3. **Telescope candle:** background unsolicited traffic seen from that network.
 3. The Doctor reads the signs (lines below).
 4. Player picks up one Tarot card and places it on the planchette:
-   1. **The Power Cut**: both BGP and probing collapsed.
+   1. **The Power Cut**: BGP, probing and the telescope all collapsed.
    2. **The Firewall**: routes still announced, but nothing answers.
-   3. **The Broken Route**: the routes vanished from the map. There are two cases. Routes down, hosts up: the routes vanished, but the hosts that can still be reached answer. Routes gone: nearly every route vanished and nothing answers either. The flames show the pattern, not the cause.
+   3. **The Broken Route**: the routes and the hosts both collapsed, but the telescope's background hum barely moved. The flames show the pattern, not the cause.
 5. **Correct:** candles relight, the map region glows, door to the Finale unlocks.
-6. **Wrong:** the card burns, the Doctor explains which signal contradicts it, and the player picks again.
+6. **Wrong:** the card burns, the Doctor explains which signal contradicts it, and the player picks again. Each wrong card counts one Mistake.
 
-**Ghost event to keep on hand:** the **Jul 8, 2022 Rogers outage (AS812)**. It is real data captured from the IODA API (both the `bgp` and the `ping-slash24` signals) and shown with the `HISTORICAL_GHOST` badge when no live event has a clear verdict. The rules engine decides its verdict like any other event. The **Oct 4, 2021 Facebook outage (AS32934)** is not data in the game, because IODA has no series for that date. It stays only as a Doctor story line, told after a correct Broken Route reading of the "routes gone" kind.
+**Ghost events to keep on hand:**
+
+1. The **Jul 8, 2022 Rogers outage (AS812)**. Real data captured from the IODA API (`bgp`, `ping-slash24` and `merit-nt`), shown with the `HISTORICAL_GHOST` badge when no live event has a clear verdict. The rules engine decides its verdict like any other event. If the captured `merit-nt` series is empty or the verdict is Inconclusive, the Rogers ghost is not used.
+2. The **Oct 4, 2021 Facebook outage (AS32934)**, the fallback when Rogers is not clear. IODA has no series for that date, so it is not scored. It is an unscored Broken Route lesson built from RIPEstat data (a BGP withdrawal), shown with the `HISTORICAL_GHOST` badge and labeled "historical ghost". There is no card choice and no Mistake; the Doctor tells the story and the player continues to the Finale door.
 
 **Doctor lines:**
 
 | Moment | Line |
 |---|---|
 | Planchette stops | "The spirits point to {entity}. Something went wrong there {timeAgo}." |
-| Reading candles | "The routes are at {bgpPct} percent of normal. The living answer at {probePct} percent." |
-| Hint, Power Cut case | "Both flames have fallen together. The routes are partly gone and so are the voices." |
-| Hint, Firewall case | "The routes are still announced to the world, yet no one answers. The door exists, but someone has bolted it from inside." |
-| Hint, Broken Route case, routes down and hosts up | "The routes have vanished from the map, but the few who can still be reached answer clearly. The road is gone, not the house." |
-| Hint, Broken Route case, routes gone | "The routes have vanished from the map, and with them every road to the house. Whether the house still stands, these two flames cannot tell." |
-| Wrong card | "No. {contradictingSignal} is still at {value} percent. A {wrongCard} would have taken it too." |
-| Correct | "Well read. {entity}: {verdict}. Real people lost their connection to the world in this event. Remember that." |
+| Reading candles | "The routes are at {bgpPct} percent of their own normal. The living answer at {probePct} percent. The background hum of the network sits at {telescopePct} percent." |
+| Hint, Power Cut | "All three flames have fallen together. The routes are gone, the voices are gone, and even the background hum of the network has dropped. That is what a power cut looks like from outside." |
+| Hint, Broken Route | "The routes and the voices have both fallen, but the background hum of the network is barely changed. The roads vanished from the map; the house may still be lit." |
+| Hint, Firewall | "The routes are still announced to the world, yet no one answers. The door exists, but it is as if it were bolted from inside." |
+| Hint, Inconclusive | "The evidence is incomplete or mixed, so no outage pattern can be named. The Doctor will not guess." |
+| Wrong card, signal still up | "No. {contradictingSignal} is still at {value} percent of normal. A {wrongCard} would have taken it down too." |
+| Wrong card, signal already fallen | "No. {contradictingSignal} has already fallen to {value} percent of normal. A {wrongCard} needs it to stay close to normal." |
+| Correct | "Well read. {entity}: {cardName}, {verdictText}. The flames show the pattern, not the cause. Real people lost their connection to the world in this event. Remember that." |
+| Facebook lesson | "This is a borrowed memory: in October 2021, a giant social network's BGP routes were withdrawn, as RIPEstat's data shows, a Broken Route pattern, told here as a historical ghost. No card to place, no cause to name." |
 
-**Judge Tour:** planchette slides, the correct card flies onto it. 12 seconds.
+**Judge Tour:** planchette slides, the correct card flies onto it, the door unlocks. 12 seconds. With no clear live event it plays the Rogers ghost if clear, else the Facebook lesson, in the same 12 seconds.
 
 ## 8. FINALE: The Operating Theater (BGP + RPKI, about 3 minutes)
 

@@ -5,6 +5,8 @@
 export { getRpkiValidation, parseRpkiValidation } from './ripestatRpki';
 export { createRisLiveStream, parseRisUpdate, PULSE_INTERVAL_MS, RIS_LIVE_SOURCE, RIS_SAMPLE_SNAPSHOT_NAME } from './risLive';
 export type { RisLiveStream, RisPulse, RisUpdate, RisStatus, RisLiveStats } from './risLive';
+export { getOutageEvents, getSignals, getOutageSignalTrio, parseOutageEvents, parseSignals } from './ioda';
+export type { IodaSignalDatasource, OutageEvent, SignalSeries } from './ioda';
 export { getTraceroute, getBundledTraceroute, prefetchTraceroute, parseTraceroute } from './globalping';
 export type { ProbeInfo, ProbeTrace, TraceHop, TracerouteMeasurement, TracerouteQuery } from './globalping';
 export { lookupAsnForIp, mapWithConcurrency } from './ripestatNetworkInfo';

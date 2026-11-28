@@ -1,0 +1,67 @@
+/* Floor 2 (Seance Ward) HUD and Tarot overlay. Colour is never the only signal: badges and burned cards carry text. */
+.fn-floor2-hud {
+  position: absolute;
+  top: 3.5rem;
+  right: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  max-width: min(26rem, 90vw);
+  pointer-events: none;
+  color: #e8e0cf;
+  font-family: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+.fn-floor2-label,
+.fn-floor2-loading,
+.fn-floor2-mistakes,
+.fn-floor2-candles {
+  background: rgba(28, 26, 31, 0.85);
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.4rem;
+  margin: 0;
+}
+.fn-floor2-candles {
+  list-style: none;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.85rem;
+}
+.fn-floor2-captured {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.fn-floor2-cards-layer {
+  pointer-events: auto;
+}
+.fn-floor2-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.fn-floor2-card {
+  flex: 1 1 10rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  text-align: left;
+  padding: 0.75rem;
+  background: #2a2630;
+  color: #e8e0cf;
+  border: 2px solid #e8e0cf;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font: inherit;
+}
+.fn-floor2-card:hover,
+.fn-floor2-card:focus-visible {
+  outline: 3px solid #e0a040;
+  outline-offset: 2px;
+}
+.fn-floor2-card[data-burned='true'] {
+  opacity: 0.55;
+  border-style: dashed;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}

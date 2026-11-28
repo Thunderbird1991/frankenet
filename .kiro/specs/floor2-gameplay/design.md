@@ -4,72 +4,65 @@
 
 Floor 2 (Seance Ward) becomes playable by following the Floor 1 and Finale pattern: `createFloor2()` stays inert, `createFloor2(deps)` activates a pure `Floor2Controller` plus a `Floor2Visuals` class, and `src/ui/app.ts` registers the deps version through `src/ui/floor2Deps.ts`. The controller has no DOM and no Three.js import. All network access goes through the IODA adapter in `src/adapters/ioda.ts`. The verdict comes from `rules.ts`, a pure function. Nothing else decides it.
 
-Decisions taken by the maintainer on 2026-11-23, all applied in this design:
+This revision replaces the two-signal design (BGP, Active Probing) with the three-signal design of the requirements: BGP, Active Probing and the Telescope (`merit-nt`). There is no `GONE` boundary, no `routes-gone` or `routes-down-hosts-up` split, and no RFC 6811 Invalid-origin clause on this floor. The four verdicts are Power Cut, Broken Route, Firewall and Inconclusive, each from one condition over `bgpDrop`, `probeDrop` and `telescopeDrop`.
 
-1. **Rules: option A, the depth split.** Steering `network-accuracy.md` (Doctor rules 1 and 3), the section 7 hint lines of the storyboard and the known-issue line of `docs/PROGRESS.md` are updated.
-2. **`GONE = 0.90` is a placeholder.** After a real two-signal ghost is captured, the verdict is checked against it and the result is logged in `docs/AGENT_CATCHES.md` (requirement 10.6, task 4.5).
-3. **The ghost is a real IODA event, not Facebook 2021.** The IODA retention probe was done first. Rogers AS812 on 2022-07-08 qualifies, so it is the ghost. Optus AS4804 (2023-11-08) is the next candidate and is probed only if the Rogers capture fails. If neither works, the best recent clear live event is bundled as a `CACHED_SNAPSHOT`. Facebook 2021 stays in the Doctor's story text only.
-4. **Hint wording states only what the signals show.**
+Findings from reading the code that shape this design:
 
-Findings from reading the code and the data that shape this design:
+1. `src/adapters/ioda.ts` has `IodaSignalDatasource = 'bgp' | 'ping-slash24'`, `parseSignals` that keeps only those two, and `getSignals`/`getOutageSignalPair` built around two series. All three need a third branch for `merit-nt`.
+2. `src/floors/floor2/metrics.ts` (`computeSignalMetrics`) and `config.ts` (`MetricsConfig`) are signal-agnostic: one call computes one `SignalMetrics` from one `SignalSeries`. No change needed there; it is called once more, for the telescope series.
+3. `src/floors/floor2/rules.ts` (`decideVerdict`) and the `RulesConfig` shape need the three-signal rule table. The function becomes a pure function of three metrics instead of two.
+4. The greybox (`layout.ts`, `index.ts`) already has three signal candles (`candle-bgp`, `candle-probing`, `candle-telescope`), three flame meshes and `setFlameHeight`. Active mode now uses all three, not two: the earlier plan to remove the telescope candle in active mode no longer applies.
+5. The existing Rogers ghost (`data/cache/ghosts/rogers-2022-07-08/`) has `bgp` and `ping-slash24` snapshots only; it needs a `merit-nt` snapshot before it can be scored by the three-signal rules.
+6. The Facebook ghost (`data/cache/ghosts/facebook-2021-10-04/`) has only `routing-history` and `bgp-update-activity` RIPEstat snapshots, no IODA series. It cannot be scored and stays an unscored lesson, as the requirements state.
+7. `scripts/capture-outage-case.mjs` captures `bgp` and `ping-slash24` for the Rogers ghost; it needs a third call for `merit-nt`.
 
-1. `getOutageEvents` and `getOutageSignalPair` already exist in `src/adapters/ioda.ts`, go through `resolveTelemetry` (so the badge and `capturedAt` are right on every path) and compute no verdict. `getOutageSignalPair` uses one shared window for both signals. The module is not exported from the barrel `src/adapters/index.ts` (data-layer P1-20 extends it), so task 2.1 adds the export.
-2. In the browser the IODA base is `/api/ioda`, served by `netlify/functions/ioda.ts` (path allowlist for events, summary and `signals/raw/(asn|country|region)/<code>`) and a dev proxy. Data-layer P1-8 to P1-10b are still unticked, so task 1.1 confirms the proxy in a real run before the floor relies on live data.
-3. `ioda.ts` returns `SignalSeries` with `from`, `until`, `step` and `values` (`null` gaps kept), and `OutageEvent` with `start` and `durationSeconds` in epoch seconds. The time of point `i` is `from + i * step`. IODA aligns `from` down to a multiple of `step` (a request from 1657226640 came back from 1657225800).
-4. The events endpoint accepts `entityCode` (`outages/events?entityType=asn&entityCode=812&from&until`) and returns one event per datasource, including `merit-nt` (the telescope), which this floor does not use.
-5. The greybox already has the three signal candles, three `tarot-*` props, a `planchette`, the ouija table, the `finale-door` (locked, with `finale-door-zone`) and `setFlameHeight(name, normalised)`. Active mode removes the telescope candle and keeps the rest.
-6. **IODA retention (probed 2026-11-23, logged in `docs/AGENT_CATCHES.md`).** `signals/raw/asn/13335` returned `data: [[]]` for 2021-10-04, 2021-11-15, 2021-12-15 and 2022-01-15, and both series for AS812 on 2022-07-07 to 2022-07-09. The retention starts between 2022-01-15 and 2022-07-08. So the Facebook 2021 event cannot be a data ghost.
-7. **The verdict depends on the series step.** The real Rogers series reads as a BGP drop of 0.949 at a 1800 s step (Broken Route, "routes gone") and 0.837 at a 3600 s step (Power Cut), because the BGP series flaps. The design therefore fixes the step (see "Metrics definition").
+## The Doctor's three-signal rules
 
-## The Doctor's rules for Floor 2 (final, option A)
+Let `bgpDrop`, `probeDrop` and `telescopeDrop` be the Drop of each signal against its own Baseline, from 0 to 1 (Requirement 2). A missing signal has no Drop.
 
-Let `bgpDrop` and `probeDrop` be the drop of each signal against its own baseline, from 0 to 1, and `GONE = 0.90`.
-
-| Order | Verdict (card) | Condition | Rule branch |
+| Order | Verdict (card) | Signals needed | Condition |
 | --- | --- | --- | --- |
-| 1 | Power or physical blackout (The Power Cut) | `probeDrop > 0.50` and `0.50 < bgpDrop < GONE` | `both-down` |
-| 2 | Firewall or traffic shutdown (The Firewall) | `probeDrop > 0.50` and `bgpDrop < 0.15` | `routes-up-hosts-down` |
-| 3a | BGP routing failure (The Broken Route) | `bgpDrop > 0.40` and `probeDrop < 0.30` | `routes-down-hosts-up` |
-| 3b | BGP routing failure (The Broken Route) | `bgpDrop >= GONE` and `probeDrop > 0.50` | `routes-gone` |
-| 4 | Inconclusive | anything else, or a missing signal | none |
+| 1 | Power Cut | bgp, ping-slash24, merit-nt | `bgpDrop > 0.50` and `probeDrop > 0.50` and `telescopeDrop > 0.50` |
+| 2 | Broken Route | bgp, ping-slash24, merit-nt | `bgpDrop > 0.50` and `probeDrop > 0.50` and `telescopeDrop <= 0.25` |
+| 3 | Firewall | bgp, ping-slash24 only | `probeDrop > 0.50` and `bgpDrop <= 0.15`; telescope may be missing or any value |
+| 4 | Inconclusive | | none of the above, or bgp or ping-slash24 missing |
 
-Evaluation order is 1, 2, 3a, 3b. The conditions do not overlap, so the order only documents the steering text. The RFC 6811 Invalid-origin branch of rule 3 is not evaluated on this floor, because Floor 2 makes no RIPEstat or Radar call (code comment in `rules.ts`).
+A missing telescope blocks Power Cut and Broken Route (they need `telescopeDrop`) but not Firewall.
 
-What the rules do not claim: a verdict names a signal pattern, not a cause. `routes-gone` is the same pattern for a deliberate withdrawal, a configuration mistake and a site-wide power loss that takes every router down. No Doctor line names who or what caused an event.
+Evaluation order is 1, 2, 3, 4; it only documents the steering text, because the conditions are mutually exclusive by construction (Requirement 3.6): rule 3 requires `bgpDrop <= 0.15`, rules 1 and 2 require `bgpDrop > 0.50`; rules 1 and 2 differ only on `telescopeDrop` (`> 0.50` versus `<= 0.25`). A `telescopeDrop` above 0.25 and up to 0.50 (inclusive) with `bgpDrop > 0.50` and `probeDrop > 0.50` falls through to Inconclusive, as required by criterion 4: no rule claims that gap zone.
 
-### What the real data shows
+What the rules do not claim: a verdict names a signal pattern, not a cause. No Doctor line names who or what caused an event (Requirement 3.7, 7.2).
 
-| Real event | Series step | `bgpDrop` | `probeDrop` | Verdict |
-| --- | --- | --- | --- | --- |
-| Rogers AS812, 2022-07-08, anchor 08:40:00Z (hand computed from the fetched IODA series, see `docs/AGENT_CATCHES.md`) | 1800 s | 0.949 | 0.989 | Broken Route, `routes-gone` |
-| same event | 3600 s | 0.837 | 0.989 | Power Cut |
+There is no `GONE` boundary and no "routes gone" / "routes down, hosts up" split in this revision. The reason string (Requirement 3.8) names the Drop values used, for example `"bgp 94% probe 98% telescope 91%, over 50/50/50 -> power-cut"`. A Firewall verdict with no telescope names only the two it used.
 
-The BGP series for this event flaps between about 21,400 and under 300 visible prefixes. At 1800 s the boundary `GONE = 0.90` is 0.05 below the measured drop, so this event confirms the placeholder only weakly. Task 4.5 recomputes both numbers from the captured files with the real code and logs whether the boundary holds. A second real event would be needed to test it properly.
+## Metrics definition (reused, extended to three signals)
 
-### Metrics definition
+Unchanged from the existing `metrics.ts`/`computeSignalMetrics` (read and confirmed), called once per signal (three calls: bgp, ping-slash24, merit-nt), each against its own window and baseline. Order of checks in the code: empty series or `step <= 0` gives `'no-signal'`; `step > maxStepSeconds` gives `'bad-step'`; then baseline; then event run.
 
-For one signal with `values` (the `null` gaps kept), `from` and `step`:
-
-1. The event part is the points with time `from + i * step >= event.start`. The baseline part is the points before it.
-2. `baseline` = median of the non-null baseline values. Invalid (`'no-baseline'`) if there are fewer than `minBaselinePoints` (6) non-null baseline points or the median is 0.
-3. `k = ceil(sustainSeconds / step)` (3600 s gives 2 at a 1800 s step). A run is `k` consecutive non-null event points. `sustainedLow` = the lowest, over all runs, of the highest value inside the run. A single dip never sets it. Invalid (`'no-event-data'`) if the event part has no run.
+1. The event part is the points with time `from + i * step >= event.start`. The baseline part is every point before it inside the window (the Case_Window starts 12 h before the event, so this is the 12 h baseline).
+2. `baseline` = median of the non-null baseline values. Invalid (`'no-baseline'`) if fewer than `minBaselinePoints` (6) non-null baseline points, or the median is 0.
+3. `k = ceil(sustainSeconds / step)` (3600 s gives 2 at a 1800 s step). A run is `k` consecutive non-null event points. `sustainedLow` is the lowest, over all runs, of the highest value inside the run. A single dip never sets it. Invalid (`'no-event-data'`) if the event part has no full run.
+3b. Known edge, found in review: at a series step of exactly 3600 s (allowed by `maxStepSeconds`), `k = 1` and a single point sets the Sustained_Low. The fixed 1800 s request step avoids it. Left as is, because `metrics.ts` was confirmed and not changed; lower `maxStepSeconds` to 1800 if this ever matters.
 4. `pct = round(100 * sustainedLow / baseline)`, shown as `min(pct, 100)`. `drop = clamp(1 - sustainedLow / baseline, 0, 1)`.
 5. No smoothing and no interpolation. A `null` is skipped, never filled, and it breaks a run.
-6. **Fixed step.** The Case_Window is `fromS = start - baselineSeconds` to `untilS = min(start + max(durationSeconds, 3600), start + maxEventSeconds)`, and `maxPoints = clamp(round((untilS - fromS) / stepSeconds), 1, 1000)`, so the step is 1800 s. A returned series with `step > maxStepSeconds` (3600 s) makes the candidate `inconclusive: 'bad-step'`, because the verdict is not stable above that.
+6. **Fixed step.** The Case_Window is `fromS = start - baselineSeconds` to `untilS = min(start + max(durationSeconds, 3600), start + maxEventSeconds)`, giving a 1800 s step. A returned series with `step > maxStepSeconds` (3600 s) makes the signal `'bad-step'`, because the verdict is not stable above that.
+
+`metrics.ts` needs no source change: it already takes one `SignalSeries` and returns one `SignalMetrics | MetricsProblem`. The design only adds a third call site.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   F[createFloor2 deps] --> C[Floor2Controller]
-  C -->|SignalsPort| A[adapters/ioda]
+  C -->|SignalsPort| A[adapters/ioda, three datasources]
   C -->|GhostPort| G[adapters ghost loader]
   A -->|Telemetry + badge| C
   G -->|ghost snapshots + manifest| C
-  C --> M[metrics.ts + rules.ts pure]
+  C --> M[metrics.ts, called per signal, unchanged]
+  C --> R[rules.ts, three-signal decideVerdict]
   C --> S[selection.ts pure]
   C --> D[strings.ts + doctor.ts]
-  C -->|Floor2VisualsPort| V[Floor2Visuals Three.js]
+  C -->|Floor2VisualsPort| V[Floor2Visuals Three.js, 3 flames]
   C -->|Floor2UiPort| U[HUD, card overlay, aria-live]
   C -->|clock| T[tourScript.ts]
 ```
@@ -78,220 +71,257 @@ Files under `src/floors/floor2/` (new unless noted):
 
 | File | Role |
 | --- | --- |
-| `index.ts` (changed) | `createFloor2(deps?)`. Inert without deps. In active mode builds two flames, no telescope candle. |
-| `layout.ts` (changed, additive) | Adds `FLOOR2_ACTIVE_CANDLES` (the two names) and the Map_Plane spec. Existing constants stay for the inert floor. |
-| `config.ts` | Thresholds, window and step, selection, slide spots and steps, tour times. |
-| `phase.ts` | Pure phase transition table. |
-| `metrics.ts` | `computeSignalMetrics(series, eventStartS, cfg)`. Pure. |
-| `rules.ts` | `decideVerdict(bgp, probing, cfg)`. Pure. The only place a verdict is decided. |
-| `selection.ts` | `pickCandidates(events)`, `caseWindow(event, nowS, cfg)` and `chooseCase(...)`. Pure ordering and the choose loop over ports. |
-| `doctor.ts` | `contradiction(chosen, decision)`, hint choice, `verdictText`, `timeAgo`, `formatEntity`. Pure. |
+| `index.ts` (changed) | `createFloor2(deps?)`. Inert without deps. In active mode builds all three flames (no candle removed). |
+| `layout.ts` (unchanged) | Already has `SIGNAL_CANDLE_NAMES` for all three signals. Adds only the Map_Plane spec. |
+| `config.ts` (changed) | Rules become the three-signal thresholds (0.15, 0.25, 0.50); no `goneBgpDrop`. Window, selection, slide and tour sections keep their shape, `selection.datasources` becomes `['bgp', 'ping-slash24', 'merit-nt']`. |
+| `phase.ts` | Pure phase transition table. Unchanged shape. |
+| `metrics.ts` (unchanged) | `computeSignalMetrics(series, eventStartS, cfg)`. Pure. Called three times per candidate. |
+| `rules.ts` (changed) | `decideVerdict(bgp, probing, telescope, cfg)`. Pure. The only place a verdict is decided. New signature, new rule table. |
+| `selection.ts` | `pickCandidates(events)`, `caseWindow(event, nowS, cfg)`, `chooseCase(...)`. Requests and scores all three signals per candidate. |
+| `doctor.ts` | `contradiction(chosen, decision)`, hint choice, `verdictText`, `timeAgo`, `formatEntity`. Pure. Three-signal hint text. |
 | `strings.ts` | Typed Doctor lines with fallback variants and `fillLine` (Token_Guard). |
-| `deps.ts` | Ports and `Floor2Deps`. |
+| `deps.ts` | Ports and `Floor2Deps`. `OutageCase` now carries three series. |
 | `controller.ts` | State, selection, card choice, mistakes, Doctor lines, tour tick. |
-| `visuals.ts` | `Floor2Visuals`: two flames, Map_Plane with a label canvas texture, planchette slide, region glow, door unlock. |
+| `visuals.ts` | `Floor2Visuals`: three flames, Map_Plane with a label canvas texture, planchette slide, region glow, door unlock. |
 | `tourScript.ts` | Judge_Tour_Script on the injected clock. |
 
-Changed outside the folder: `src/adapters/index.ts` (export the IODA adapter and ghost types), `src/ui/floor2Deps.ts` (new, like `floor1Deps.ts`), `src/ui/floor2/floor2Ui.ts` (new DOM: HUD badge, card overlay), `src/ui/app.ts` (register Floor2 deps), `scripts/capture-outage-case.mjs` and `package.json` (`npm run outage:capture`). `src/floors/finale` is untouched.
+Changed outside the folder: `src/adapters/ioda.ts` (add `merit-nt`), `src/adapters/index.ts` (export the IODA adapter and ghost types), `src/ui/floor2Deps.ts` (new, like `floor1Deps.ts`), `src/ui/floor2/floor2Ui.ts` (new DOM: HUD badge, card overlay), `src/ui/app.ts` (register Floor2 deps), `scripts/capture-outage-case.mjs` (add the `merit-nt` call for Rogers) and `package.json` (already has `outage:capture`). `.kiro/steering/network-accuracy.md` and `docs/STORYBOARD_AND_GAME_SCRIPT.md` section 7 are updated (Requirement 8). `src/floors/finale` is untouched.
+
+## Data Models
+
+The data model is the TypeScript interfaces in "Components and Interfaces" below: `OutageCase`, `SignalMetrics` (unchanged), `Decision` and the port interfaces of `deps.ts`. There is no database and no persisted schema; every value traces back to an IODA `SignalSeries` or a ghost snapshot file, held in memory for the lifetime of one Floor 2 mount.
+
+| Model | Shape | Source |
+| --- | --- | --- |
+| `SignalSeries` | `{ entityType, entityCode, entityName, datasource, from, until, step, nativeStep, values }` | `src/adapters/ioda.ts`, unchanged except `datasource` now accepts `merit-nt`. |
+| `SignalMetrics` | `{ baseline, sustainedLow, pct, drop }` | `src/floors/floor2/metrics.ts`, unchanged, computed once per signal. |
+| `Decision` | `{ verdict, branch, bgp, probing, telescope, reason }` | `src/floors/floor2/rules.ts`, changed to carry a third signal. |
+| `OutageCase` | `{ entityType, entityCode, entityName, eventStartS, bgp, probing, telescope, decision, provenance, ghost, unscoredLesson }` | `src/floors/floor2/deps.ts`, changed to carry a third series and the `unscoredLesson` flag for the Facebook fallback. |
+| Ghost snapshot file | `{ name, source, capturedAt, provenance: 'HISTORICAL_GHOST', raw }` | `data/cache/ghosts/<id>/*.json`, captured by `scripts/capture-outage-case.mjs` / `capture-ghosts.mjs`, never hand written. |
+| Ghost manifest | `{ id, title, occurredAt, snapshots }` | `data/cache/ghosts/<id>/manifest.json`. |
 
 ## Components and Interfaces
 
+### Adapter change (`src/adapters/ioda.ts`)
+
 ```ts
-// config.ts
+export type IodaSignalDatasource = 'bgp' | 'ping-slash24' | 'merit-nt';
+
+// parseSignals: the datasource filter grows by one value.
+const ds = s['datasource'];
+if (ds !== 'bgp' && ds !== 'ping-slash24' && ds !== 'merit-nt') continue;
+
+// getSignals: the validation message lists all three accepted values.
+if (params.datasource !== 'bgp' && params.datasource !== 'ping-slash24' && params.datasource !== 'merit-nt') {
+  return invalid('datasource must be bgp, ping-slash24 or merit-nt');
+}
+```
+
+`getOutageSignalPair` (two sequential calls, one shared window) is replaced by a three-call helper. Keeping the "pair" name would misdescribe three series, so the design renames it `getOutageSignalTrio` and keeps `getOutageSignalPair` only if something outside Floor 2 still depends on it (grep shows no other caller, so it is renamed, not duplicated):
+
+```ts
+export async function getOutageSignalTrio(
+  params: { entityType: 'asn' | 'country'; entityCode: string | number; maxPoints?: number },
+  opts: IodaWindowOptions = {},
+  ctx?: AdapterContext,
+): Promise<{
+  bgp: TelemetryResult<SignalSeries[]>;
+  ping: TelemetryResult<SignalSeries[]>;
+  telescope: TelemetryResult<SignalSeries[]>;
+}> {
+  // One window for all three calls, so The Doctor never compares series from different time ranges.
+  // Three sequential getSignals calls: 'bgp', 'ping-slash24', 'merit-nt'.
+}
+```
+
+No other field of `SignalSeries`, `OutageEvent` or the envelope parsing changes. `resolveTelemetry`, the cache keys and the snapshot naming already key off `datasource`, so a `merit-nt` request gets its own cache entry for free.
+
+### Config (`config.ts`)
+
+```ts
 export const FLOOR2_CONFIG = {
   window: { baselineSeconds: 43_200, maxEventSeconds: 86_400, stepSeconds: 1_800, maxStepSeconds: 3_600 },
   rules: {
     minBaselinePoints: 6,
     sustainSeconds: 3_600,
-    powerProbeDrop: 0.50, powerBgpDrop: 0.50,
-    goneBgpDrop: 0.90,                         // placeholder, checked after the ghost capture (task 4.5)
+    powerBgpDrop: 0.50, powerProbeDrop: 0.50, powerTelescopeDrop: 0.50,
+    brokenBgpDrop: 0.50, brokenProbeDrop: 0.50, brokenTelescopeDrop: 0.25,
     firewallProbeDrop: 0.50, firewallBgpDrop: 0.15,
-    brokenBgpDrop: 0.40, brokenProbeDrop: 0.30,
   },
-  selection: { maxCandidates: 3, timeoutSeconds: 20, eventDays: 7, datasources: ['bgp', 'ping-slash24'] },
-  slide: { steps: 8, spots: [/* fixed [x, z] points on the Map_Plane */] },
+  selection: { maxCandidates: 3, timeoutSeconds: 20, eventDays: 7, datasources: ['bgp', 'ping-slash24', 'merit-nt'] },
+  slide: { steps: 8 },
   tour: { seconds: 12, slideEnd: 4, readEnd: 6, cardEnd: 9 },
 } as const;
-```
 
-```ts
-// metrics.ts, rules.ts
-export interface SignalMetrics { baseline: number; sustainedLow: number; pct: number; drop: number }
-export type MetricsProblem = 'no-baseline' | 'no-event-data' | 'no-signal' | 'bad-step';
-export type Verdict = 'power-cut' | 'firewall' | 'broken-route' | 'inconclusive';
-export interface Decision {
-  verdict: Verdict;
-  branch: 'both-down' | 'routes-up-hosts-down' | 'routes-down-hosts-up' | 'routes-gone' | 'none';
-  bgp: SignalMetrics | null; probing: SignalMetrics | null;
-  reason: MetricsProblem | 'no-rule-matched' | null;   // why it is inconclusive
+export interface MetricsConfig {
+  readonly window: { readonly maxStepSeconds: number };
+  readonly rules: { readonly minBaselinePoints: number; readonly sustainSeconds: number };
 }
-export function computeSignalMetrics(s: SignalSeries, eventStartS: number, cfg): SignalMetrics | MetricsProblem;
-export function decideVerdict(bgp: SignalMetrics | MetricsProblem, probing: SignalMetrics | MetricsProblem, cfg): Decision;
+export interface RulesConfig {
+  readonly rules: {
+    readonly powerBgpDrop: number; readonly powerProbeDrop: number; readonly powerTelescopeDrop: number;
+    readonly brokenBgpDrop: number; readonly brokenProbeDrop: number; readonly brokenTelescopeDrop: number;
+    readonly firewallProbeDrop: number; readonly firewallBgpDrop: number;
+  };
+}
+```
+
+`MetricsConfig` is unchanged (it is shape-identical to today's; `metrics.ts` never knew about signal names). `RulesConfig` drops `goneBgpDrop` and the broken-route "under" pair, and adds `powerTelescopeDrop`, `brokenTelescopeDrop`.
+
+### Metrics and rules (`metrics.ts` unchanged, `rules.ts` changed)
+
+```ts
+// metrics.ts: no change. Still one series in, one SignalMetrics | MetricsProblem out.
+export function computeSignalMetrics(series: SignalSeries | null | undefined, eventStartS: number, cfg: MetricsConfig): SignalMetrics | MetricsProblem;
 ```
 
 ```ts
-// deps.ts
+// rules.ts
+export type Verdict = 'power-cut' | 'broken-route' | 'firewall' | 'inconclusive';
+export type Branch = 'power-cut' | 'broken-route' | 'firewall' | 'none';
+
+export interface Decision {
+  readonly verdict: Verdict;
+  readonly branch: Branch;
+  readonly bgp: SignalMetrics | null;
+  readonly probing: SignalMetrics | null;
+  /** Null when the telescope is missing. A Firewall verdict can still carry a null telescope. */
+  readonly telescope: SignalMetrics | null;
+  /** Why the verdict is inconclusive, else null. Names which signal if one is missing. */
+  readonly reason: MetricsProblem | 'no-rule-matched' | null;
+}
+
+export function decideVerdict(
+  bgpIn: SignalMetrics | MetricsProblem,
+  probingIn: SignalMetrics | MetricsProblem,
+  telescopeIn: SignalMetrics | MetricsProblem,
+  cfg: RulesConfig,
+): Decision {
+  const bgp = typeof bgpIn === 'string' ? null : bgpIn;
+  const probing = typeof probingIn === 'string' ? null : probingIn;
+  const telescope = typeof telescopeIn === 'string' ? null : telescopeIn;
+  // bgp and ping-slash24 are needed by every verdict.
+  if (bgp === null || probing === null) {
+    const reason = typeof bgpIn === 'string' ? bgpIn : (probingIn as MetricsProblem);
+    return { verdict: 'inconclusive', branch: 'none', bgp, probing, telescope, reason };
+  }
+  const r = cfg.rules;
+  const b = bgp.drop, p = probing.drop;
+  const make = (verdict: Verdict, branch: Branch): Decision => ({ verdict, branch, bgp, probing, telescope, reason: null });
+
+  // Firewall needs only bgp and ping-slash24.
+  if (p > r.firewallProbeDrop && b <= r.firewallBgpDrop) return make('firewall', 'firewall');
+  // Power Cut and Broken Route need all three signals.
+  if (telescope === null) {
+    return { verdict: 'inconclusive', branch: 'none', bgp, probing, telescope, reason: telescopeIn as MetricsProblem };
+  }
+  const t = telescope.drop;
+  if (b > r.powerBgpDrop && p > r.powerProbeDrop && t > r.powerTelescopeDrop) return make('power-cut', 'power-cut');
+  if (b > r.brokenBgpDrop && p > r.brokenProbeDrop && t <= r.brokenTelescopeDrop) return make('broken-route', 'broken-route');
+  return { verdict: 'inconclusive', branch: 'none', bgp, probing, telescope, reason: 'no-rule-matched' };
+}
+```
+
+The reason string shown to the player (Requirement 3.8) is built by `doctor.ts` from the three `SignalMetrics.pct` values, not stored on `Decision` itself, matching how the current code keeps display text out of `rules.ts`.
+
+### Ports (`deps.ts`)
+
+```ts
 export interface OutageCase {
   entityType: 'asn' | 'country' | 'region'; entityCode: string; entityName: string | null;
   eventStartS: number;
-  bgp: SignalSeries; probing: SignalSeries;
-  decision: Decision;                      // verdict is a Clear_Verdict
+  bgp: SignalSeries; probing: SignalSeries; telescope: SignalSeries;
+  decision: Decision;                      // verdict is a Clear_Verdict, or the unscored Facebook lesson
   provenance: { badge: ProvenanceBadge; source: string; capturedAt: string };
   ghost: { id: string; title: string; occurredAt: string } | null;
+  /** True only for the Facebook fallback: no card choice, no Mistake counted. */
+  unscoredLesson: boolean;
 }
+
 export interface SignalsPort {
-  events(signal: AbortSignal): Promise<TelemetryResult<OutageEvent[]>>;               // country + asn, merged by the port
-  pair(e: OutageEvent, win: { fromS: number; untilS: number; maxPoints: number }, signal: AbortSignal):
-    Promise<{ bgp: TelemetryResult<SignalSeries[]>; ping: TelemetryResult<SignalSeries[]> }>;
+  events(signal: AbortSignal): Promise<TelemetryResult<OutageEvent[]>>;
+  trio(e: OutageEvent, win: { fromS: number; untilS: number; maxPoints: number }, signal: AbortSignal):
+    Promise<{ bgp: TelemetryResult<SignalSeries[]>; ping: TelemetryResult<SignalSeries[]>; telescope: TelemetryResult<SignalSeries[]> }>;
 }
-export interface GhostPort { load(signal: AbortSignal): Promise<OutageCase | null>; } // events + both series, or null
-export interface Floor2HudView {
-  badge: 'LIVE' | 'CACHED' | 'HISTORICAL_GHOST' | null;      // null while loading
-  entity: string | null; capturedAt: string | null; source: string | null;
-  notice: string | null;                                       // ghost notice
-  loadingText: string | null;
-}
-export interface Floor2UiPort {
-  setHud(v: Floor2HudView): void;
-  showCards(c: { cards: readonly CardView[]; onChoose(card: Card): void; onClose(): void } | null): void; // null closes
-  setCandleText(t: { bgp: string; probing: string } | null): void;
-  announce(text: string): void;
-  showUnavailable(h: { onTryAgain(): void; onTitle(): void; onContinue: (() => void) | null }): void;
-  dispose(): void;
-}
-export interface Floor2VisualsPort {
-  setFlames(bgp01: number, probing01: number, reducedMotion: boolean): void;
-  setMapLabel(text: string): void;
-  slidePlanchette(spot: number, steps: number, reducedMotion: boolean): void;   // stepped on the Stop_Motion_Clock
-  flyCardToPlanchette(card: Card): void;                                         // tour only
-  glowRegion(on: boolean): void;
-  unlockDoor(): void;
-}
-export interface Floor2Deps {
-  now(): number; wallNow(): number;
-  signals: SignalsPort; ghost: GhostPort;
-  subtitles: { show(line: { text: string }): Promise<void>; clear(): void };
-  flashMode(): 'strobe' | 'pulse'; reducedMotion(): boolean; judgeTour(): boolean;
-  ui: Floor2UiPort; visuals: () => Floor2VisualsPort | null;
-  engine: { suspendInput(): void; resumeInput(): void };
+export interface GhostPort {
+  load(signal: AbortSignal): Promise<OutageCase | null>;      // Rogers ghost, scored
+  loadFacebookLesson(signal: AbortSignal): Promise<OutageCase | null>; // unscored Broken Route lesson
 }
 ```
 
-Controller outline:
+`Floor2HudView`, `Floor2UiPort`, `Floor2VisualsPort` and `Floor2Deps` keep the shape of the earlier design, with `setFlames` taking three normalised values instead of two:
 
 ```ts
-class Floor2Controller {
-  mount(): void;                          // loading, then selection (or ghost in the Judge Tour)
-  chooseCard(c: Card): 'correct' | 'wrong' | 'rejected';
-  openCards(): boolean;                   // only in phase choosing
-  tick(nowMs: number): void;              // slide steps, tour script
-  readonly phase: Floor2Phase;
-  readonly mistakes: number;
-  readonly dataUsed: OutageCase['provenance'] | null;
-  dispose(): void;                        // abort, clear, no later callbacks
-}
+setFlames(bgp01: number, probing01: number, telescope01: number, reducedMotion: boolean): void;
 ```
 
 ### Event selection (`selection.ts`)
 
-1. `events(signal)` returns the merged events of `country` and `asn` (two adapter calls), each with its own provenance. If both fail, go to the ghost.
-2. Keep only events whose `datasource` is `bgp` or `ping-slash24`. Order by `score` desc, `start` desc, `entityCode` asc. Drop duplicates by `entityType/entityCode`. Keep `maxCandidates`. The same function picks the anchor event of a ghost from its captured events file, so live and ghost use one rule.
-3. For each candidate, `win = caseWindow(event)` as in "Metrics definition" item 6 (`untilS` also capped at the current time rounded to 5 minutes). Request the pair. A failed signal, no series for the entity, or `step > maxStepSeconds` gives an `inconclusive` reason. Never throws.
-4. Compute metrics and `decideVerdict`. The first Clear_Verdict becomes the Outage_Case. Its badge is the weaker of the two signals' badges (`LIVE_STREAM` only when both are live, otherwise `CACHED_SNAPSHOT`). `capturedAt` is the older of the two.
-5. The whole loop is bounded by `selection.timeoutSeconds` through one `AbortController`. On timeout, no clear candidate, or no events: `ghost.load()`.
-6. A ghost goes through the same `decideVerdict`. An `inconclusive` ghost is not used.
+1. `events(signal)` returns the merged events of `country` and `asn`, each with its own provenance. If both fail, go to the ghost.
+2. Keep only events whose `datasource` is `bgp`, `ping-slash24` or `merit-nt`. Order by `score` desc, `start` desc, `entityCode` asc. Drop duplicates by `entityType/entityCode`. Keep `maxCandidates`.
+3. For each candidate, `win = caseWindow(event)`. Request the trio. A failed signal, no series for the entity, or `step > maxStepSeconds` makes that signal `inconclusive` for that candidate. Never throws.
+4. Compute metrics for all three signals and call `decideVerdict`. The first Clear_Verdict wins (Requirement 4.2). Its badge is the weakest of the three signals' badges (`LIVE_STREAM` only when all three are live, otherwise `CACHED_SNAPSHOT`, Requirement 4.3). `capturedAt` is the oldest of the three.
+5. The whole loop is bounded by `selection.timeoutSeconds` through one `AbortController`. On timeout, no clear candidate, or no events: fall back per Requirement 4.4 to 4.8.
+6. **Event selection order (Requirement 4):**
+   1. A `Live_Event` (started within 7 days) with a Clear_Verdict -> `LIVE_STREAM` (or `CACHED_SNAPSHOT` if that result came from a stored response).
+   2. Else the Rogers_Ghost, if its Verdict is a Clear_Verdict -> `HISTORICAL_GHOST`.
+   3. Else the Facebook_Ghost, as an unscored Broken Route lesson (`unscoredLesson: true`), labeled "historical ghost" -> `HISTORICAL_GHOST`, no card choice, no Mistake counted.
+   4. Else no case: the controller enters the `unavailable` phase and unlocks the Finale door.
 7. A stale answer (token differs, or disposed) is ignored.
 
 ### Planchette, map and visuals
 
-- The Map_Plane is a flat box on the ouija table top with one `CanvasTexture` for the label (the entity name and the event start, both taken from the case, never typed in). The canvas is redrawn only when the case changes. The glow region is the same mesh with an emissive step.
-- `landingSpot(entityCode, spots)` is a deterministic hash of the entity code (for example the sum of char codes modulo the number of spots). No `Math.random()`.
-- The Planchette_Slide moves the planchette from its rest position to the spot in `slide.steps` equal steps, one step per Stop_Motion_Clock tick. `update()` of the greybox idle sway is replaced in active mode.
-- Flames: `setFlameHeight('candle-bgp', pct/100)` and `('candle-probing', pct/100)`. Both flame meshes and their point lights come from the existing code path, minus the telescope one. Point lights: 4 room candles + 2 = 6.
-- Draw calls added: the Map_Plane (1) and, if the label is a separate plane, 1. The Cards are DOM, so 0. Total at most 3, under the budget of 4.
+- The Map_Plane and its label canvas, the deterministic `landingSpot` hash, and the stepped Planchette_Slide are unchanged from the earlier design.
+- Flames: `setFlameHeight('candle-bgp', pct/100)`, `('candle-probing', pct/100)` and `('candle-telescope', pct/100)`. All three flame meshes and point lights stay (the earlier plan to drop the telescope candle in active mode is reversed). Point lights: 4 room candles + 3 = 7, still under the limit of 8 (matching the comment already in `index.ts`).
+- Draw calls added: the Map_Plane (1) and, if the label is a separate plane, 1. The Cards are DOM, so 0. Total at most 2, under the budget of 4.
+- The Facebook lesson shows no candles with live values (it has no IODA series): the Map_Plane label and a Doctor line describe it as a BGP withdrawal observed in RIPEstat data (Requirement 7.6), and the player proceeds straight to the Finale door without a card choice (Requirement 4.7).
 
 ### Tarot overlay (DOM)
 
-`Floor2Ui.showCards` renders a dialog with three buttons (Power Cut, Firewall, Broken Route), each with a plain-words description ("both lines fell together", "routes still announced, nothing answers", "routes gone"). Focus trap, Escape closes, burned cards get `aria-disabled` and the text "burned". Choosing calls `onChoose`. The burn effect is a CSS class, off under `pulse` or reduced motion (text only). The overlay releases pointer lock on open and restores it on close, as the Finale's Grimoire does.
+Unchanged from the earlier design: `Floor2Ui.showCards` renders a dialog with three buttons (The Power Cut, The Broken Route, The Firewall), each with a plain-words description, focus trap, Escape, `aria-disabled`/"burned" text for burned cards. The overlay is skipped entirely for the Facebook lesson (Requirement 4.7).
 
 ### Doctor lines (`strings.ts`, `doctor.ts`)
-
-Lines follow section 7, with the hint lines as updated in the storyboard on 2026-11-23:
 
 | Moment | Text |
 | --- | --- |
 | Planchette stops | "The spirits point to {entity}. Something went wrong there {timeAgo}." |
-| Reading candles | "The routes are at {bgpPct} percent of their own normal. The living answer at {probePct} percent." |
-| Hint, `both-down` | "Both flames have fallen together. The routes are partly gone and so are the voices." |
-| Hint, `routes-up-hosts-down` | "The routes are still announced to the world, yet no one answers. The door exists, but someone has bolted it from inside." |
-| Hint, `routes-down-hosts-up` | "The routes have vanished from the map, but the few who can still be reached answer clearly. The road is gone, not the house." |
-| Hint, `routes-gone` | "The routes have vanished from the map, and with them every road to the house. Whether the house still stands, these two flames cannot tell." |
+| Reading candles | "The routes are at {bgpPct} percent of their own normal. The living answer at {probePct} percent. The background hum of the network sits at {telescopePct} percent." |
+| Hint, Power Cut | "All three flames have fallen together. The routes are gone, the voices are gone, and even the background hum of the network has dropped. That is what a power cut looks like from outside." |
+| Hint, Broken Route | "The routes and the voices have both fallen, but the background hum of the network is barely changed. The roads vanished from the map; the house may still be lit." |
+| Hint, Firewall | "The routes are still announced to the world, yet no one answers. The door exists, but it is as if it were bolted from inside." |
+| Hint, Inconclusive | "The evidence is incomplete or mixed, so no outage pattern can be named. The Doctor will not guess." |
 | Wrong card, signal still up | "No. {signal} is still at {value} percent of normal. A {wrongCard} would have taken it down too." |
 | Wrong card, signal already down | "No. {signal} is already down at {value} percent of normal. A {wrongCard} would have left it standing." |
 | Correct | "Well read. {entity}: {verdictText}. The flames show the pattern, not the cause. Real people lost their connection to the world in this event. Remember that." |
-| Story, `routes-gone` only | "Once, in October 2021, a giant social network's routes vanished from the map. Remember that one." |
+| Facebook lesson | "This is a borrowed memory: in October 2021, a giant social network's own routes vanished from RIPEstat's record of the internet's map, a Broken Route pattern, told here as a historical ghost. No card to place, no cause to name." |
 
-`verdictText` per branch: `both-down` "both signals fell together, with some routes still announced"; `routes-up-hosts-down` "routes still announced, nothing answering"; `routes-down-hosts-up` "routes gone, hosts still answering"; `routes-gone` "routes gone and no one answering". The card names (The Power Cut, The Firewall, The Broken Route) are game names and stay on the cards, and no line says the cause of the event.
+`verdictText` per verdict: `power-cut` "all three signals fell together"; `broken-route` "routes and hosts both fell, the background hum barely moved"; `firewall` "routes still announced, nothing answering". No line states a cause. ASNs appear as `AS812` (Requirement 7.4). Every percent carries a Provenance_Badge (Requirement 7.3).
 
-The story line is not telemetry. It carries no value, no badge and no data, it is stored in `strings.ts`, and it is not offered as the case's data.
-
-`contradiction(chosen, decision)` compares the state each card needs with the real state, signal order BGP then Probing, and returns the first signal that differs with its real percent and a `direction` of `still-up` (the card expects it down, it is up) or `already-down` (the card expects it up or only partly down, it is lower). Needs: The Power Cut = BGP down but not gone (drop 0.50 to 0.90), Probing down. The Firewall = BGP up (drop under 0.15), Probing down. The Broken Route = BGP down by over 0.40 with Probing up (`routes-down-hosts-up`), or BGP gone (0.90 or more) with Probing down (`routes-gone`); which of the two applies is taken from the real Probing state (down gives `routes-gone`, up gives `routes-down-hosts-up`). The returned signal name and percent always come from the case's Signal_Metrics.
-
-Terminology kept from the steering: the three cards map to "Power or physical blackout", "Firewall or traffic shutdown" and "BGP routing failure". No line says a router "creates a ROA", and no RPKI wording appears on this floor.
+`contradiction(chosen, decision)` compares the state each card needs with the real state, signal order BGP, then Probing, then Telescope, and returns the first signal that differs with its real percent and a `direction` of `still-up` or `already-down`. Needs: The Power Cut = all three drops over 0.50. The Firewall = BGP drop 0.15 or less, Probing drop over 0.50. The Broken Route = BGP and Probing drops over 0.50, Telescope drop 0.25 or less.
 
 ### Judge Tour (`tourScript.ts`)
 
-Pure function of `elapsedS` returning the step: `slide` (0 to 4 s), `read` (4 to 6 s), `card` (6 to 9 s, the card is the one of `decision.verdict`), `correct` (9 to 12 s, door unlock). The controller's `tick` applies each step once. No network: `ghost.load()` first, then the bundled case. Missing both: unavailable state with a continue path (Finale pattern).
+Unchanged shape: pure function of `elapsedS` returning the step: `slide` (0 to 4 s), `read` (4 to 6 s), `card` (6 to 9 s, the card is the one of `decision.verdict`), `correct` (9 to 12 s, door unlock). Total 12 s (Requirement 9.1, matches the storyboard's section 7 line, Requirement 8.3). No network: it follows the same fallback order as live play (Requirement 9.3) — Rogers ghost if clear, else the Facebook lesson within the same 12 seconds. Missing both: unavailable state with a continue path.
 
-## Ghost and bundled data
+## Ghost data
 
-A usable ghost has the IODA events response and both signal responses for one entity, real, captured by script, each with `name`, `source` (the request URL, which holds the window), `capturedAt`, `provenance: "HISTORICAL_GHOST"` and the untouched `raw`, and a manifest (`id`, `title`, `occurredAt`, `snapshots`). The anchor event of the ghost is chosen from the captured events by the same function as the live floor (item 2 of "Event selection"), so the ghost is not a special case for the rules.
+**Rogers AS812, 2022-07-08** gets a third snapshot added by `scripts/capture-outage-case.mjs`: `ghost-rogers-2022-07-08-ioda-signals-asn-812-merit-nt`, captured over the same Case_Window as the existing `bgp` and `ping-slash24` files, with `source`, `capturedAt` (ISO 8601 UTC) and the untouched `raw` (Requirement 6.1, 6.2). The manifest's `snapshots` list grows by one entry. If IODA returns no `merit-nt` series for that date, the script saves the empty response, it is recorded in `docs/AGENT_CATCHES.md`, and the Rogers_Ghost is scored from bgp and ping-slash24 only (Firewall or Inconclusive, Requirement 6.3). If that is Inconclusive, the Facebook fallback carries the floor.
 
-**The ghost: Rogers AS812, 2022-07-08.** Real values read from IODA (logged in `docs/AGENT_CATCHES.md`):
+**Facebook AS32934, 2021-10-04** stays exactly as captured (`routing-history` and `bgp-update-activity` from RIPEstat, no IODA series, so it cannot be scored). It is the fixed unscored Broken Route lesson of Requirement 4.5 and 7.6, not a candidate for `decideVerdict`.
 
-| Item | Value |
-| --- | --- |
-| Entity | AS812 (ROGERS-COMMUNICATIONS) |
-| Anchor event | `ping-slash24`, start 1657269600 (2022-07-08T08:40:00Z), duration 92,400 s, score 87,815.8 (highest of the `bgp` and `ping-slash24` events) |
-| Other IODA events seen | `bgp`, start 1657269900 (08:45:00Z); `merit-nt`, start 1657269840 (08:44:00Z), ignored by this floor |
-| Case_Window | from 1657226400 to 1657356000, `maxPoints` 72, step 1800 s |
-
-Planned files in `data/cache/ghosts/rogers-2022-07-08/` (names follow the data layer: `<stamp>__ghost-<event>-<what>.json`):
-
-- `ghost-rogers-2022-07-08-ioda-events-asn-812`
-- `ghost-rogers-2022-07-08-ioda-signals-asn-812-bgp`
-- `ghost-rogers-2022-07-08-ioda-signals-asn-812-ping-slash24`
-- `manifest.json`
-
-**Proposed manifest, not yet written. The maintainer confirms `title` and `occurredAt` first (task 1.3):**
-
-```json
-{
-  "id": "rogers-2022-07-08",
-  "title": "AS812 (ROGERS-COMMUNICATIONS) outage seen by IODA",
-  "occurredAt": "2022-07-08T08:40:00Z",
-  "snapshots": [ "...the three snapshot names above..." ]
-}
-```
-
-`occurredAt` is the start of the earliest IODA event for AS812 in this cluster (the `ping-slash24` event, read from the events endpoint). The title says what IODA saw and claims no cause. It does not say what Rogers reported, because the signals cannot show a cause.
-
-**Fallbacks, in order:** (1) if the Rogers capture fails any check (a signal missing, `step` above 3600 s, or the Rules_Engine gives `inconclusive`), probe Optus AS4804 around 2023-11-08 the same way, with the start time read from the events endpoint; (2) if neither works, bundle the best recent clear live event as a `CACHED_SNAPSHOT` with `scripts/capture-outage-case.ts`, which runs the same selection and writes nothing when the verdict is `inconclusive`. Such an event may not exist in a given week, and then the gap is recorded in `docs/PROGRESS.md` and the Judge Tour follows requirement 9.5.
-
-**Facebook 2021** is in the story line only. No Facebook file is used as data.
-
-The loader reads `data/cache/ghosts/<eventId>/manifest.json` and the named snapshots through the existing `findGhost` and `listGhostEvents`. A snapshot set with only one signal makes the Ghost_Port return null.
+The loader reads `data/cache/ghosts/<eventId>/manifest.json` and the named snapshots through the existing `findGhost` and `listGhostEvents`. A Rogers snapshot set without `bgp` or `ping-slash24` makes `GhostPort.load` return null (falls through to the Facebook lesson). A missing `merit-nt` snapshot does not: the rules engine then scores bgp and ping-slash24 only, so the result is Firewall or Inconclusive.
 
 ## Error Handling
 
 | Situation | Behaviour |
 | --- | --- |
-| Events request fails or times out | Go to the ghost. |
-| A candidate's signals fail, are empty, or the step is above 3600 s | That candidate is `inconclusive` with its reason. Next candidate. |
-| No baseline or too few event points | `inconclusive`. Next candidate. |
-| No Clear_Verdict in live data | Ghost, `HISTORICAL_GHOST`, with the notice. |
-| Ghost missing, malformed, one signal only, or inconclusive | `unavailable` state: Try again, Back to title (Judge Tour: continue to the Finale). No invented data. |
-| Selection over `timeoutSeconds` | Abort, ghost. |
+| Events request fails or times out | Go to the Rogers_Ghost. |
+| A candidate's signals fail, are empty, or the step is above 3600 s | That signal is a problem; the candidate is Inconclusive with the reason naming it. Next candidate. |
+| No baseline or too few event points, for any of the three signals | Inconclusive. Next candidate. |
+| No Clear_Verdict in live data | Rogers_Ghost, badge `HISTORICAL_GHOST`. |
+| Rogers_Ghost missing a signal, malformed, or Inconclusive | Facebook_Ghost lesson, badge `HISTORICAL_GHOST`, unscored, no card choice. |
+| Facebook_Ghost also unavailable | `unavailable` phase: Try again, Back to title; Finale door unlocks anyway (Requirement 4.8). |
+| Selection over `timeoutSeconds` | Abort, fall through to Rogers_Ghost. |
 | Wrong card | Mistake +1, card burned, same phase. |
 | Burned card chosen again, or choice outside `choosing` | Rejected, state unchanged. |
 | Doctor line token missing | Token_Guard: fallback variant, else not shown. |
@@ -301,46 +331,26 @@ The loader reads `data/cache/ghosts/<eventId>/manifest.json` and the named snaps
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system. Properties are the bridge between the human-readable spec and machine-verifiable tests.*
 
-### Property 1: The rules engine gives exactly the verdict of the rules (required test)
+### Property 1: The rules engine gives exactly the verdict of the three-signal rule table
 
-For any pair of valid Signal_Metrics (drops from 0 to 1) the verdict is `power-cut`, `firewall`, `broken-route` or `inconclusive` exactly as the rule table gives it, with strict inequalities at 0.15, 0.30, 0.40, 0.50 and the boundary `GONE` of 0.90 (a BGP drop of exactly 0.90 with probing over 0.50 is `routes-gone`, and just under 0.90 is `power-cut`), and the branch name matches the rule that fired. A missing or invalid signal gives `inconclusive`. Scaling both the baseline and the sustained low of a signal by the same factor does not change the verdict (baseline-relative, never absolute). The returned metrics equal the inputs.
+For any triple of valid Signal_Metrics (drops from 0 to 1, or a missing-signal marker), `decideVerdict` returns `power-cut` when `bgpDrop > 0.50` and `probeDrop > 0.50` and `telescopeDrop > 0.50`; `broken-route` when `bgpDrop > 0.50` and `probeDrop > 0.50` and `telescopeDrop <= 0.25`; `firewall` when `probeDrop > 0.50` and `bgpDrop <= 0.15`, regardless of `telescopeDrop`; and `inconclusive` for every other combination. A missing bgp or ping-slash24 always gives `inconclusive`. A missing telescope gives `inconclusive` unless the Firewall condition matches, in which case `firewall` is returned. The `reason` names the missing signal when that applies. The three conditions never overlap for the same input. Scaling the baseline and sustained low of a signal by the same positive factor does not change the verdict (baseline-relative, never absolute). The returned metrics equal the inputs.
 
-**Validates: Requirements 3.1 to 3.6, 3.8, 12.1**
+**Validates: Requirements 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8**
 
-### Property 2: Only a clear verdict is used, otherwise the ghost (required test)
+### Property 2: Event selection picks the first clear live verdict, else Rogers, else Facebook, else unavailable
 
-For any ordered list of candidates with generated verdicts and any ghost availability: only events of datasource `bgp` or `ping-slash24` are candidates, the case used is the first candidate with a Clear_Verdict, and an `inconclusive` candidate is never used. When there is none, the case is the ghost with the badge `HISTORICAL_GHOST` and its manifest, if the ghost reads as a Clear_Verdict. When there is no usable ghost the result is `unavailable` and no `OutageCase` exists. The badge of a live case is never `HISTORICAL_GHOST`.
+Optional: this property documents the intended behavior. Its test is optional (task 6.2); only Property 1 has a required test.
 
-**Validates: Requirements 2.2 to 2.9, 2.11, 12.2**
+For any ordered list of candidate events with generated per-signal verdicts and any combination of Rogers_Ghost and Facebook_Ghost availability: only events whose datasource is `bgp`, `ping-slash24` or `merit-nt` are candidates; the case used is the first `Live_Event` candidate with a Clear_Verdict, badged `LIVE_STREAM` (or `CACHED_SNAPSHOT` when that live result came from a stored response); when no live candidate is clear, the Rogers_Ghost is used if its verdict is a Clear_Verdict, badged `HISTORICAL_GHOST`; when the Rogers_Ghost is Inconclusive or unusable, the Facebook_Ghost is used as an unscored lesson (`unscoredLesson: true`, no card choice, no Mistake), badged `HISTORICAL_GHOST`; when neither ghost is usable, the result is the `unavailable` phase with the Finale door unlocked and no `OutageCase`. A live case's badge is never `HISTORICAL_GHOST`, and a stale result (after dispose, or a token mismatch) is ignored.
 
-### Optional properties
-
-- **Metrics:** `sustainedLow` ignores a single-point dip, never uses a `null`, is within the event min and max, and the number of points in a run is `ceil(sustainSeconds / step)`. (Glossary, Req 3.2)
-- **Phase machine:** only the listed transitions are accepted. (Req 1.1, 1.2)
-- **Card choice:** a Burned_Card is never accepted, Mistakes equal the number of wrong chosen cards, and the right card ends the case. (Req 6.3 to 6.6, 6.8)
-- **Doctor token guard:** no shown line contains `{token}` or an empty fill. (Req 7.6)
-- **Contradiction:** the named signal and percent equal the Signal_Metrics values of the verdict case. (Req 7.3)
-- **Landing spot:** deterministic for one entity code and always inside the spot list. (Req 5.3)
-- **Judge Tour:** the script ends at 12 s with 0 Mistakes and the card equals the verdict. (Req 9)
+**Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8**
 
 ## Testing Strategy
 
-`vitest` and `fast-check` in `node`, no DOM, no WebGL, no network. Each property test runs at least 100 iterations and is tagged `Feature: floor2-gameplay, Property N: <title>`.
+Only the rules engine tests below are required (Requirement 10, task 2.2). Every other Floor 2 test is optional: the event selection property (Property 2, task 6.2), adapter tests, phase machine, metrics edge cases, controller example tests, UI tests and the tour script.
 
-**Required (the 2 property tests):** Property 1 (`src/floors/floor2/__tests__/rules.test.ts`) and Property 2 (`src/floors/floor2/__tests__/selection.test.ts`). Everything else is optional and marked `*`.
-
-Test data: made-up series are labelled "constructed" in the test name and never shown as telemetry. Once the real ghost is captured, one optional test reads it from `data/cache` and checks that the rules give the verdict logged in `docs/AGENT_CATCHES.md`, so a real series protects the rules, not only made-up ones.
-
-## Task List Inputs
-
-1. Verify one live request of the live path (events, then the pair over a real Case_Window) and the dev proxy.
-2. Show the maintainer the ghost manifest `title` and `occurredAt`, and wait for the answer, before anything is written.
-3. Capture the ghost by script (not by hand), run the Rules_Engine on the captured files, and log the comparison with the check of 2026-11-23, including whether `0.90` holds.
-4. Export the IODA adapter from the barrel.
-5. Confirm how `finale-door` unlocks (`locked: true` prop and the engine door API) and wire it to the controller phase.
-
-## Status of the open items (2026-11-23)
-
-1. **Ghost manifest:** confirmed by the maintainer as proposed, and written by `scripts/capture-outage-case.mjs` together with the three real IODA snapshots in `data/cache/ghosts/rogers-2022-07-08/`. The verdict on the captured files is still to be checked by the real rules code (task 4.5).
-2. **Storyboard section 7:** the Broken Route Tarot definition (both branches) and the ghost paragraph (Rogers AS812 as the ghost, Facebook 2021 as story text only) are updated.
-3. **Optional:** Optus AS4804 as test data to check the 0.90 boundary a second time (task 4.6).
+1. **Rules engine tests (`rules.test.ts`), Property 1.** `fast-check`, at least 100 runs, Node only:
+   - One constructed input for each of Power Cut, Broken Route, Firewall and Inconclusive (Requirement 10.1).
+   - A missing bgp gives Inconclusive and a missing ping-slash24 gives Inconclusive, even with the other signals matching a clear condition. A missing telescope gives Inconclusive for Power Cut and Broken Route inputs and still gives Firewall for a Firewall input (Requirement 10.2).
+   - A property run across generated drop triples with each signal optionally missing (including boundary values 0, 0.15, 0.25, 0.50 and their neighbours) showing no verdict other than Inconclusive is returned unless the needed signals are present (all three for Power Cut and Broken Route, bgp and ping-slash24 for Firewall), and that the returned verdict always matches the rule table exactly (Requirement 10.3).
+   - All other Floor 2 tests are optional (Requirement 10.4).

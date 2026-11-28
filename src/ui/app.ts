@@ -4,6 +4,8 @@ import type { FinaleDeps } from '../floors/finale/deps';
 import { createFinaleSession } from '../floors/finale/session';
 import { createFloor1 } from '../floors/floor1';
 import type { Floor1Deps } from '../floors/floor1/deps';
+import { createFloor2 } from '../floors/floor2';
+import type { Floor2Deps } from '../floors/floor2/deps';
 import { createPrologue } from '../floors/prologue';
 import type { PrologueDeps } from '../floors/prologue/deps';
 import type { FloorId } from '../floors/types';
@@ -18,6 +20,7 @@ import { ClaySmear } from './claySmear';
 import { DataModeMonitor, defaultProbe } from './dataMode';
 import { buildFinaleDeps } from './finaleDeps';
 import { buildFloor1Deps, floor1Prefetch } from './floor1Deps';
+import { buildFloor2Deps } from './floor2Deps';
 import { buildPrologueDeps } from './prologueDeps';
 import { AppFlow, type Ports } from './flow';
 import { EngineGameHost, type GameHost } from './gameHost';
@@ -72,6 +75,7 @@ export class App {
   private finaleDepsCache: FinaleDeps | null = null;
   private prologueDepsCache: PrologueDeps | null = null;
   private floor1DepsCache: Floor1Deps | null = null;
+  private floor2DepsCache: Floor2Deps | null = null;
 
   constructor(opts: AppOptions) {
     this.doc = opts.doc ?? document;
@@ -110,6 +114,7 @@ export class App {
           ...(opts.floors ?? FLOORS),
           ...(opts.floors?.prologue ? {} : { prologue: () => createPrologue(this.prologueDeps()) }),
           ...(opts.floors?.floor1 ? {} : { floor1: () => createFloor1(this.floor1Deps()) }),
+          ...(opts.floors?.floor2 ? {} : { floor2: () => createFloor2(this.floor2Deps()) }),
           ...(opts.floors?.finale ? {} : { finale: () => createFinale(this.finaleDeps()) }),
         },
       });
@@ -200,6 +205,21 @@ export class App {
       navigation: { returnToTitle: () => void this.flow.returnToTitle() },
     });
     return this.floor1DepsCache;
+  }
+
+  /** The Floor 2 ports, built on first use and shared by every mount of Floor 2. */
+  private floor2Deps(): Floor2Deps {
+    this.floor2DepsCache ??= buildFloor2Deps({
+      doc: this.doc,
+      host: () => this.host,
+      settings: () => this.settings.get(),
+      overlay: () => this.overlay?.element ?? null,
+      subtitles: () => this.subtitles,
+      prefersReducedMotion: () =>
+        typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      navigation: { returnToTitle: () => void this.flow.returnToTitle() },
+    });
+    return this.floor2DepsCache;
   }
 
   /** The Finale ports, built on first use and shared by every mount of the Finale (a retry remounts it). */

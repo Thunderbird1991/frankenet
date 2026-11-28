@@ -1,5 +1,5 @@
 // Every tuning value of Floor 2 (Seance Ward). Pure data: no DOM, no Three.js.
-// `goneBgpDrop` is a placeholder. It is checked against real two-signal events, see docs/AGENT_CATCHES.md.
+// The three-signal drop boundaries (0.50, 0.25, 0.15) are the project owner's rules, see the floor2-gameplay spec.
 
 export const FLOOR2_CONFIG = {
   window: {
@@ -13,17 +13,18 @@ export const FLOOR2_CONFIG = {
   rules: {
     minBaselinePoints: 6,
     sustainSeconds: 3_600,
-    powerProbeDrop: 0.5,
     powerBgpDrop: 0.5,
-    goneBgpDrop: 0.9,
+    powerProbeDrop: 0.5,
+    powerTelescopeDrop: 0.5,
+    brokenBgpDrop: 0.5,
+    brokenProbeDrop: 0.5,
+    brokenTelescopeDrop: 0.25,
     firewallProbeDrop: 0.5,
     firewallBgpDrop: 0.15,
-    brokenBgpDrop: 0.4,
-    brokenProbeDrop: 0.3,
   },
-  selection: { maxCandidates: 3, timeoutSeconds: 20, eventDays: 7, datasources: ['bgp', 'ping-slash24'] },
-  // Slide spots are added with the Map_Plane layout (visuals task).
-  slide: { steps: 8 },
+  selection: { maxCandidates: 3, timeoutSeconds: 20, eventDays: 7, datasources: ['bgp', 'ping-slash24', 'merit-nt'] },
+  /** The planchette moves in `steps` stepped jumps over `seconds` (normal play). The Judge Tour uses `tour.slideEnd`. */
+  slide: { steps: 8, seconds: 3 },
   tour: { seconds: 12, slideEnd: 4, readEnd: 6, cardEnd: 9 },
 } as const;
 
@@ -35,12 +36,13 @@ export interface MetricsConfig {
 }
 export interface RulesConfig {
   readonly rules: {
-    readonly powerProbeDrop: number;
     readonly powerBgpDrop: number;
-    readonly goneBgpDrop: number;
-    readonly firewallProbeDrop: number;
-    readonly firewallBgpDrop: number;
+    readonly powerProbeDrop: number;
+    readonly powerTelescopeDrop: number;
     readonly brokenBgpDrop: number;
     readonly brokenProbeDrop: number;
+    readonly brokenTelescopeDrop: number;
+    readonly firewallProbeDrop: number;
+    readonly firewallBgpDrop: number;
   };
 }

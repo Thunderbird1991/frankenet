@@ -25,14 +25,14 @@ Pin 1 White/Orange, 2 Orange, 3 White/Green, 4 Blue, 5 White/Blue, 6 Green, 7 Wh
 
 ## The Doctor's signal correlation rules (IODA)
 
-Compare against the entity's own recent baseline, not absolute values.
+Compare each signal against the entity's own recent baseline, not absolute values. Three IODA signals: BGP (`bgp`), Active Probing (`ping-slash24`) and the Telescope (`merit-nt`). The baseline is the median of the signal's non-null points before the event inside the 12 hour window, with at least 6 points. The event level is the lowest level the signal held for 3600 s (`ceil(3600 / step)` consecutive non-null points; a single point never counts). The drop is `1 - level / baseline`.
 
-1. **Power or physical blackout:** Active Probing drop over 50% AND BGP visibility drop over 50% and under 90%.
-2. **Firewall or traffic shutdown:** Active Probing drop over 50% AND BGP visibility drop under 15%.
-3. **BGP routing failure:** BGP visibility drop over 40% while Active Probing drop under 30% ("routes down, hosts up"), OR BGP visibility drop of 90% or more AND Active Probing drop over 50% ("routes gone"), OR an RFC 6811 Invalid origin reported by RIPEstat or Radar.
-4. **Inconclusive:** anything else. The Doctor says the evidence is unclear. It never guesses.
+1. **Power or physical blackout:** BGP drop over 50% AND Active Probing drop over 50% AND Telescope drop over 50%. Needs all three signals.
+2. **BGP routing failure (Broken Route):** BGP drop over 50% AND Active Probing drop over 50% AND Telescope drop of 25% or less. Needs all three signals.
+3. **Firewall or traffic shutdown:** Active Probing drop over 50% AND BGP drop of 15% or less. Needs only BGP and Active Probing; a missing Telescope does not block this verdict.
+4. **Inconclusive:** anything else, including a Telescope drop above 25% and up to 50% while BGP and Active Probing are over 50%, and any case where BGP or Active Probing is missing (or the Telescope is missing and rule 3 does not match). The Doctor says the evidence is unclear. It never guesses.
 
-The 90% boundary between rules 1 and 3 is a placeholder. It was set on 2026-11-23 and is checked against real two-signal events (see `docs/AGENT_CATCHES.md`). The signals show a pattern, not a cause: a verdict names the pattern, and no Doctor line may claim who or what caused it.
+The signals show a pattern, not a cause: a verdict names the pattern, and no Doctor line may claim who or what caused it.
 
 The rules engine decides the verdict. Any LLM only rephrases the verdict and may not change it.
 
