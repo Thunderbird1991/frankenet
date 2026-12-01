@@ -278,7 +278,9 @@ This screen is the bridge from game to real tool, and it's the moment for the de
 |---|---|
 | 100% Sealed | "Clean. Every route carries its seal. Whoever runs {asn} knows what they're doing." |
 | Some Unprotected | "{pct} percent of your routes carry no seal. Anyone could claim them, and many routers would believe it. Here is your scroll." |
-| Any Cursed | "Cursed. {prefix} is announced in a way your own seal forbids. Either the seal is wrong, or someone else is speaking for you. Look now." |
+| Any Cursed, unauthorized origin ASN | "Cursed. {prefix} is announced by {asn}, but its ROA names a different origin. Either the ROA is out of date, or someone else is announcing your space. Check it now." |
+| Any Cursed, maxLength violation | "Cursed. {prefix} is more specific than its ROA allows (max length /{maxLength}). Raise the ROA max length or stop announcing the more specific route." |
+| Any Cursed, cause not reported | "Cursed. {prefix} is announced in a way its ROA does not allow; the cause was not reported. Check the ROA at your RIR." |
 
 ## 11. Game UI spec
 

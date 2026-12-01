@@ -10,6 +10,16 @@ const PORTALS: Readonly<Record<string, string>> = Object.freeze({
   AFRINIC: 'MyAFRINIC',
 });
 
+const NOTES: Readonly<Record<string, string>> = Object.freeze({
+  APNIC: 'In some economies (for example JPNIC, KRNIC, TWNIC) ROAs are made through the national registry.',
+});
+
+/** Extra note for a registry name, or null. Exact match. */
+export function portalNoteFor(rir: string | null): string | null {
+  if (rir === null) return null;
+  return Object.prototype.hasOwnProperty.call(NOTES, rir) ? (NOTES[rir] as string) : null;
+}
+
 /** Portal name for a registry name, or null. Exact match on the names RIPEstat returns. */
 export function portalFor(rir: string | null): string | null {
   if (rir === null) return null;

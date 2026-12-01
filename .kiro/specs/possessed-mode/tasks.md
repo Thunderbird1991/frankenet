@@ -71,7 +71,7 @@ Language: TypeScript (`vitest` and `fast-check`, `node` environment). The plan b
 
   - [ ] 2.8 Implement `rirPortals.ts` and `templates.ts`
     - `rirPortals.ts`: portal names for APNIC, RIPE NCC, ARIN, LACNIC and AFRINIC only. Use the verified `rir` names from task 1.3 to match the strings the lookup returns.
-    - `templates.ts`: the Cisco IOS XR and MikroTik RouterOS v7 ROV_Templates with the approved texts (documentation-only values AS64500, 192.0.2.10, 203.0.113.1; MikroTik from the official MikroTik RPKI manual), each labelled "template, review before applying". The Cisco text carries the comment about enabling origin validation under the address family on older releases. No text may say a router creates a ROA. Portal names: MyAPNIC, "RPKI Dashboard in the RIPE NCC LIR Portal", ARIN Online, MiLACNIC, MyAFRINIC.
+    - `templates.ts`: the Cisco IOS XR and MikroTik RouterOS v7 ROV_Templates with the approved texts (documentation-only values AS64500, 192.0.2.10, 203.0.113.1; MikroTik from the official MikroTik RPKI manual), each labelled "template, review before applying". The Cisco text is one `router bgp` block (route-policy first) with the comment that enabling origin validation under the address family depends on the IOS XR release, and a remote-as reminder. The MikroTik text comments on PEER-NAME and the `refresh-interval=20` example. `rirPortals.ts` also exports `portalNoteFor` (APNIC national-registry note). No text may say a router creates a ROA. Portal names: MyAPNIC, "RPKI Dashboard in the RIPE NCC LIR Portal", ARIN Online, MiLACNIC, MyAFRINIC.
     - _Requirements: 7.6, 7.7, 7.8, 7.9, 7.10_
 
   - [ ] 2.9 Implement `scroll.ts`

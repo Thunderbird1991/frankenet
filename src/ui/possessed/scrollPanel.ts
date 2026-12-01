@@ -19,6 +19,7 @@ function registryLine(doc: Document, r: RegistryEntry): HTMLElement {
   p.append(el(doc, 'span', undefined, `Registry: ${r.text}`));
   if (r.portal !== null) p.append(el(doc, 'span', undefined, `. Create the ROA in ${r.portal}.`));
   p.append(badge(doc, r.stamp));
+  if (r.portal !== null && r.note !== null) p.append(el(doc, 'span', 'fn-poss-note', ` ${r.note}`));
   return p;
 }
 
@@ -44,6 +45,7 @@ export function renderScroll(root: HTMLElement, v: ScrollView, ctx: ScrollContex
         el(doc, 'span', 'fn-poss-prefix', u.prefix),
         el(doc, 'span', 'fn-poss-asn', u.origin),
         el(doc, 'span', undefined, `maxLength ${u.maxLength}`),
+        badge(doc, u.stamp),
         registryLine(doc, u.registry),
       );
       ul.append(li);
@@ -59,6 +61,7 @@ export function renderScroll(root: HTMLElement, v: ScrollView, ctx: ScrollContex
         el(doc, 'span', 'fn-poss-prefix', c.prefix),
         el(doc, 'span', 'fn-poss-asn', c.origin),
         el(doc, 'span', 'fn-poss-cause', c.causeText),
+        badge(doc, c.stamp),
         registryLine(doc, c.registry),
       );
       ul.append(li);

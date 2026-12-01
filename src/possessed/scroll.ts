@@ -3,7 +3,7 @@
 
 import { parseCidr } from '../adapters';
 import type { RegistryAnswer, SealCause, SealRow, Stamp } from './deps';
-import { portalFor } from './rirPortals';
+import { portalFor, portalNoteFor } from './rirPortals';
 import { MESSAGES, SCROLL_TEXT } from './strings';
 import { ROV_TEMPLATES } from './templates';
 import type { RovTemplate } from './templates';
@@ -15,6 +15,8 @@ export interface RegistryEntry {
   readonly text: string;
   /** Member portal, only for the five RIRs. */
   readonly portal: string | null;
+  /** Registry-specific note (APNIC national registries), or null. */
+  readonly note: string | null;
   readonly stamp: Stamp | null;
 }
 
@@ -24,6 +26,8 @@ export interface UnprotectedItem {
   readonly origin: string;
   /** Defaults to the announced prefix length. */
   readonly maxLength: number;
+  /** Provenance of the seal row this item comes from. */
+  readonly stamp: Stamp | null;
   readonly registry: RegistryEntry;
 }
 
@@ -33,6 +37,8 @@ export interface CursedItem {
   readonly cause: SealCause;
   /** Cause name and what it allows. For `unspecified`, exactly "cause not reported, check the ROA at your RIR". */
   readonly causeText: string;
+  /** Provenance of the seal row this item comes from. */
+  readonly stamp: Stamp | null;
   readonly registry: RegistryEntry;
 }
 
@@ -69,6 +75,7 @@ function registryEntry(answer: RegistryAnswer | undefined): RegistryEntry {
     name,
     text,
     portal: portalFor(name),
+    note: portalNoteFor(name),
     stamp: answer?.stamp ?? null,
   };
 }
@@ -98,6 +105,7 @@ export function buildScroll(rows: readonly SealRow[], registries: RegistryMap): 
         prefix,
         origin: `AS${r.pair.asn}`,
         maxLength: p.value.length,
+        stamp: r.stamp ?? null,
         registry,
       });
     } else {
@@ -106,6 +114,7 @@ export function buildScroll(rows: readonly SealRow[], registries: RegistryMap): 
         origin: `AS${r.pair.asn}`,
         cause: r.cause ?? 'unspecified',
         causeText: causeText(r.cause),
+        stamp: r.stamp ?? null,
         registry,
       });
     }
