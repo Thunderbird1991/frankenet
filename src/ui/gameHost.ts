@@ -1,4 +1,4 @@
-import { Engine, type EngineOptions } from '../engine/engine';
+import type { Engine, EngineOptions } from '../engine/engine';
 import type { Fader } from '../engine/fader';
 import type { SensitivityStore } from '../engine/sensitivity';
 import type { FloorModule } from '../engine/floorContext';
@@ -23,6 +23,8 @@ export interface EngineGameHostDeps {
   /** The clay smear, used for floor-to-floor transitions. */
   fader: Fader;
   floors: Partial<Record<FloorId, () => FloorModule>>;
+  /** Loads the chunks of a floor before it is mounted. See `SceneManagerDeps.prepareFloor`. */
+  prepareFloor?: (id: FloorId) => Promise<void>;
   /** Replaceable in tests. */
   createEngine?: (opts: EngineOptions) => Engine;
 }
@@ -72,16 +74,23 @@ export class EngineGameHost implements GameHost {
     }
     if (this.instance) return { ok: true };
 
-    const make = this.deps.createEngine ?? ((o: EngineOptions) => new Engine(o));
     let engine: Engine;
     try {
-      engine = make({
+      // The engine (and Three.js with it) is a separate chunk, loaded when the player starts, not with the title.
+      let make = this.deps.createEngine;
+      if (!make) {
+        const { Engine: EngineClass } = await import('../engine/engine');
+        make = (o: EngineOptions): Engine => new EngineClass(o);
+      }
+      const options: EngineOptions = {
         canvas: this.deps.canvas,
         floors: this.deps.floors,
         sensitivity: this.deps.sensitivity,
         fader: this.deps.fader,
         onWebglUnavailable: () => {}, // the title shows the notice instead
-      });
+      };
+      if (this.deps.prepareFloor) options.prepareFloor = this.deps.prepareFloor;
+      engine = make(options);
     } catch {
       return { ok: false, reason: ERRORS.startFailed };
     }

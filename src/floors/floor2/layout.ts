@@ -59,7 +59,15 @@ const props: PropSpec[] = [
     hero: true,
     solid: false,
   },
-  { name: 'side-table', kind: 'box', position: SIDE_TABLE_POS, size: SIDE_TABLE_SIZE, hero: false, solid: true },
+  {
+    name: 'side-table',
+    kind: 'box',
+    position: SIDE_TABLE_POS,
+    size: SIDE_TABLE_SIZE,
+    hero: false,
+    solid: true,
+    prompt: PROMPTS.sideTable,
+  },
   {
     name: 'tarot-power',
     kind: 'box',

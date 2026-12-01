@@ -63,4 +63,13 @@ console.log(`summary: ${JSON.stringify(v.altar.summary)}`);
 console.log(`doctor: ${v.doctor}`);
 console.log(`scroll: ${v.scroll.status}, content ${v.scroll.content === null ? 'null' : 'present'}, message ${v.scroll.message}`);
 controller.dispose();
-process.exit(0);
+// No process.exit(): it asserts in libuv on Windows while fetch sockets are open. Close them and let Node end.
+try {
+  const dispatcher = (globalThis as unknown as Record<symbol, { close?: () => Promise<void> } | undefined>)[
+    Symbol.for('undici.globalDispatcher.1')
+  ];
+  await dispatcher?.close?.();
+} catch {
+  // Nothing left to close.
+}
+process.exitCode = 0;

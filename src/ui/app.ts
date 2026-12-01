@@ -1,13 +1,8 @@
-import { FLOORS } from '../floors';
 import type { InspectPort } from '../possessed/deps';
-import { createFinale } from '../floors/finale';
 import type { FinaleDeps } from '../floors/finale/deps';
-import { createFinaleSession } from '../floors/finale/session';
-import { createFloor1 } from '../floors/floor1';
+import type { FinaleSession } from '../floors/finale/session';
 import type { Floor1Deps } from '../floors/floor1/deps';
-import { createFloor2 } from '../floors/floor2';
 import type { Floor2Deps } from '../floors/floor2/deps';
-import { createPrologue } from '../floors/prologue';
 import type { PrologueDeps } from '../floors/prologue/deps';
 import type { FloorId } from '../floors/types';
 import type { FloorModule } from '../engine/floorContext';
@@ -19,10 +14,6 @@ import { BootScreen } from './screens/bootScreen';
 import { setPlateImage } from './clayButton';
 import { ClaySmear } from './claySmear';
 import { DataModeMonitor, defaultProbe } from './dataMode';
-import { buildFinaleDeps } from './finaleDeps';
-import { buildFloor1Deps, floor1Prefetch } from './floor1Deps';
-import { buildFloor2Deps } from './floor2Deps';
-import { buildPrologueDeps } from './prologueDeps';
 import { AppFlow, type Ports } from './flow';
 import { EngineGameHost, type GameHost } from './gameHost';
 import { initialState, parsePossessedParam, parseTourParam, type ScreenId, type ScreenState } from './screenState';
@@ -32,11 +23,22 @@ import { applyTheme } from './theme';
 import { FarewellScreen } from './screens/farewellScreen';
 import { GameOverlay } from './screens/gameOverlay';
 import { LoadingScreen, type UiScreen } from './screens/loadingScreen';
-import { buildInspectPort } from './possessedDeps';
-import { PossessedScreen } from './possessed/possessedScreen';
 import { SettingsPanel } from './screens/settingsPanel';
 import { TitleScreen } from './screens/titleScreen';
 import type { SubtitleBar } from './subtitleBar';
+import type { buildFinaleDeps } from './finaleDeps';
+import type { buildFloor1Deps } from './floor1Deps';
+import type { buildFloor2Deps } from './floor2Deps';
+import type { buildPrologueDeps } from './prologueDeps';
+import type { PossessedScreen } from './possessed/possessedScreen';
+
+interface PossessedModules {
+  Screen: typeof PossessedScreen;
+  port: InspectPort;
+}
+
+/** Floors in play order. The App loads each floor's chunk before the engine mounts it. */
+const FLOOR_IDS: readonly FloorId[] = ['prologue', 'floor1', 'floor2', 'finale'];
 
 export interface AppOptions {
   canvas: HTMLCanvasElement;
@@ -73,12 +75,18 @@ export class App {
   private storage: ReturnType<typeof safeLocalStorage> = null;
   private readonly offs: Array<() => void> = [];
   /** One session for the whole run: it survives a retry (the floor is remounted) and is reset on the way to the title. */
-  private readonly finaleSession = createFinaleSession();
+  private finaleSession: FinaleSession | null = null;
   private finaleDepsCache: FinaleDeps | null = null;
   private prologueDepsCache: PrologueDeps | null = null;
   private floor1DepsCache: Floor1Deps | null = null;
   private floor2DepsCache: Floor2Deps | null = null;
-  private inspectPortCache: InspectPort | null = null;
+  /** Floor factories whose chunks have loaded. Filled by `loadFloor`. */
+  private readonly floorReady = new Map<FloorId, () => FloorModule>();
+  private readonly floorLoading = new Map<FloorId, Promise<void>>();
+  private readonly floorOverrides: Partial<Record<FloorId, () => FloorModule>>;
+  /** The Possessed screen class and its port, once the Possessed chunk has loaded. */
+  private possessed: PossessedModules | null = null;
+  private possessedLoading: Promise<void> | null = null;
 
   constructor(opts: AppOptions) {
     this.doc = opts.doc ?? document;
@@ -107,19 +115,26 @@ export class App {
 
     this.smear = new ClaySmear(this.doc);
     this.monitor = new DataModeMonitor(defaultProbe());
+    this.floorOverrides = opts.floors ?? {};
+    // Every floor has a factory from the start. It works once the chunk of that floor has loaded (`prepareFloor`).
+    const floors: Partial<Record<FloorId, () => FloorModule>> = {};
+    for (const id of FLOOR_IDS) {
+      floors[id] =
+        this.floorOverrides[id] ??
+        ((): FloorModule => {
+          const make = this.floorReady.get(id);
+          if (!make) throw new Error(`floor not loaded: ${id}`);
+          return make();
+        });
+    }
     this.host =
       opts.host ??
       new EngineGameHost({
         canvas: opts.canvas,
         sensitivity: this.sensitivity,
         fader: this.smear,
-        floors: {
-          ...(opts.floors ?? FLOORS),
-          ...(opts.floors?.prologue ? {} : { prologue: () => createPrologue(this.prologueDeps()) }),
-          ...(opts.floors?.floor1 ? {} : { floor1: () => createFloor1(this.floor1Deps()) }),
-          ...(opts.floors?.floor2 ? {} : { floor2: () => createFloor2(this.floor2Deps()) }),
-          ...(opts.floors?.finale ? {} : { finale: () => createFinale(this.finaleDeps()) }),
-        },
+        floors,
+        prepareFloor: (id) => this.prepareFloor(id),
       });
 
     const ports: Ports = {
@@ -129,7 +144,7 @@ export class App {
         start: (o) => this.host.start(o),
         returnToTitle: () => {
           this.host.returnToTitle();
-          this.finaleSession.reset(); // a new run starts clean; `lastBundledCause` is kept by reset()
+          this.finaleSession?.reset(); // a new run starts clean; `lastBundledCause` is kept by reset()
         },
       },
       wait: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
@@ -186,15 +201,103 @@ export class App {
     this.offs.length = 0;
   }
 
-  /** The Possessed Mode port over the data-layer adapters, built on first use. */
-  private inspectPort(): InspectPort {
-    this.inspectPortCache ??= buildInspectPort();
-    return this.inspectPortCache;
+  /**
+   * Loads the chunks of floor `id` (once) before the engine mounts it, then starts loading the next floor in the
+   * background so the following transition does not wait. A failed load is forgotten, so the next try starts again.
+   */
+  private async prepareFloor(id: FloorId): Promise<void> {
+    await this.loadFloor(id);
+    const next = FLOOR_IDS[FLOOR_IDS.indexOf(id) + 1];
+    if (next) void this.loadFloor(next).catch(() => undefined);
+  }
+
+  private loadFloor(id: FloorId): Promise<void> {
+    if (this.floorOverrides[id] || this.floorReady.has(id)) return Promise.resolve();
+    let p = this.floorLoading.get(id);
+    if (!p) {
+      p = this.importFloor(id).finally(() => this.floorLoading.delete(id));
+      this.floorLoading.set(id, p);
+    }
+    return p;
+  }
+
+  private async importFloor(id: FloorId): Promise<void> {
+    switch (id) {
+      case 'prologue': {
+        const [floor, deps, f1] = await Promise.all([import('../floors/prologue'), import('./prologueDeps'), import('./floor1Deps')]);
+        this.floorReady.set(id, () => floor.createPrologue(this.prologueDeps(deps.buildPrologueDeps, f1.floor1Prefetch)));
+        return;
+      }
+      case 'floor1': {
+        const [floor, deps] = await Promise.all([import('../floors/floor1'), import('./floor1Deps')]);
+        this.floorReady.set(id, () => floor.createFloor1(this.floor1Deps(deps.buildFloor1Deps)));
+        return;
+      }
+      case 'floor2': {
+        const [floor, deps] = await Promise.all([import('../floors/floor2'), import('./floor2Deps')]);
+        this.floorReady.set(id, () => floor.createFloor2(this.floor2Deps(deps.buildFloor2Deps)));
+        return;
+      }
+      case 'finale': {
+        const [floor, deps, session] = await Promise.all([
+          import('../floors/finale'),
+          import('./finaleDeps'),
+          import('../floors/finale/session'),
+        ]);
+        this.finaleSession ??= session.createFinaleSession();
+        this.floorReady.set(id, () => floor.createFinale(this.finaleDeps(deps.buildFinaleDeps)));
+        return;
+      }
+    }
+  }
+
+  /** Loads the Possessed chunk once. */
+  private loadPossessed(): Promise<void> {
+    if (this.possessed) return Promise.resolve();
+    this.possessedLoading ??= Promise.all([import('./possessed/possessedScreen'), import('./possessedDeps')])
+      .then(([screen, deps]) => {
+        this.possessed = { Screen: screen.PossessedScreen, port: deps.buildInspectPort() };
+      })
+      .finally(() => {
+        this.possessedLoading = null;
+      });
+    return this.possessedLoading;
+  }
+
+  private makePossessed(state: ScreenState): UiScreen {
+    const p = this.possessed as PossessedModules;
+    return new p.Screen(
+      {
+        inspect: p.port,
+        onBack: () => void this.flow.back(),
+        initialQuery: state.possessedQuery,
+        location: this.win.location,
+      },
+      this.doc,
+    );
+  }
+
+  /** Shows the loading screen while the Possessed chunk loads, then swaps in the real screen. */
+  private swapInPossessed(): void {
+    void this.loadPossessed().then(
+      () => {
+        if (this.screenId !== 'possessed') return; // the player went elsewhere meanwhile
+        this.dropScreen();
+        this.mount(this.makePossessed(this.flow.state));
+      },
+      () => void this.flow.back(),
+    );
+  }
+
+  private mount(screen: UiScreen): void {
+    this.screen = screen;
+    this.root.appendChild(screen.element);
+    screen.activate();
   }
 
   /** The Prologue ports, built on first use and shared by every mount of the Prologue. */
-  private prologueDeps(): PrologueDeps {
-    this.prologueDepsCache ??= buildPrologueDeps({
+  private prologueDeps(build: typeof buildPrologueDeps, floor1Prefetch: () => void): PrologueDeps {
+    this.prologueDepsCache ??= build({
       doc: this.doc,
       host: () => this.host,
       settings: () => this.settings.get(),
@@ -208,8 +311,8 @@ export class App {
   }
 
   /** The Floor 1 ports, built on first use and shared by every mount of Floor 1. */
-  private floor1Deps(): Floor1Deps {
-    this.floor1DepsCache ??= buildFloor1Deps({
+  private floor1Deps(build: typeof buildFloor1Deps): Floor1Deps {
+    this.floor1DepsCache ??= build({
       doc: this.doc,
       host: () => this.host,
       settings: () => this.settings.get(),
@@ -223,8 +326,8 @@ export class App {
   }
 
   /** The Floor 2 ports, built on first use and shared by every mount of Floor 2. */
-  private floor2Deps(): Floor2Deps {
-    this.floor2DepsCache ??= buildFloor2Deps({
+  private floor2Deps(build: typeof buildFloor2Deps): Floor2Deps {
+    this.floor2DepsCache ??= build({
       doc: this.doc,
       host: () => this.host,
       settings: () => this.settings.get(),
@@ -238,10 +341,12 @@ export class App {
   }
 
   /** The Finale ports, built on first use and shared by every mount of the Finale (a retry remounts it). */
-  private finaleDeps(): FinaleDeps {
-    this.finaleDepsCache ??= buildFinaleDeps({
+  private finaleDeps(build: typeof buildFinaleDeps): FinaleDeps {
+    const session = this.finaleSession;
+    if (!session) throw new Error('finale session not loaded');
+    this.finaleDepsCache ??= build({
       doc: this.doc,
-      session: this.finaleSession,
+      session,
       host: () => this.host,
       settings: () => this.settings.get(),
       overlay: () => this.overlay?.element ?? null,
@@ -326,17 +431,17 @@ export class App {
           this.settings,
         );
         this.monitor.start();
+        // The title is up: load the first floor and Possessed mode in the background, so START and POSSESSED are quick.
+        void this.loadFloor('prologue').catch(() => undefined);
+        void this.loadPossessed().catch(() => undefined);
         break;
       case 'possessed':
-        screen = new PossessedScreen(
-          {
-            inspect: this.inspectPort(),
-            onBack: () => void this.flow.back(),
-            initialQuery: state.possessedQuery,
-            location: this.win.location,
-          },
-          this.doc,
-        );
+        if (this.possessed) screen = this.makePossessed(state);
+        else {
+          // The chunk is still loading (the title prefetches it, but the player may be faster).
+          screen = new LoadingScreen(this.doc, LOADING.game);
+          this.swapInPossessed();
+        }
         break;
       case 'farewell':
         screen = new FarewellScreen(this.doc);

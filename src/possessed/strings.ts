@@ -69,6 +69,7 @@ export const MESSAGES = Object.freeze({
   iodaNote: 'IODA shows signals. It does not say what caused a change.',
   iodaScale: 'Each panel is scaled between its own minimum and maximum, so a small change can look large.',
   iodaUnavailable: 'IODA unavailable',
+  iodaGap: 'Shaded bands with a dashed edge mark times with no data. They are missing, not zero.',
   noData: 'no data',
   nothingToExorcise: 'Nothing needs exorcising.',
   causeNotReported: 'cause not reported, check the ROA at your RIR',

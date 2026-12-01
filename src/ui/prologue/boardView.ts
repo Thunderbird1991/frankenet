@@ -282,6 +282,7 @@ export class BoardDom {
     b.dataset['glow'] = slot.glow ? 'true' : 'false';
     b.dataset['wrong'] = slot.wrong ? 'true' : 'false';
     b.dataset['flash'] = slot.flash;
+    b.dataset['empty'] = slot.strand === null ? 'true' : 'false';
     b.setAttribute('aria-label', slot.accessibleName);
     const num = doc.createElement('span');
     num.className = 'fn-prologue-slot-number';

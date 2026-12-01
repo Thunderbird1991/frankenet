@@ -11,7 +11,8 @@ const PORTALS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 const NOTES: Readonly<Record<string, string>> = Object.freeze({
-  APNIC: 'In some economies (for example JPNIC, KRNIC, TWNIC) ROAs are made through the national registry.',
+  APNIC:
+    'Some APNIC members use a national registry (NIR) such as JPNIC or CNNIC instead. If that is you, check there first.',
 });
 
 /** Extra note for a registry name, or null. Exact match. */

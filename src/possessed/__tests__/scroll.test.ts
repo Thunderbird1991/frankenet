@@ -85,7 +85,9 @@ describe('Property 4: scroll content', () => {
     expect(unknown?.portal).toBeNull();
     const known = buildScroll([row(prefix, 'NotFound')], { [prefix]: { rir: 'APNIC', stamp: STAMP } })?.roa.unprotected[0]?.registry;
     expect(known?.portal).toBe('MyAPNIC');
-    expect(known?.note).toBe('In some economies (for example JPNIC, KRNIC, TWNIC) ROAs are made through the national registry.');
+    expect(known?.note).toBe(
+      'Some APNIC members use a national registry (NIR) such as JPNIC or CNNIC instead. If that is you, check there first.',
+    );
     const arin = buildScroll([row(prefix, 'NotFound')], { [prefix]: { rir: 'ARIN', stamp: STAMP } })?.roa.unprotected[0]?.registry;
     expect(arin?.note).toBeNull();
     expect(unknown?.note).toBeNull();
@@ -111,14 +113,16 @@ describe('Property 4: scroll content', () => {
     expect(cisco?.text).toContain('validation-state is invalid');
     expect(cisco?.text).toContain('route-policy RPKI-DROP-INVALID in');
     expect(cisco?.text).toContain(
-      '! Whether origin validation needs enabling under the address family depends on the IOS XR release. Check your release documentation.',
+      "! Whether origin validation needs enabling under the address family depends on the platform and release. Check your platform's documentation.",
     );
-    expect(cisco?.text).toContain('! Add remote-as if this neighbor does not exist yet.');
+    expect(cisco?.text).toContain(
+      "! remote-as must match the real peer's ASN. Add the remote-as line if this neighbor does not exist yet.",
+    );
     expect(cisco?.text.match(/^router bgp 64500$/gm)?.length).toBe(1);
     expect(cisco?.text.indexOf('end-policy')).toBeLessThan(cisco?.text.indexOf('router bgp 64500') ?? 0);
-    expect(mikrotik?.text).toContain('# Replace PEER-NAME with your BGP connection name.');
+    expect(mikrotik?.text).toContain('# PEER-NAME is the name of your BGP connection. Replace it with your own.');
     expect(mikrotik?.text).toContain(
-      "# refresh-interval=20 is the MikroTik manual's example; your validator may advertise its own intervals.",
+      "# refresh-interval is in seconds. 20 is the MikroTik manual's example; your validator may advertise its own intervals.",
     );
     expect(mikrotik?.text).toContain('default action of the routing filter chain is reject');
     expect(mikrotik?.text).toContain('/routing/rpki\nadd group=rpki-validators address=192.0.2.10 port=3323 refresh-interval=20');

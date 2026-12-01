@@ -82,13 +82,24 @@ function hasSignalValues(raw) {
   return groups.flat().some((s) => Array.isArray(s?.values) && s.values.some((v) => v !== null));
 }
 
-const eventFlag = process.argv.indexOf('--event');
-if (eventFlag !== -1) {
-  const eventId = process.argv[eventFlag + 1];
+/**
+ * Closes the keep-alive sockets of fetch (the global undici dispatcher), so Node can exit on its own.
+ * Calling process.exit() while they are open triggers a libuv assertion on Windows (exit code 1).
+ */
+async function closeHandles() {
+  try {
+    await globalThis[Symbol.for('undici.globalDispatcher.1')]?.close();
+  } catch {
+    // Nothing left to close.
+  }
+}
+
+async function runEvent(eventId) {
   const calls = EVENTS[eventId];
   if (!calls) {
     console.log(`Unknown event "${eventId}". Known: ${Object.keys(EVENTS).join(', ')}`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   const dir = join('data', 'cache', 'ghosts', eventId);
   mkdirSync(dir, { recursive: true });
@@ -135,21 +146,29 @@ if (eventFlag !== -1) {
     }
   }
   console.log(`\n${savedEvent}/${calls.length} ghost snapshots saved to ${dir}`);
-  process.exit(0);
 }
 
-mkdirSync(OUT, { recursive: true });
-const results = await Promise.all(sources.map(grab));
-let saved = 0;
-for (const r of results) {
-  if (r.ok) {
-    writeFileSync(join(OUT, `${stamp}__${r.name}.json`), JSON.stringify(r.snapshot, null, 2));
-    saved++;
-    console.log(`SAVED  ${r.name}`);
-  } else {
-    console.log(`SKIP   ${r.name} (status ${r.status}${r.error ? `, ${r.error}` : ''})`);
+async function runNightly() {
+  mkdirSync(OUT, { recursive: true });
+  const results = await Promise.all(sources.map(grab));
+  let saved = 0;
+  for (const r of results) {
+    if (r.ok) {
+      writeFileSync(join(OUT, `${stamp}__${r.name}.json`), JSON.stringify(r.snapshot, null, 2));
+      saved++;
+      console.log(`SAVED  ${r.name}`);
+    } else {
+      console.log(`SKIP   ${r.name} (status ${r.status}${r.error ? `, ${r.error}` : ''})`);
+    }
   }
+  console.log(`\n${saved}/${results.length} snapshots saved to ${OUT}`);
 }
-console.log(`\n${saved}/${results.length} snapshots saved to ${OUT}`);
-// Never fail the cron just because one public API was slow.
-process.exit(0);
+
+// Never fail the cron just because one public API was slow: the exit code stays 0 unless the event id is unknown.
+const eventFlag = process.argv.indexOf('--event');
+try {
+  if (eventFlag !== -1) await runEvent(process.argv[eventFlag + 1]);
+  else await runNightly();
+} finally {
+  await closeHandles();
+}

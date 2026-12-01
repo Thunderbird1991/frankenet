@@ -32,7 +32,7 @@ export class Floor2Ui implements Floor2UiPort {
   private loading: HTMLDivElement | null = null;
   private mistakes: HTMLDivElement | null = null;
   private announcer: Announcer | null = null;
-  private cards: { element: HTMLElement; untrap: () => void; buttons: HTMLButtonElement[] } | null = null;
+  private cards: { element: HTMLElement; untrap: () => void; buttons: HTMLButtonElement[]; offEsc: () => void } | null = null;
   private panel: { element: HTMLElement; untrap: () => void; buttons: ClayButton[] } | null = null;
 
   constructor(
@@ -88,7 +88,7 @@ export class Floor2Ui implements Floor2UiPort {
     this.mistakes.textContent = `Mistakes: ${v.mistakes}`;
   }
 
-  showCards(cards: readonly CardView[], onPick: (id: CardId) => void): void {
+  showCards(cards: readonly CardView[], onPick: (id: CardId) => void, onDismiss?: () => void): void {
     this.hideCards();
     const parent = this.overlay();
     if (parent === null) return;
@@ -124,17 +124,33 @@ export class Floor2Ui implements Floor2UiPort {
       buttons.push(b);
       row.appendChild(b);
     }
-    dialog.append(title, row);
+    const hint = this.doc.createElement('p');
+    hint.className = 'fn-floor2-cards-hint';
+    hint.textContent = 'Esc to close, E to reopen';
+    dialog.append(title, row, hint);
     layer.appendChild(dialog);
     parent.appendChild(layer);
     releasePointer(this.doc);
-    this.cards = { element: layer, untrap: installTrap(dialog, this.doc), buttons };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && onDismiss) {
+        e.preventDefault();
+        onDismiss();
+      }
+    };
+    this.doc.addEventListener('keydown', onKey);
+    this.cards = {
+      element: layer,
+      untrap: installTrap(dialog, this.doc),
+      buttons,
+      offEsc: () => this.doc.removeEventListener('keydown', onKey),
+    };
     (buttons.find((b) => b.getAttribute('aria-disabled') !== 'true') ?? buttons[0])?.focus();
   }
 
   hideCards(): void {
     if (!this.cards) return;
     this.cards.untrap();
+    this.cards.offEsc();
     this.cards.element.remove();
     this.cards = null;
   }

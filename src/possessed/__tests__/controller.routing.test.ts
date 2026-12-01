@@ -3,12 +3,18 @@
 // is shown to a player. The real RIPEstat answers are the fixtures in src/adapters/__fixtures__/.
 
 import { describe, expect, it } from 'vitest';
-import type { AdapterError, RpkiValidation, TelemetryResult } from '../../adapters';
+import type { AdapterError, ProvenanceBadge, RpkiValidation, TelemetryResult } from '../../adapters';
 import { PossessedController } from '../controller';
 import type { InspectPort, OriginPair, PossessedDeps, PossessedView } from '../deps';
 import { routeInput } from '../route';
 
 const CONSTRUCTED_SOURCE = 'constructed test double (not telemetry)';
+const CONSTRUCTED_AT = '2026-12-01T00:00:00.000Z';
+/**
+ * Test-only badge. These answers are made up, so they must not carry a real badge (LIVE_STREAM, CACHED_SNAPSHOT or
+ * HISTORICAL_GHOST): a cached snapshot is a real capture. The cast is the only place the production type is bent.
+ */
+const TEST_ONLY_BADGE = 'TEST_DOUBLE_NOT_TELEMETRY' as unknown as ProvenanceBadge;
 
 function good<T>(value: T): TelemetryResult<T> {
   return {
@@ -16,7 +22,7 @@ function good<T>(value: T): TelemetryResult<T> {
     attempts: [],
     telemetry: {
       value,
-      provenance: { badge: 'CACHED_SNAPSHOT', source: CONSTRUCTED_SOURCE, capturedAt: '2026-12-01T00:00:00.000Z' },
+      provenance: { badge: TEST_ONLY_BADGE, source: CONSTRUCTED_SOURCE, capturedAt: CONSTRUCTED_AT },
     },
   };
 }
@@ -25,7 +31,21 @@ function bad(kind: AdapterError['kind'], message: string): TelemetryResult<never
   return { ok: false, error: { kind, message }, attempts: [] };
 }
 
-function validation(pair: OriginPair, state: 'Valid' | 'Invalid' | 'NotFound'): RpkiValidation {
+type Answer = 'Valid' | 'Invalid' | 'InvalidLength' | 'NotFound';
+
+function validation(pair: OriginPair, state: Answer): RpkiValidation {
+  if (state === 'InvalidLength') {
+    // RFC 6811: the origin ASN matches a ROA, but the announced prefix is longer than the ROA's maxLength.
+    return {
+      asn: pair.asn,
+      prefix: pair.prefix,
+      state: 'Invalid',
+      gameLabel: 'Cursed',
+      invalidCause: 'max-length-violation',
+      roas: [{ origin: pair.asn, prefix: '8.8.8.0/24', maxLength: 24, verdict: 'invalid_length' }],
+      validator: 'constructed',
+    };
+  }
   if (state === 'Invalid') {
     return {
       asn: pair.asn,
@@ -60,7 +80,7 @@ interface Script {
   originOf?: Record<string, { asns: number[]; prefix: string | null }>;
   announced?: Record<number, string[]>;
   domains?: Record<string, string[]>;
-  stateOf?: (pair: OriginPair) => 'Valid' | 'Invalid' | 'NotFound' | 'fail';
+  stateOf?: (pair: OriginPair) => Answer | 'fail';
 }
 
 function harness(script: Script) {
@@ -228,5 +248,67 @@ describe('a failed validation is never silent (constructed ports)', () => {
     expect(failed?.reason).toContain('constructed: timed out after 8000 ms');
     expect(v.altar.summary?.unchecked).toBe(1);
     expect(v.altar.summary?.checked).toBe(1);
+    // An unchecked row carries no stamp: nothing was returned, so there is no source or time to show.
+    expect(failed?.stamp).toBeUndefined();
+  });
+});
+
+describe('a maxLength violation, an IPv6 prefix and the row stamps (constructed ports)', () => {
+  // A /25 inside 8.8.8.0/24. A documentation range would be refused as special-use, so a routable one is used.
+  const TOO_SPECIFIC = '8.8.8.0/25';
+
+  it('constructed: a maxLength violation is an Invalid row with cause max-length-violation, named in the Doctor line', async () => {
+    const h = harness({
+      prefixOrigins: { [TOO_SPECIFIC]: { asns: [64500], prefix: TOO_SPECIFIC } },
+      stateOf: () => 'InvalidLength',
+    });
+    h.controller.inspect(TOO_SPECIFIC);
+    const v = await h.done();
+
+    expect(h.calls.validate).toEqual([{ asn: 64500, prefix: TOO_SPECIFIC }]);
+    const row = v.altar.rows[0];
+    expect(row?.state).toBe('Invalid');
+    expect(row?.label).toBe('Cursed');
+    // The cause is the maxLength violation, not an unauthorized origin: the origin matches a ROA.
+    expect(row?.cause).toBe('max-length-violation');
+    expect(row?.cause).not.toBe('unauthorized-origin-asn');
+    expect(row?.roas).toEqual([{ origin: 64500, prefix: '8.8.8.0/24', maxLength: 24 }]);
+    expect(v.altar.summary?.verdict).toBe('cursed');
+    // The Doctor line names the cause (too specific) and the ROA's own maxLength.
+    expect(v.doctor).toContain('24');
+    expect(v.doctor).toContain(TOO_SPECIFIC);
+  });
+
+  it('constructed: an IPv6 prefix is validated exactly as typed (canonical form), never expanded', async () => {
+    const V6 = '2606:4700::/32';
+    const h = harness({ prefixOrigins: { [V6]: { asns: [64500], prefix: V6 } } });
+    h.controller.inspect('2606:4700:0:0:0:0:0:0/32'); // the same prefix, written long
+    const v = await h.done();
+
+    expect(h.calls.prefixOrigins).toEqual([V6]);
+    expect(h.calls.announcedPrefixes).toEqual([]);
+    expect(h.calls.originOf).toEqual([]);
+    expect(h.calls.validate).toEqual([{ asn: 64500, prefix: V6 }]);
+    expect(v.altar.rows).toHaveLength(1);
+    expect(v.altar.rows[0]?.pair.prefix).toBe(V6);
+    expect(v.altar.rows[0]?.label).toBe('Sealed');
+  });
+
+  it('constructed: every result row carries the stamp (source and time) of its own answer', async () => {
+    const h = harness({
+      prefixOrigins: { [BEACON]: { asns: [64500, 64501], prefix: BEACON } },
+      stateOf: (p) => (p.asn === 64501 ? 'Invalid' : 'NotFound'),
+    });
+    h.controller.inspect(BEACON);
+    const v = await h.done();
+
+    expect(v.altar.rows).toHaveLength(2);
+    for (const row of v.altar.rows) {
+      expect(row.status).toBe('checked');
+      expect(row.stamp).toEqual({ badge: TEST_ONLY_BADGE, source: CONSTRUCTED_SOURCE, capturedAt: CONSTRUCTED_AT });
+    }
+    // The summary reports the oldest time and the source of the weakest-badge row, taken from the rows.
+    expect(v.altar.summary?.oldestCapturedAt).toBe(CONSTRUCTED_AT);
+    expect(v.altar.summary?.badgeSource).toBe(CONSTRUCTED_SOURCE);
   });
 });

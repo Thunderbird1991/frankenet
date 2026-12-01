@@ -34,6 +34,11 @@ export interface SceneManagerDeps {
   events: EngineEvents;
   /** Floor factories. A fresh module is created for every mount. */
   floors: Partial<Record<FloorId, () => FloorModule>>;
+  /**
+   * Loads a floor's code before it is mounted (lazy chunks). Awaited by `goTo` while the previous floor is still
+   * mounted. When it rejects, `goTo` fails with `ok: false` and the previous floor stays.
+   */
+  prepareFloor?: (id: FloorId) => Promise<void>;
   /** Creates the lighting rig for one floor mount. Defaults to a LightingRig on the scene. */
   createRig?: (scope: FloorScope) => LightingRig;
   glb?: GlbLike;
@@ -138,9 +143,22 @@ export class SceneManager {
 
   /** Calls are chained, so a second call waits for the first. */
   goTo(id: string): Promise<GoToResult> {
-    const run = this.chain.then(() => this.doGoTo(id));
+    const run = this.chain.then(() => (this.deps.prepareFloor && isFloorId(id) ? this.prepareThenGo(id) : this.doGoTo(id)));
     this.chain = run.catch(() => undefined);
     return run;
+  }
+
+  private async prepareThenGo(id: FloorId): Promise<GoToResult> {
+    try {
+      await this.deps.prepareFloor?.(id);
+    } catch (err) {
+      return {
+        ok: false,
+        error: `could not load floor ${id}: ${err instanceof Error ? err.message : String(err)}`,
+        current: this.currentId,
+      };
+    }
+    return this.doGoTo(id);
   }
 
   nextFloor(id: FloorId): FloorId | null {

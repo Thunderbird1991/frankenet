@@ -202,6 +202,9 @@ describe('data mode', () => {
   });
 
   it('badge text: the three modes, CHECKING and NO DATA, and the description carries source and capture time', () => {
+    // Hand-built provenance, only to test the badge text. The source and time are made up, not a real capture,
+    // and nothing here is shown to a player as telemetry. 'CACHED_SNAPSHOT' is used because this test is about
+    // the CACHED badge label itself.
     const prov = { badge: 'CACHED_SNAPSHOT' as const, source: 'RIPEstat rpki-validation', capturedAt: '2026-11-16T14:02:31.000Z', note: 'sample' };
     expect(badgeText({ kind: 'checking' })).toBe('CHECKING');
     expect(badgeText({ kind: 'no-data' })).toBe('NO DATA');

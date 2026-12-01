@@ -145,6 +145,19 @@ export class Floor2Controller {
     return 'wrong';
   }
 
+  /** Escape on the card overlay. Only while choosing; the cards stay available through `reopenCards`. */
+  dismissCards(): void {
+    if (this.disposed || this._phase !== 'choosing' || !this.cardsOpen) return;
+    this.closeCards();
+    this.deps.ui.announce('Cards closed. Press E at the side table to reopen.');
+  }
+
+  /** E at the side table. Does nothing outside `choosing`, while the cards are open, or during the Judge Tour. */
+  reopenCards(): void {
+    if (this.disposed || this._phase !== 'choosing' || this.cardsOpen || this.deps.judgeTour()) return;
+    this.showCards();
+  }
+
   /** "Try again" on the unavailable dialog. */
   retry(): void {
     if (this.disposed || nextPhase(this._phase, 'retry') === null) return;
@@ -269,7 +282,11 @@ export class Floor2Controller {
   private showCards(): void {
     if (!this.cardsOpen) this.deps.engine.suspendInput();
     this.cardsOpen = true;
-    this.deps.ui.showCards(this.cardViews(), (id) => void this.chooseCard(id));
+    this.deps.ui.showCards(
+      this.cardViews(),
+      (id) => void this.chooseCard(id),
+      () => this.dismissCards(),
+    );
   }
 
   private closeCards(): void {

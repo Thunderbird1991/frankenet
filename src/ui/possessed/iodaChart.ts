@@ -29,6 +29,25 @@ export function segments(values: readonly (number | null)[]): number[][] {
   return out;
 }
 
+/**
+ * Runs of missing points as [firstIndex, lastIndex], in order. A run keeps its own indexes, so a gap at the start
+ * or the end of the series is found too. Pure: the same breaks `segments` makes, seen from the other side.
+ */
+export function gaps(values: readonly (number | null)[]): Array<readonly [number, number]> {
+  const out: Array<readonly [number, number]> = [];
+  let start = -1;
+  values.forEach((v, i) => {
+    if (v === null) {
+      if (start < 0) start = i;
+    } else if (start >= 0) {
+      out.push([start, i - 1]);
+      start = -1;
+    }
+  });
+  if (start >= 0) out.push([start, values.length - 1]);
+  return out;
+}
+
 function chartSvg(doc: Document, s: SignalSeries, title: string): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -42,6 +61,19 @@ function chartSvg(doc: Document, s: SignalSeries, title: string): SVGSVGElement 
   const n = Math.max(1, s.values.length - 1);
   const x = (i: number): number => PAD + ((W - 2 * PAD) * i) / n;
   const y = (v: number): number => (span === 0 ? H / 2 : H - PAD - ((H - 2 * PAD) * (v - min)) / span);
+  // Shade every run of missing points first, so the line is drawn on top. A gap is missing, not zero.
+  for (const [a, b] of gaps(s.values)) {
+    const left = Math.max(PAD, x(a - 0.5));
+    const right = Math.min(W - PAD, x(b + 0.5));
+    const band = doc.createElementNS(SVG_NS, 'rect');
+    band.setAttribute('x', left.toFixed(1));
+    band.setAttribute('y', String(PAD));
+    band.setAttribute('width', Math.max(1, right - left).toFixed(1));
+    band.setAttribute('height', String(H - 2 * PAD));
+    band.setAttribute('class', 'fn-poss-gap');
+    band.setAttribute('data-gap', `${a}-${b}`);
+    svg.append(band);
+  }
   for (const seg of segments(s.values)) {
     const first = seg[0] as number;
     if (seg.length === 1) {
@@ -74,6 +106,7 @@ function panel(doc: Document, title: string, v: SignalView | null): HTMLElement 
   const present = s.values.filter((p): p is number => p !== null);
   const latest = present.length > 0 ? (present[present.length - 1] as number) : null;
   box.append(chartSvg(doc, s, title));
+  if (present.length < s.values.length) box.append(el(doc, 'p', 'fn-poss-note', MESSAGES.iodaGap));
   const axis = el(doc, 'p', 'fn-poss-axis');
   axis.append(el(doc, 'span', undefined, utc(s.from)), el(doc, 'span', undefined, utc(s.until)));
   box.append(axis);

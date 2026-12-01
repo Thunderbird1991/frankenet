@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import type { Door } from '../../engine/door';
 import type { FloorContext } from '../../engine/floorContext';
+import { CONFIG } from '../../engine/config';
 import { flickerFactor, tickOf } from '../../engine/flicker';
+import { selectCandleLights } from '../../engine/lightSelection';
 import { PALETTE } from '../../engine/palette';
 import type { Collider } from '../../engine/registry';
 import type { BlockBuilder } from '../shared/blocks';
@@ -17,11 +19,13 @@ import {
   CORRIDOR_WIDTH,
   END_Z,
   FLOOR1_COLORS,
-  LANTERN_SIZE,
+  FLOOR1_LAYOUT,
+  HALL_SCONCES,
   NORTH_Z,
   corridorLayout,
   type CorridorLetter,
 } from './layout';
+import { LANTERN_IRON_COLOR, buildLanternCoreGeometry, buildLanternFrameGeometry } from './lanternMesh';
 import type { NearestLantern } from './controller';
 
 const ATLAS = { width: 1024, rows: 3, cellW: 512, cellH: 170 } as const;
@@ -61,9 +65,15 @@ export class Floor1Visuals implements Floor1VisualsPort {
   private readonly atlas: THREE.CanvasTexture | null;
   private readonly plateGeo: THREE.BufferGeometry;
   private readonly plateMesh: THREE.Mesh;
-  private readonly lanternGeo: THREE.BufferGeometry;
-  private readonly lanternMat: THREE.MeshBasicMaterial;
+  // One geometry and one material per part, shared by every lantern: an iron frame and a glowing core.
+  private readonly frameGeo: THREE.BufferGeometry;
+  private readonly frameMat: THREE.MeshStandardMaterial;
+  private readonly coreGeo: THREE.BufferGeometry;
+  private readonly coreMat: THREE.MeshBasicMaterial;
   private lanterns: THREE.InstancedMesh | null = null;
+  private frames: THREE.InstancedMesh | null = null;
+  /** Point lights that sit inside the lanterns nearest the spawn. The rig flickers them. */
+  private readonly lanternLights: THREE.PointLight[] = [];
   private capacity = 0;
   private readonly closures = new Map<CorridorLetter, { mesh: THREE.Object3D; collider: Collider }>();
   private readonly used = new Set<CorridorLetter>();
@@ -111,9 +121,28 @@ export class Floor1Visuals implements Floor1VisualsPort {
     this.plateMesh.frustumCulled = false; // positions are rewritten when the corridors change
     ctx.scope.object(this.plateMesh);
 
-    // Lanterns: one geometry and one material for every instance. Flame-like emissive, like the rig's flames.
-    this.lanternGeo = ctx.scope.geometry(new THREE.BoxGeometry(LANTERN_SIZE[0], LANTERN_SIZE[1], LANTERN_SIZE[2]));
-    this.lanternMat = ctx.scope.material(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    // Lanterns: a dark iron clay frame and a glowing core. The core is unlit, so it glows like the rig's flames,
+    // and its per-instance colour carries the hop state (steady, flicker, strobe, dark).
+    this.frameGeo = ctx.scope.geometry(buildLanternFrameGeometry());
+    this.frameMat = ctx.clay({ color: LANTERN_IRON_COLOR });
+    this.coreGeo = ctx.scope.geometry(buildLanternCoreGeometry());
+    this.coreMat = ctx.scope.material(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+
+    // Lantern lights share the point light budget with the hall sconces. The rig flickers them (stop motion).
+    // They stay hidden until buildCorridors reads the real lantern positions.
+    const lightCount = Math.max(0, CONFIG.lighting.maxPointLights - HALL_SCONCES.length);
+    for (let i = 0; i < lightCount; i++) {
+      const light = new THREE.PointLight(
+        PALETTE.amberCandle,
+        CONFIG.lighting.candleIntensity,
+        CONFIG.lighting.candleDistance,
+        CONFIG.lighting.candleDecay,
+      );
+      light.name = `lantern-light-${i}`;
+      light.visible = false;
+      ctx.rig.addCandleLight(light);
+      this.lanternLights.push(light);
+    }
 
     // Closures for the archways. All closed until the first models arrive.
     const h = o.wallHeight;
@@ -185,12 +214,13 @@ export class Floor1Visuals implements Floor1VisualsPort {
 
   /** Frees the lantern mesh. The geometry, material, texture and plates are freed by the floor scope. */
   dispose(): void {
-    const mesh = this.lanterns;
-    this.lanterns = null;
-    if (mesh) {
+    for (const mesh of [this.lanterns, this.frames]) {
+      if (!mesh) continue;
       mesh.parent?.remove(mesh);
       mesh.dispose();
     }
+    this.lanterns = null;
+    this.frames = null;
   }
 
   /**
@@ -251,26 +281,30 @@ export class Floor1Visuals implements Floor1VisualsPort {
       });
     }
     const total = positions.length;
-    if (!this.lanterns || total > this.capacity) {
-      const old = this.lanterns;
-      if (old) {
-        old.parent?.remove(old);
-        old.dispose();
-      }
+    if (!this.lanterns || !this.frames || total > this.capacity) {
+      this.dispose();
       this.capacity = Math.max(total, MIN_CAPACITY);
-      const mesh = new THREE.InstancedMesh(this.lanternGeo, this.lanternMat, this.capacity);
-      mesh.name = 'lanterns';
-      mesh.castShadow = false;
-      mesh.frustumCulled = false; // the instance set changes with the Target
+      const core = new THREE.InstancedMesh(this.coreGeo, this.coreMat, this.capacity);
+      core.name = 'lanterns';
+      core.castShadow = false;
+      core.frustumCulled = false; // the instance set changes with the Target
       const colors = new THREE.InstancedBufferAttribute(new Float32Array(this.capacity * 3), 3);
       colors.setUsage(THREE.DynamicDrawUsage); // re-uploaded on every 12 FPS tick
-      mesh.instanceColor = colors;
-      // Not tracked by the floor scope, which cannot release one object: `dispose()` of this class frees it.
-      this.o.scene.add(mesh);
-      this.lanterns = mesh;
+      core.instanceColor = colors;
+      const frame = new THREE.InstancedMesh(this.frameGeo, this.frameMat, this.capacity);
+      frame.name = 'lantern-frames';
+      frame.castShadow = false;
+      frame.receiveShadow = true;
+      frame.frustumCulled = false;
+      // Not tracked by the floor scope, which cannot release one object: `dispose()` of this class frees them.
+      this.o.scene.add(core, frame);
+      this.lanterns = core;
+      this.frames = frame;
     }
     const mesh = this.lanterns;
+    const frames = this.frames;
     mesh.count = total;
+    frames.count = total;
     const m4 = new THREE.Matrix4();
     this.lx = [];
     this.lz = [];
@@ -279,15 +313,45 @@ export class Floor1Visuals implements Floor1VisualsPort {
     positions.forEach((e, i) => {
       m4.makeTranslation(e.p[0], e.p[1], e.p[2]);
       mesh.setMatrixAt(i, m4);
+      frames.setMatrixAt(i, m4);
       this.lx.push(e.p[0]);
       this.lz.push(e.p[2]);
       this.lLetter.push(e.letter);
       this.lIndex.push(e.index);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    frames.instanceMatrix.needsUpdate = true;
+    this.placeLights(mesh);
     this.animated = this.states.map((s, i) => (s === 'flicker' || s === 'strobe' ? i : -1)).filter((i) => i >= 0);
     this.lastTick = Number.NaN;
     this.paintStatic();
+  }
+
+  /**
+   * Puts the lantern lights inside the real lanterns nearest the spawn. The positions are read back from the lantern
+   * instance matrices, not from the greybox candle list. A dark lantern (timed out hop) gives no light.
+   */
+  private placeLights(mesh: THREE.InstancedMesh): void {
+    const m4 = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    const lit: Array<{ index: number; pos: [number, number, number] }> = [];
+    for (let i = 0; i < mesh.count; i++) {
+      if (this.states[i] === 'dark') continue;
+      mesh.getMatrixAt(i, m4);
+      at.setFromMatrixPosition(m4);
+      lit.push({ index: i, pos: [at.x, at.y, at.z] });
+    }
+    const pick = selectCandleLights(
+      lit.map((l) => l.pos),
+      FLOOR1_LAYOUT.spawn.position,
+      this.lanternLights.length,
+    ).lit;
+    this.lanternLights.forEach((light, n) => {
+      const chosen = pick[n];
+      const found = chosen === undefined ? undefined : lit[chosen];
+      light.visible = found !== undefined;
+      if (found) light.position.set(found.pos[0], found.pos[1], found.pos[2]);
+    });
   }
 
   /** Writes every lantern colour for the current tick 0 (or the static look under reduced motion). */

@@ -67,6 +67,7 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
   let camera: { position: { x: number; z: number } } | null = null;
   let controller: Floor2Controller | null = null;
   let visuals: Floor2Visuals | null = null;
+  let offInteract: (() => void) | null = null;
   const layout = FLOOR2_LAYOUT;
 
   return {
@@ -140,6 +141,10 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
         const ctl = new Floor2Controller(deps, vis);
         visuals = vis;
         controller = ctl;
+        // E at the side table (or one of its cards) reopens the card overlay after Escape closed it.
+        offInteract = ctx.events.on('interact', ({ name }) => {
+          if (name === 'side-table' || name.startsWith('tarot')) ctl.reopenCards();
+        });
         ctl.mount();
       }
     },
@@ -165,6 +170,8 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
     },
 
     dispose() {
+      offInteract?.();
+      offInteract = null;
       controller?.dispose();
       controller = null;
       visuals = null;

@@ -54,8 +54,8 @@ export function locate(x: number, z: number): CorridorLetter | 'hall' | null {
   return null;
 }
 
-/** Hall sconces plus every lantern. The rig lights the 8 nearest the spawn. */
-const HALL_SCONCES: Vec3[] = [
+/** Hall sconces. In the greybox every lantern is a candle too and the rig lights the 8 nearest the spawn. */
+export const HALL_SCONCES: Vec3[] = [
   [-4.6, 2.2, -3.4],
   [4.6, 2.2, -3.4],
   [-4.6, 2.2, 3.4],

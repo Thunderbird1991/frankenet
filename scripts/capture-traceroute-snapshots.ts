@@ -74,7 +74,27 @@ async function main(): Promise<void> {
       console.error(`FAILED ${snapshotName(target)}: ${reason}`);
     }
   }
-  if (failed > 0) process.exit(1);
+  if (failed > 0) process.exitCode = 1;
 }
 
-void main();
+/**
+ * Closes the keep-alive sockets of fetch (the global undici dispatcher), so Node can exit on its own.
+ * Calling process.exit() while they are open triggers a libuv assertion on Windows (exit code 1).
+ */
+async function closeHandles(): Promise<void> {
+  try {
+    const dispatcher = (globalThis as unknown as Record<symbol, { close?: () => Promise<void> } | undefined>)[
+      Symbol.for('undici.globalDispatcher.1')
+    ];
+    await dispatcher?.close?.();
+  } catch {
+    // Nothing left to close.
+  }
+}
+
+main()
+  .catch((e: unknown) => {
+    console.error(`FAILED ${e instanceof Error ? e.message : String(e)}`);
+    process.exitCode = 1;
+  })
+  .finally(closeHandles);

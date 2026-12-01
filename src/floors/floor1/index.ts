@@ -12,6 +12,7 @@ import {
   FLOOR1_COLORS,
   FLOOR1_EXTENT,
   FLOOR1_LAYOUT,
+  HALL_SCONCES,
   LANTERN_NAMES,
   LANTERN_SIZE,
   NORTH_Z,
@@ -135,7 +136,9 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
           if (m) ctl.reachDoor(m[1] as CorridorLetter);
         }),
       );
-      ctx.rig.build({ candles: layout.candles, spawn: layout.spawn.position, room: layout.room });
+      // Only the hall sconces go through the rig. The lantern lights were added by Floor1Visuals above and are
+      // placed at the real lantern positions, so the old greybox candle positions are not used here.
+      ctx.rig.build({ candles: HALL_SCONCES, spawn: layout.spawn.position, room: layout.room });
       ctl.mount();
     },
 

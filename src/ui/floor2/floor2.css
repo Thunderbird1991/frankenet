@@ -34,6 +34,11 @@
 .fn-floor2-cards-layer {
   pointer-events: auto;
 }
+.fn-floor2-cards-hint {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
 .fn-floor2-card-row {
   display: flex;
   flex-wrap: wrap;

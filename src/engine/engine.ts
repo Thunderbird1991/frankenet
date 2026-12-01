@@ -29,6 +29,8 @@ export interface EngineOptions {
   fader?: Fader;
   /** Called when WebGL cannot be created. Default: the built-in "WebGL is required" message. */
   onWebglUnavailable?: () => void;
+  /** Loads a floor's code before it is mounted. Passed to the SceneManager. */
+  prepareFloor?: (id: FloorId) => Promise<void>;
 }
 
 /** Owns the single requestAnimationFrame loop. */
@@ -99,6 +101,7 @@ export class Engine {
       registry: this.registry,
       events: this.events,
       floors: opts.floors,
+      ...(opts.prepareFloor ? { prepareFloor: opts.prepareFloor } : {}),
       glb: this.glb,
       fader: opts.fader ?? this.fader,
       precompile: () => this.renderer?.gl.compile(this.scene, this.camera),

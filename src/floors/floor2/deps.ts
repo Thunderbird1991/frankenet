@@ -74,7 +74,8 @@ export interface CardView {
 
 export interface Floor2UiPort {
   setHud(v: Floor2HudView): void;
-  showCards(cards: readonly CardView[], onPick: (id: CardId) => void): void;
+  /** `onDismiss` runs when the player presses Escape while the cards are open. */
+  showCards(cards: readonly CardView[], onPick: (id: CardId) => void, onDismiss?: () => void): void;
   hideCards(): void;
   /** Aria-live region. */
   announce(text: string): void;

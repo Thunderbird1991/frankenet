@@ -10,6 +10,7 @@ export const PROMPTS = Object.freeze({
   tarotPower: 'The Power Cut',
   tarotFirewall: 'The Firewall',
   tarotBgp: 'The Broken Route',
+  sideTable: 'Choose a Tarot card',
 } as const);
 
 export const UI = Object.freeze({

@@ -153,10 +153,12 @@ async function captureRisLive(cfg) {
   let keptNested = 0;
 
   const ws = new WebSocket(RIS_URL);
+  // Declared outside the promise, so every timer is cleared once the capture is over and none keeps Node alive.
+  let connectTimer;
+  let endTimer;
+  let pingTimer;
   const outcome = await new Promise((resolve) => {
-    const connectTimer = setTimeout(() => resolve('connect-timeout'), RIS_CONNECT_TIMEOUT_MS);
-    let endTimer;
-    let pingTimer;
+    connectTimer = setTimeout(() => resolve('connect-timeout'), RIS_CONNECT_TIMEOUT_MS);
     ws.addEventListener('open', () => {
       t0 = Date.now();
       ws.send(JSON.stringify(RIS_SUBSCRIBE));
@@ -213,11 +215,11 @@ async function captureRisLive(cfg) {
       resolve('closed');
     });
   });
-  try {
-    ws.close();
-  } catch {
-    // already closed
-  }
+  clearTimeout(connectTimer);
+  clearTimeout(endTimer);
+  clearTimeout(pingTimer);
+  // Wait until the socket is really closed before the script goes on (and later exits by itself).
+  await closeSocket(ws);
 
   if (outcome !== 'done') {
     console.log(`FAILED ${name}: ${outcome} (after ${summary.totalFrames} frames) events ${JSON.stringify(events)}`);
@@ -321,31 +323,65 @@ async function captureGlobalping({ name, body }) {
   }
 }
 
+/** Closes a WebSocket and resolves when it is closed (or after 3 s, so a dead peer cannot hang the script). */
+function closeSocket(socket) {
+  return new Promise((resolve) => {
+    if (socket.readyState === 3) return resolve(); // already CLOSED
+    const timer = setTimeout(resolve, 3000);
+    socket.addEventListener('close', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    try {
+      socket.close();
+    } catch {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+}
+
 const ALL = [
   ...HTTP_CAPTURES.map((c) => ({ name: c.name, run: () => captureHttp(c) })),
   ...GP_CAPTURES.map((c) => ({ name: c.name, run: () => captureGlobalping(c) })),
   ...RIS_CAPTURES.map((c) => ({ name: c.name, run: () => captureRisLive(c) })),
 ];
 
+/**
+ * Closes the keep-alive sockets of fetch (the global undici dispatcher), so Node can exit on its own.
+ * Calling process.exit() while they are open triggers a libuv assertion on Windows (exit code 1).
+ */
+async function closeHandles() {
+  try {
+    await globalThis[Symbol.for('undici.globalDispatcher.1')]?.close();
+  } catch {
+    // Nothing left to close.
+  }
+}
+
 const onlyAt = process.argv.indexOf('--only');
 const only = onlyAt === -1 ? null : process.argv[onlyAt + 1];
 const selected = only === null ? ALL : ALL.filter((c) => c.name === only);
 if (selected.length === 0) {
   console.log(`No capture named "${only}". Names: ${ALL.map((c) => c.name).join(', ')}`);
-  process.exit(2);
-}
-
-// One at a time: be polite to public APIs, and keep the output order stable.
-let failed = 0;
-for (const c of selected) {
-  // A capture that throws (for example no global WebSocket) must not stop the others.
-  let done = false;
+  process.exitCode = 2;
+} else {
+  // One at a time: be polite to public APIs, and keep the output order stable.
+  let failed = 0;
   try {
-    done = await c.run();
-  } catch (error) {
-    console.log(`FAILED ${c.name}: ${String(error)}`);
+    for (const c of selected) {
+      // A capture that throws (for example no global WebSocket) must not stop the others.
+      let done = false;
+      try {
+        done = await c.run();
+      } catch (error) {
+        console.log(`FAILED ${c.name}: ${String(error)}`);
+      }
+      if (!done) failed++;
+    }
+  } finally {
+    await closeHandles();
   }
-  if (!done) failed++;
+  console.log(`\n${selected.length - failed}/${selected.length} fixtures saved to ${OUT}`);
+  process.exitCode = failed === 0 ? 0 : 1;
 }
-console.log(`\n${selected.length - failed}/${selected.length} fixtures saved to ${OUT}`);
-process.exit(failed === 0 ? 0 : 1);

@@ -39,9 +39,26 @@ async function getJson(url: string): Promise<{ body: unknown; capturedAt: string
   }
 }
 
+/** A stop that was meant: the message is shown as it is, and the exit code is 1. */
+class Stop extends Error {}
+
 function stop(message: string): never {
-  console.error(`FAILED  ${NAME}: ${message}`);
-  process.exit(1);
+  throw new Stop(message);
+}
+
+/**
+ * Closes the keep-alive sockets of fetch (the global undici dispatcher), so Node can exit on its own.
+ * Calling process.exit() while they are open triggers a libuv assertion on Windows (exit code 1).
+ */
+async function closeHandles(): Promise<void> {
+  try {
+    const dispatcher = (globalThis as unknown as Record<symbol, { close?: () => Promise<void> } | undefined>)[
+      Symbol.for('undici.globalDispatcher.1')
+    ];
+    await dispatcher?.close?.();
+  } catch {
+    // Nothing left to close.
+  }
 }
 
 async function main(): Promise<void> {
@@ -82,4 +99,11 @@ async function main(): Promise<void> {
   console.log(`SAVED  ${path} (AS${originAsn} ${beacon.prefix}, ${v.invalidCause})`);
 }
 
-main().catch((e: unknown) => stop(e instanceof Error ? `${e.message}${e.cause instanceof Error ? ` (${e.cause.message})` : ''}` : String(e)));
+main()
+  .catch((e: unknown) => {
+    const message =
+      e instanceof Error ? `${e.message}${!(e instanceof Stop) && e.cause instanceof Error ? ` (${e.cause.message})` : ''}` : String(e);
+    console.error(`FAILED  ${NAME}: ${message}`);
+    process.exitCode = 1;
+  })
+  .finally(closeHandles);

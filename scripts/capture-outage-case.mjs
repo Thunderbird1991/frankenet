@@ -210,18 +210,33 @@ async function captureGhost(id) {
   return 0;
 }
 
+/**
+ * Closes the keep-alive sockets of fetch (the global undici dispatcher), so Node can exit on its own.
+ * Calling process.exit() while they are open triggers a libuv assertion on Windows (exit code 1).
+ */
+async function closeHandles() {
+  try {
+    await globalThis[Symbol.for('undici.globalDispatcher.1')]?.close();
+  } catch {
+    // Nothing left to close.
+  }
+}
+
 const at = process.argv.indexOf('--ghost');
 const ghostId = at === -1 ? null : process.argv[at + 1];
 if (ghostId === null || ghostId === undefined) {
   console.log('Usage: npm run outage:capture -- --ghost <id>');
   console.log(`Known ghosts: ${Object.keys(GHOSTS).join(', ')}`);
   console.log('Capturing a recent live event is a later task (floor2-gameplay 4.3).');
-  process.exit(2);
+  process.exitCode = 2;
+} else {
+  let code = 1;
+  try {
+    code = await captureGhost(ghostId);
+  } catch (error) {
+    console.log(`FAILED ${String(error)}`);
+  } finally {
+    await closeHandles();
+  }
+  process.exitCode = code;
 }
-let code = 1;
-try {
-  code = await captureGhost(ghostId);
-} catch (error) {
-  console.log(`FAILED ${String(error)}`);
-}
-process.exit(code);
