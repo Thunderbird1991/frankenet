@@ -165,6 +165,7 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
       const len = Math.hypot(facing.x, facing.z);
       controller.setNearest(visuals.nearest(x, z, len > 1e-6 ? { x: facing.x / len, z: facing.z / len } : undefined));
       visuals.update(clock.time);
+      visuals.followPlayer(x, z);
     },
 
     dispose() {

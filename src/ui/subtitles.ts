@@ -33,10 +33,43 @@ export function paginate(text: string, maxCharsPerLine: number, maxLines: number
   return pages;
 }
 
-/** How long a page stays: reading speed, but never less than the minimum. */
+/** How long a page stays: reading time per character, but never less than the minimum. */
 export function pageSeconds(lines: readonly string[]): number {
   const chars = lines.join(' ').length;
-  return Math.max(UI_CONFIG.subtitles.minSeconds, chars / UI_CONFIG.subtitles.charsPerSecond);
+  return Math.max(UI_CONFIG.subtitles.minSeconds, (chars * UI_CONFIG.subtitles.msPerChar) / 1000);
+}
+
+/**
+ * Splits `text` into parts at sentence ends only. Text that fits `capacity` characters stays one part.
+ * Longer text is grouped from whole sentences. A single sentence longer than `capacity` is kept whole,
+ * so a part never starts or ends in the middle of a sentence. Whitespace runs collapse to one space.
+ */
+export function splitAtSentences(text: string, capacity: number): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean === '') return [];
+  if (clean.length <= capacity) return [clean];
+  const sentences = clean.match(/[^.!?]*[.!?]+["')\]]*(?:\s+|$)|[^.!?]+$/g) ?? [clean];
+  const parts: string[] = [];
+  let part = '';
+  for (const raw of sentences) {
+    const sentence = raw.trim();
+    if (sentence === '') continue;
+    if (part === '') part = sentence;
+    else if (part.length + 1 + sentence.length <= capacity) part += ` ${sentence}`;
+    else {
+      parts.push(part);
+      part = sentence;
+    }
+  }
+  if (part !== '') parts.push(part);
+  return parts;
+}
+
+/** Pages of a Doctor line: one page per sentence-end part, each wrapped to lines. A part is never cut, so a long sentence shows as more lines. */
+export function planPages(text: string, maxCharsPerLine: number, maxLines: number): string[][] {
+  return splitAtSentences(text, maxCharsPerLine * maxLines).map(
+    (part) => paginate(part, maxCharsPerLine, Number.MAX_SAFE_INTEGER)[0] ?? [],
+  );
 }
 
 /** True when a `{token}` was left in the text (or any curly brace). Such a line is never shown. */
@@ -83,7 +116,7 @@ export class SubtitleController {
       }
       return Promise.resolve();
     }
-    const pages = paginate(line.text, UI_CONFIG.subtitles.maxCharsPerLine, UI_CONFIG.subtitles.maxLines);
+    const pages = planPages(line.text, UI_CONFIG.subtitles.maxCharsPerLine, UI_CONFIG.subtitles.maxLines);
     if (pages.length === 0) return Promise.resolve();
 
     const speaker = line.speaker ?? SPEAKER;

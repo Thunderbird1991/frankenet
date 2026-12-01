@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { UI_CONFIG } from '../config';
-import { SubtitleController, hasUnresolvedToken, pageSeconds, paginate, type SubtitleSink } from '../subtitles';
+import {
+  SubtitleController,
+  hasUnresolvedToken,
+  pageSeconds,
+  paginate,
+  planPages,
+  splitAtSentences,
+  type SubtitleSink,
+} from '../subtitles';
 
 const RUNS = { numRuns: 200 };
 const text = fc.stringMatching(/^[a-zA-Z0-9 \n\t.,!?'-]{0,400}$/);
@@ -56,7 +64,7 @@ describe('subtitle pagination', () => {
         for (const page of paginate(t, UI_CONFIG.subtitles.maxCharsPerLine, UI_CONFIG.subtitles.maxLines)) {
           const s = pageSeconds(page);
           expect(s).toBeGreaterThanOrEqual(UI_CONFIG.subtitles.minSeconds);
-          expect(s).toBeGreaterThanOrEqual(page.join(' ').length / UI_CONFIG.subtitles.charsPerSecond);
+          expect(s).toBeGreaterThanOrEqual((page.join(' ').length * UI_CONFIG.subtitles.msPerChar) / 1000);
         }
       }),
       RUNS,
@@ -71,6 +79,38 @@ describe('subtitle pagination', () => {
 
   it('a long word is cut at the line width', () => {
     expect(paginate('abcdefgh', 3, 5)).toEqual([['abc', 'def', 'gh']]);
+  });
+});
+
+describe('sentence parts', () => {
+  const LOWER =
+    'Lower than the hop before it? Routers forward packets in fast hardware, but answering a traceroute is a low-priority chore for their CPU. A slow reply is not always a slow road.';
+  const GRIMOIRE =
+    'The Holy Seal is a ROA, signed by the true owner at their registry. It names who may announce these addresses, and how specific they may be.';
+
+  it('splits only at sentence ends and keeps every part in order', () => {
+    const parts = splitAtSentences(LOWER, 104);
+    expect(parts[0]?.startsWith('Lower than the hop')).toBe(true);
+    expect(parts.join(' ')).toBe(LOWER);
+    for (const p of parts) expect(/[.!?]$/.test(p)).toBe(true);
+    expect(splitAtSentences(GRIMOIRE, 104).join(' ')).toBe(GRIMOIRE);
+  });
+
+  it('a sentence longer than the capacity stays whole', () => {
+    const parts = splitAtSentences(LOWER, 20);
+    expect(parts.join(' ')).toBe(LOWER);
+    expect(parts.every((p) => /[.!?]$/.test(p))).toBe(true);
+  });
+
+  it('every page keeps all text in order and starts at the first words', () => {
+    const pages = planPages(LOWER, 52, 2);
+    expect(pages[0]?.[0]?.startsWith('Lower than')).toBe(true);
+    expect(pages.flat().join(' ')).toBe(LOWER);
+  });
+
+  it('page time is 60 ms per character with a 2.5 s minimum', () => {
+    expect(pageSeconds(['Hi.'])).toBe(2.5);
+    expect(pageSeconds(['x'.repeat(100)])).toBeCloseTo(6, 6);
   });
 });
 
@@ -148,8 +188,8 @@ describe('unresolved tokens', () => {
 
   it('shows the pages one after another with the speaker, then clears and resolves', async () => {
     const s = setup();
-    const long = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ');
-    const expected = paginate(long, UI_CONFIG.subtitles.maxCharsPerLine, UI_CONFIG.subtitles.maxLines);
+    const long = Array.from({ length: 12 }, (_, i) => `Word${i} is here now.`).join(' ');
+    const expected = planPages(long, UI_CONFIG.subtitles.maxCharsPerLine, UI_CONFIG.subtitles.maxLines);
     expect(expected.length).toBeGreaterThan(1);
     let done = false;
     const p = s.ctl.show({ text: long }).then(() => void (done = true));

@@ -6,7 +6,6 @@ import type { Door } from '../../engine/door';
 import type { FloorContext } from '../../engine/floorContext';
 import { CONFIG } from '../../engine/config';
 import { flickerFactor, tickOf } from '../../engine/flicker';
-import { selectCandleLights } from '../../engine/lightSelection';
 import { PALETTE } from '../../engine/palette';
 import type { Collider } from '../../engine/registry';
 import type { BlockBuilder } from '../shared/blocks';
@@ -72,8 +71,19 @@ export class Floor1Visuals implements Floor1VisualsPort {
   private readonly frameMat: THREE.MeshStandardMaterial;
   private readonly coreGeo: THREE.BufferGeometry;
   private readonly coreMat: THREE.MeshBasicMaterial;
+  // A soft additive halo around each core, so a lantern glows even where no point light reaches it.
+  private readonly haloGeo: THREE.BufferGeometry;
+  private readonly haloMat: THREE.MeshBasicMaterial;
+  private halos: THREE.InstancedMesh | null = null;
   private lanterns: THREE.InstancedMesh | null = null;
   private frames: THREE.InstancedMesh | null = null;
+  private ly: number[] = [];
+  /** Scratch for the nearest-lantern pick, so the per-frame light move allocates nothing. */
+  private readonly pickIdx: number[] = [];
+  private readonly pickDist: number[] = [];
+  private playerX = FLOOR1_LAYOUT.spawn.position[0];
+  private playerZ = FLOOR1_LAYOUT.spawn.position[2];
+  private lightsDirty = true;
   /** Point lights that sit inside the lanterns nearest the spawn. The rig flickers them. */
   private readonly lanternLights: THREE.PointLight[] = [];
   private capacity = 0;
@@ -129,6 +139,17 @@ export class Floor1Visuals implements Floor1VisualsPort {
     this.frameMat = ctx.clay({ color: LANTERN_IRON_COLOR });
     this.coreGeo = ctx.scope.geometry(buildLanternCoreGeometry());
     this.coreMat = ctx.scope.material(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    this.haloGeo = ctx.scope.geometry(new THREE.IcosahedronGeometry(0.12, 1).translate(0, -0.02, 0));
+    this.haloMat = ctx.scope.material(
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      }),
+    );
 
     // Lantern lights share the point light budget with the hall sconces. The rig flickers them (stop motion).
     // They stay hidden until buildCorridors reads the real lantern positions.
@@ -216,13 +237,14 @@ export class Floor1Visuals implements Floor1VisualsPort {
 
   /** Frees the lantern mesh. The geometry, material, texture and plates are freed by the floor scope. */
   dispose(): void {
-    for (const mesh of [this.lanterns, this.frames]) {
+    for (const mesh of [this.lanterns, this.frames, this.halos]) {
       if (!mesh) continue;
       mesh.parent?.remove(mesh);
       mesh.dispose();
     }
     this.lanterns = null;
     this.frames = null;
+    this.halos = null;
   }
 
   /**
@@ -285,7 +307,7 @@ export class Floor1Visuals implements Floor1VisualsPort {
       });
     }
     const total = positions.length;
-    if (!this.lanterns || !this.frames || total > this.capacity) {
+    if (!this.lanterns || !this.frames || !this.halos || total > this.capacity) {
       this.dispose();
       this.capacity = Math.max(total, MIN_CAPACITY);
       const core = new THREE.InstancedMesh(this.coreGeo, this.coreMat, this.capacity);
@@ -300,17 +322,28 @@ export class Floor1Visuals implements Floor1VisualsPort {
       frame.castShadow = false;
       frame.receiveShadow = true;
       frame.frustumCulled = false;
+      const halo = new THREE.InstancedMesh(this.haloGeo, this.haloMat, this.capacity);
+      halo.name = 'lantern-halos';
+      halo.castShadow = false;
+      halo.frustumCulled = false;
+      halo.renderOrder = 1; // after the opaque lanterns
+      halo.instanceColor = colors; // same colours as the cores, so a halo follows the hop state
       // Not tracked by the floor scope, which cannot release one object: `dispose()` of this class frees them.
-      this.o.scene.add(core, frame);
+      this.o.scene.add(core, frame, halo);
       this.lanterns = core;
       this.frames = frame;
+      this.halos = halo;
     }
     const mesh = this.lanterns;
     const frames = this.frames;
+    const halos = this.halos;
     mesh.count = total;
     frames.count = total;
+    halos.count = total;
     const m4 = new THREE.Matrix4();
+    const m4Halo = new THREE.Matrix4();
     this.lx = [];
+    this.ly = [];
     this.lz = [];
     this.lLetter = [];
     this.lIndex = [];
@@ -318,14 +351,21 @@ export class Floor1Visuals implements Floor1VisualsPort {
       m4.makeTranslation(e.p[0], e.p[1], e.p[2]);
       mesh.setMatrixAt(i, m4);
       frames.setMatrixAt(i, m4);
+      // A timed-out hop stays dark: its halo has zero size.
+      if (this.states[i] === 'dark') m4Halo.makeScale(0, 0, 0).setPosition(e.p[0], e.p[1], e.p[2]);
+      else m4Halo.copy(m4);
+      halos.setMatrixAt(i, m4Halo);
       this.lx.push(e.p[0]);
+      this.ly.push(e.p[1]);
       this.lz.push(e.p[2]);
       this.lLetter.push(e.letter);
       this.lIndex.push(e.index);
     });
     mesh.instanceMatrix.needsUpdate = true;
     frames.instanceMatrix.needsUpdate = true;
-    this.placeLights(mesh);
+    halos.instanceMatrix.needsUpdate = true;
+    this.lightsDirty = true;
+    this.placeLights();
     this.animated = this.states.map((s, i) => (s === 'flicker' || s === 'strobe' ? i : -1)).filter((i) => i >= 0);
     this.lastTick = Number.NaN;
     this.paintStatic();
@@ -335,27 +375,46 @@ export class Floor1Visuals implements Floor1VisualsPort {
    * Puts the lantern lights inside the real lanterns nearest the spawn. The positions are read back from the lantern
    * instance matrices, not from the greybox candle list. A dark lantern (timed out hop) gives no light.
    */
-  private placeLights(mesh: THREE.InstancedMesh): void {
-    const m4 = new THREE.Matrix4();
-    const at = new THREE.Vector3();
-    const lit: Array<{ index: number; pos: [number, number, number] }> = [];
-    for (let i = 0; i < mesh.count; i++) {
+  private placeLights(): void {
+    const k = this.lanternLights.length;
+    const idx = this.pickIdx;
+    const dist = this.pickDist;
+    idx.length = 0;
+    dist.length = 0;
+    // Insertion into a short sorted list: the k nearest lanterns that are not dark. No allocation per call.
+    for (let i = 0; i < this.lx.length && k > 0; i++) {
       if (this.states[i] === 'dark') continue;
-      mesh.getMatrixAt(i, m4);
-      at.setFromMatrixPosition(m4);
-      lit.push({ index: i, pos: [at.x, at.y, at.z] });
+      const dx = (this.lx[i] as number) - this.playerX;
+      const dz = (this.lz[i] as number) - this.playerZ;
+      const d = dx * dx + dz * dz;
+      if (idx.length === k && d >= (dist[k - 1] as number)) continue;
+      let at = idx.length < k ? idx.length : k - 1;
+      while (at > 0 && (dist[at - 1] as number) > d) {
+        idx[at] = idx[at - 1] as number;
+        dist[at] = dist[at - 1] as number;
+        at--;
+      }
+      idx[at] = i;
+      dist[at] = d;
     }
-    const pick = selectCandleLights(
-      lit.map((l) => l.pos),
-      FLOOR1_LAYOUT.spawn.position,
-      this.lanternLights.length,
-    ).lit;
     this.lanternLights.forEach((light, n) => {
-      const chosen = pick[n];
-      const found = chosen === undefined ? undefined : lit[chosen];
-      light.visible = found !== undefined;
-      if (found) light.position.set(found.pos[0], found.pos[1], found.pos[2]);
+      const chosen = idx[n];
+      light.visible = chosen !== undefined;
+      if (chosen !== undefined) light.position.set(this.lx[chosen] as number, this.ly[chosen] as number, this.lz[chosen] as number);
     });
+    this.lightsDirty = false;
+  }
+
+  /**
+   * Moves the few lantern point lights to the lanterns nearest the player. Call once per frame: it only does work
+   * after the player moved a little or the corridors changed. The light count stays the same.
+   */
+  followPlayer(x: number, z: number): void {
+    const moved = Math.hypot(x - this.playerX, z - this.playerZ) > 0.05;
+    if (!moved && !this.lightsDirty) return;
+    this.playerX = x;
+    this.playerZ = z;
+    this.placeLights();
   }
 
   /** Writes every lantern colour for the current tick 0 (or the static look under reduced motion). */

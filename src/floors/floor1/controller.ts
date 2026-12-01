@@ -137,6 +137,8 @@ export class Floor1Controller {
     if (!this.go('pickTarget')) return 'rejected';
     this._result = null;
     this.begin(t);
+    // The click that picked the target is still active, so this also re-locks the pointer.
+    this.deps.engine.resumeInput();
     return 'started';
   }
 

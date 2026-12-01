@@ -47,7 +47,7 @@ export function buildFinaleDeps(s: FinaleDepsSources): FinaleDeps {
         c?.setEnabled(false);
         c?.unlock();
       },
-      resumeInput: () => controller()?.setEnabled(true),
+      resumeInput: () => controller()?.resume(),
       remountFinale: () => {
         void s.host().engine?.goTo('finale').catch(() => undefined);
       },

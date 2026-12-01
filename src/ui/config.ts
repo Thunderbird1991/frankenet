@@ -17,7 +17,7 @@ export const UI_CONFIG = Object.freeze({
     seed: 0xc1a7,
     reducedMotionHalfSeconds: 0.2,
   },
-  subtitles: { maxLines: 2, maxCharsPerLine: 52, minSeconds: 2, charsPerSecond: 15, minFontPx: 20 },
+  subtitles: { maxLines: 2, maxCharsPerLine: 52, minSeconds: 2.5, msPerChar: 60, minFontPx: 20 },
   quit: { holdSeconds: 2 },
   /** localStorage key: the boot reveal plays on the first visit only. */
   boot: { seenKey: 'frankenet.boot.seen' },

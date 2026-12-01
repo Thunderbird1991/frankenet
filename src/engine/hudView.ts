@@ -12,9 +12,10 @@ const STYLE = `
 .fn-hud-prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: none;
   font-size: ${Math.max(CONFIG.hud.minPromptPx, 22)}px; color: ${hex(PALETTE.bone)}; background: ${hex(PALETTE.bruisedPurple)};
   border: 3px solid ${hex(PALETTE.driedBlood)}; border-radius: 14px 18px 12px 16px; padding: 8px 18px; }
-.fn-hud-enter { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none;
-  font-size: 32px; color: ${hex(PALETTE.bone)}; background: ${hex(PALETTE.driedBlood)};
-  border: 4px solid ${hex(PALETTE.bruisedPurple)}; border-radius: 20px 14px 22px 16px; padding: 14px 30px; }
+.fn-hud-enter { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); display: none;
+  font-size: 16px; letter-spacing: 0.04em; color: ${hex(PALETTE.bone)}; opacity: 0.7; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  user-select: none; }
+.fn-hud { user-select: none; }
 `;
 
 /** Applies a pure HudState to three DOM elements. Writes only when the state changed. */
@@ -36,7 +37,7 @@ export class HudView {
     this.crosshair = this.add('fn-hud-crosshair');
     this.prompt = this.add('fn-hud-prompt');
     this.enter = this.add('fn-hud-enter');
-    this.enter.textContent = UI.clickToEnter;
+    this.enter.textContent = UI.clickToLook;
     doc.body.appendChild(this.root);
     this.apply({ crosshairVisible: false, clickToEnterVisible: true, promptVisible: false, promptText: '' });
   }

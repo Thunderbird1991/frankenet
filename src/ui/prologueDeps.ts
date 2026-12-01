@@ -45,7 +45,7 @@ export function buildPrologueDeps(s: PrologueDepsSources): PrologueDeps {
         c?.setEnabled(false);
         c?.unlock();
       },
-      resumeInput: () => controller()?.setEnabled(true),
+      resumeInput: () => controller()?.resume(),
       goToFloor1: () => {
         void s.host().engine?.goTo('floor1').catch(() => undefined);
       },

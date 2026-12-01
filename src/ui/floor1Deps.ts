@@ -57,7 +57,7 @@ export function buildFloor1Deps(s: Floor1DepsSources): Floor1Deps {
         c?.setEnabled(false);
         c?.unlock();
       },
-      resumeInput: () => controller()?.setEnabled(true),
+      resumeInput: () => controller()?.resume(),
     },
     navigation: s.navigation,
   };

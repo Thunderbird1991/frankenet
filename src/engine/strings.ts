@@ -16,5 +16,6 @@ export const PROMPTS = Object.freeze({
 export const UI = Object.freeze({
   interactKeyLabel: 'E',
   clickToEnter: 'Click to enter',
+  clickToLook: 'Click to look around',
   webglRequired: 'WebGL is required to run FRANKENET. Please enable it or try another browser.',
 } as const);

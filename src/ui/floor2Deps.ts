@@ -152,7 +152,7 @@ export function buildFloor2Deps(s: Floor2DepsSources): Floor2Deps {
         c?.setEnabled(false);
         c?.unlock();
       },
-      resumeInput: () => controller()?.setEnabled(true),
+      resumeInput: () => controller()?.resume(),
     },
     navigation: s.navigation,
   };

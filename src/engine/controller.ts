@@ -79,6 +79,18 @@ export class Controller {
     if (!enabled) this.clearKeys();
   }
 
+  /**
+   * Re-enables input after an overlay and asks for pointer lock again. Call it inside the click handler that
+   * closed the overlay: requestPointerLock only works during a user gesture. Without an active gesture (Esc,
+   * a timer) it only re-enables input, and the "Click to look around" line shows until the player clicks.
+   */
+  resume(): void {
+    this.setEnabled(true);
+    if (this.controls.isLocked) return;
+    const activation = (this.domElement.ownerDocument.defaultView?.navigator as Navigator | undefined)?.userActivation;
+    if (activation?.isActive) this.controls.lock();
+  }
+
   /** Releases pointer lock. The pointer stays free until the player clicks the canvas. */
   unlock(): void {
     this.controls.unlock();
