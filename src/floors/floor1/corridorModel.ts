@@ -1,6 +1,7 @@
 // Pure builders for the Floor 1 corridors. No DOM, no Three.js, no randomness.
 // Every value comes from the adapter's TracerouteMeasurement. The probe ASN appears only in the archway label.
 import type { ProbeInfo, ProbeTrace, TraceHop, TracerouteMeasurement } from '../../adapters/globalping';
+import { nameMentionsAsn } from '../../adapters/normalize/asn';
 import type { CorridorLetter } from './layout';
 import { FLOOR1_CONFIG } from './config';
 
@@ -77,7 +78,8 @@ export function hopCard(hop: TraceHop): HopCard {
 /** Network (AS1234), City, 12 hops. The country replaces an empty city. */
 export function archwayLabel(probe: ProbeInfo, hopCount: number): string {
   const place = probe.city !== '' ? probe.city : probe.country;
-  return `${probe.network} (AS${probe.asn}), ${place}, ${hopCount} ${hopCount === 1 ? 'hop' : 'hops'}`;
+  const network = nameMentionsAsn(probe.network, probe.asn) ? probe.network : `${probe.network} (AS${probe.asn})`;
+  return `${network}, ${place}, ${hopCount} ${hopCount === 1 ? 'hop' : 'hops'}`;
 }
 
 export function finalRttMs(hops: readonly TraceHop[]): number | null {

@@ -1,4 +1,5 @@
 import type { TraceHop } from '../../adapters';
+import { nameMentionsAsn } from '../../adapters/normalize/asn';
 import type { LanternView } from '../../possessed/deps';
 import { MESSAGES, UI_TEXT } from '../../possessed/strings';
 import { badge, clear, el, failureBlock, statusLine } from './dom';
@@ -60,7 +61,7 @@ export function renderLantern(root: HTMLElement, v: LanternView, ctx: StationCon
       doc,
       'p',
       'fn-poss-note',
-      `Probe region ${v.region}: ${probe.probe.city !== '' ? `${probe.probe.city}, ` : ''}${probe.probe.country}, AS${probe.probe.asn} ${probe.probe.network}`,
+      `Probe region ${v.region}: ${probe.probe.city !== '' ? `${probe.probe.city}, ` : ''}${probe.probe.country}, ${nameMentionsAsn(probe.probe.network, probe.probe.asn) ? probe.probe.network : `AS${probe.probe.asn} ${probe.probe.network}`}`,
     ),
   );
   const table = el(doc, 'table', 'fn-poss-hops');

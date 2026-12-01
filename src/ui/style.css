@@ -333,7 +333,8 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 /* HUD: transparent, clicks go through to the canvas except on the SKIP button. */
 .fn-finale-hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--fn-font-body); color: var(--fn-bone); }
 .fn-finale-hud[hidden] { display: none; }
-.fn-finale-badge { position: absolute; top: 1rem; left: 1rem; }
+/* Top-right, under the strap row, so the F3 debug overlay (top-left) never covers it. */
+.fn-finale-badge { position: absolute; top: 4.4rem; right: 1rem; }
 .fn-finale-alert {
   position: absolute; top: 1rem; left: 50%; transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 0.6rem; box-sizing: border-box; max-width: min(92vw, 52rem);
@@ -608,6 +609,9 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
   border: 3px solid var(--fn-amber); border-radius: 16px 20px 14px 18px; text-align: left;
 }
 .fn-poss-panel .fn-panel-title { text-align: center; }
+/* F3 debug overlay is on (top-left, about 24rem wide): the panel, with all its badges, moves right of it. */
+.fn-debug-on .fn-poss-panel { margin-left: 24rem; margin-right: 1rem; width: auto; max-width: 64rem; }
+@media (max-width: 60rem) { .fn-debug-on .fn-poss-panel { margin-left: auto; margin-right: auto; margin-top: 12rem; width: min(96vw, 64rem); } }
 .fn-poss-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; }
 .fn-poss-label-text { font-size: 1.1rem; font-weight: 700; }
 .fn-poss-input, .fn-poss-select {

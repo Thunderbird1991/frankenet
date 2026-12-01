@@ -1,4 +1,5 @@
 // Doctor helpers for Floor 2. Pure. They only rephrase what the rules engine and the metrics returned.
+import { formatAsnLabel } from '../../adapters/normalize/asn';
 import type { ProvenanceBadge } from '../../adapters/types';
 import type { RulesConfig } from './config';
 import type { CardId, OutageCase } from './deps';
@@ -23,12 +24,9 @@ export interface Contradiction {
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
-/** `AS812 (NAME)` for an ASN with a name, `AS812` without, the name or code for anything else. */
+/** `AS812 (NAME)` for an ASN with a name, `AS812` without, the name or code for anything else. The ASN is never repeated. */
 export function formatEntity(c: Pick<OutageCase, 'entityType' | 'entityCode' | 'entityName'>): string {
-  if (c.entityType === 'asn') {
-    const asn = `AS${c.entityCode.replace(/^as/i, '')}`;
-    return c.entityName ? `${c.entityName} (${asn})` : asn;
-  }
+  if (c.entityType === 'asn') return formatAsnLabel(c.entityCode, c.entityName);
   return c.entityName ?? c.entityCode;
 }
 

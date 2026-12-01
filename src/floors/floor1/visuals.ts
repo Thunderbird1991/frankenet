@@ -37,6 +37,8 @@ const DOOR_TEXT_Y = 2.85; // between the door top (2.4 m) and the ceiling (3.2 m
 const DOOR_TEXT_Z = END_Z + 0.02;
 const MIN_CAPACITY = 64;
 const CLOSURE_DEPTH = 0.27;
+/** cos(40 degrees): a lantern counts as looked at when it is within 40 degrees of the view direction. */
+const LOOK_MIN_DOT = 0.766;
 
 /** Brightness factors. All of them are plain numbers, never telemetry. */
 const LEVEL = { dim: 0.6, flickerStatic: 0.85, dark: 0.45 } as const;
@@ -227,13 +229,15 @@ export class Floor1Visuals implements Floor1VisualsPort {
    * The lantern nearest to (x, z) in the floor plan, or null when there is none. The returned object is reused
    * by the next call, so read it before calling again.
    */
-  nearest(x: number, z: number): NearestLantern | null {
+  nearest(x: number, z: number, facing?: { readonly x: number; readonly z: number }): NearestLantern | null {
     let best = -1;
     let bestD = Number.POSITIVE_INFINITY;
     for (let i = 0; i < this.lx.length; i++) {
       const dx = (this.lx[i] as number) - x;
       const dz = (this.lz[i] as number) - z;
       const d = dx * dx + dz * dz;
+      // Only lanterns the player is looking at: inside the view cone, measured in the floor plan.
+      if (facing && d > 1e-6 && (dx * facing.x + dz * facing.z) / Math.sqrt(d) < LOOK_MIN_DOT) continue;
       if (d < bestD) {
         bestD = d;
         best = i;

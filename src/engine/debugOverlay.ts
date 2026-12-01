@@ -152,6 +152,8 @@ export class DomDebugSink implements DebugSink {
 
   setVisible(visible: boolean): void {
     this.root.style.display = visible ? 'block' : 'none';
+    // Screens that cannot keep their top-left corner free (Possessed) read this class and step aside.
+    this.doc.body.classList.toggle('fn-debug-on', visible);
   }
 
   setText(text: string): void {
@@ -161,6 +163,7 @@ export class DomDebugSink implements DebugSink {
   dispose(): void {
     for (const r of this.removers) r();
     this.removers.length = 0;
+    this.doc.body.classList.remove('fn-debug-on');
     this.root.remove();
   }
 

@@ -31,7 +31,8 @@ const ZONE = /^target-zone-([abc])$/;
 export function createFloor1(deps?: Floor1Deps): FloorModule {
   let scope: { disposeAll(): void } | null = null;
   let clock: { time: number } | null = null;
-  let camera: { position: { x: number; z: number } } | null = null;
+  let camera: THREE.PerspectiveCamera | null = null;
+  const facing = new THREE.Vector3(); // reused each frame
   let controller: Floor1Controller | null = null;
   let visuals: Floor1Visuals | null = null;
   let offs: Array<() => void> = [];
@@ -159,7 +160,10 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
       } else if (where !== null && controller.phase === 'hall') {
         controller.enterCorridor(where);
       }
-      controller.setNearest(visuals.nearest(x, z));
+      // The card and the near-lantern lines follow what the player looks at, not just what is close.
+      camera.getWorldDirection(facing);
+      const len = Math.hypot(facing.x, facing.z);
+      controller.setNearest(visuals.nearest(x, z, len > 1e-6 ? { x: facing.x / len, z: facing.z / len } : undefined));
       visuals.update(clock.time);
     },
 

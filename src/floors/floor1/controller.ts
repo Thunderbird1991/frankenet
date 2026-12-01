@@ -211,6 +211,9 @@ export class Floor1Controller {
     // After the floor ended, the closing line stays on the bar through the exit fade.
     if (this._phase !== 'done') this.deps.subtitles.clear();
     this.deps.engine.resumeInput();
+    // Removes every HUD element of this floor: badge, target buttons, notice, hop card and dialogs.
+    this.cardKey = null;
+    this.deps.ui.dispose();
   }
 
   // ---- internals ----
