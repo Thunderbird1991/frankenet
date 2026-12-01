@@ -1,3 +1,5 @@
+> **SUPERSEDED** by `.kiro/specs/possessed-mode/`. Kept for reference only.
+
 # Design Document
 
 ## Overview

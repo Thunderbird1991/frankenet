@@ -95,9 +95,9 @@ export class AppFlow {
     }
   }
 
-  /** IS YOUR NETWORK POSSESSED?: wipe to the placeholder screen. */
+  /** IS YOUR NETWORK POSSESSED?: wipe to the Possessed screen. */
   openPossessed(): Promise<void> {
-    return this.simple({ type: 'open-possessed' }, 'possessed-placeholder');
+    return this.simple({ type: 'open-possessed' }, 'possessed');
   }
 
   /** From the game: cover, park the game, show the title, reveal. */
@@ -115,13 +115,13 @@ export class AppFlow {
     }
   }
 
-  /** From the game: cover, park the game, show the placeholder, reveal. */
+  /** From the game: cover, park the game, show the Possessed screen, reveal. */
   async openPossessedFromGame(): Promise<void> {
     if (!this.begin({ type: 'open-possessed' })) return;
     try {
       await this.ports.smear.cover();
       this.ports.game.returnToTitle();
-      this.ports.showScreen('possessed-placeholder', this.current);
+      this.ports.showScreen('possessed', this.current);
       await this.ports.smear.reveal();
     } catch {
       // Stay on the screen the state names.

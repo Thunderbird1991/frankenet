@@ -68,8 +68,8 @@ describe('AppFlow from the game', () => {
     const f = fake();
     const flow = new AppFlow(f.ports, inGame());
     await flow.openPossessedFromGame();
-    expect(f.calls).toEqual(['cover', 'game.returnToTitle', 'show:possessed-placeholder', 'reveal']);
-    expect(flow.state.screen).toBe('possessed-placeholder');
+    expect(f.calls).toEqual(['cover', 'game.returnToTitle', 'show:possessed', 'reveal']);
+    expect(flow.state.screen).toBe('possessed');
   });
 
   it('both do nothing and clear busy when the port fails or the screen is not the game', async () => {
@@ -150,8 +150,8 @@ describe('AppFlow', () => {
     const f = fake();
     const flow = new AppFlow(f.ports, onTitle());
     await flow.openPossessed();
-    expect(f.calls).toEqual(['cover', 'show:possessed-placeholder', 'reveal']);
-    expect(flow.state.screen).toBe('possessed-placeholder');
+    expect(f.calls).toEqual(['cover', 'show:possessed', 'reveal']);
+    expect(flow.state.screen).toBe('possessed');
     f.calls.length = 0;
     await flow.back();
     expect(f.calls).toEqual(['cover', 'show:title', 'reveal']);
@@ -229,8 +229,8 @@ describe('AppFlow', () => {
     const seen: string[] = [];
     const off = flow.subscribe((s) => seen.push(`${s.screen}:${s.busy}`));
     await flow.openPossessed();
-    expect(seen[0]).toBe('possessed-placeholder:true');
-    expect(seen.at(-1)).toBe('possessed-placeholder:false');
+    expect(seen[0]).toBe('possessed:true');
+    expect(seen.at(-1)).toBe('possessed:false');
     off();
     const n = seen.length;
     await flow.back();

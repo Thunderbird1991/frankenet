@@ -152,3 +152,23 @@ Verdict: `SG` is correct. No change to `src/floors/floor1/config.ts`.
 
 - Documented: the "magic" field is the API's location input, accepts countries, cities, ASNs, ISP names and tags, and its `limit` is global for the whole location, not per location. Source: https://github.com/jsdelivr/globalping (README, "Test with magic" and "Define multiple locations"). The REST reference page https://globalping.io/docs/api.globalping.io could not be read as text by the fetch tool (no content returned), and the OpenAPI spec at https://api.globalping.io/v1/spec.yaml is served as YAML, which the tool does not read.
 - Not documented in text: how a bare two-letter value is parsed. Checked with real requests instead (`npm run traceroute:capture`, 2026-11-22): `{ locations: [{ magic: "SG" }], limit: 3 }` returned `probesCount` 3 for each of 1.1.1.1, 8.8.8.8 and 9.9.9.9, and every `probe.country` was `SG` (city Singapore). Networks: AS59253 LeaseWeb, AS31898 Oracle, AS16276 OVH (1.1.1.1); AS59253 LeaseWeb, AS8888 xTom, AS31898 Oracle (8.8.8.8 and 9.9.9.9, in different order). Three distinct networks each time, so three different corridors.
+
+## 2026-11-29: Possessed Mode upstream checks (possessed-mode task 1.1 to 1.3)
+
+All with `node -e "fetch(...)"` and an `Origin: https://frankenet.netlify.app` header (the task asked for this, so CORS headers could be read). Nothing saved, nothing hand written. Times are one observation each.
+
+**1.1 DoH resolver and CORS.**
+- `https://cloudflare-dns.com/dns-query?name=example.com&type=A` with `Accept: application/dns-json`: HTTP 200, `access-control-allow-origin: *`, `content-type: application/dns-json`. Same for `type=AAAA`. QUALIFIES, chosen resolver.
+- `https://dns.google/resolve?name=example.com&type=A`: HTTP 200, `access-control-allow-origin: *`, `content-type: application/json; charset=UTF-8`. Also qualifies, kept as the next candidate.
+- Shape (Cloudflare A): `{ Status:0, TC, RD, RA, AD, CD, Question:[{name:"example.com",type:1}], Answer:[{name:"example.com",type:1,TTL:9,data:"104.20.23.154"}, ...] }`. AAAA answers have `type:28` and `data:"2606:4700:10::ac42:93f3"`. Cloudflare echoes the name without a trailing dot, Google echoes `example.com.` (trailing dot), so the adapter's name check must ignore a trailing dot. `Answer` is absent when there are no records of that type (not verified here, handle it as empty). `Status` is the DNS RCODE (0 = NOERROR, 3 = NXDOMAIN).
+
+**1.2 RIPEstat `announced-prefixes`.** `https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS13335`: HTTP 200 in 2639 ms, `access-control-allow-origin: *`, 5958 prefixes. `AS3333`: 8 prefixes in 1514 ms.
+- Envelope: `status:"ok"`, `data_call_name:"announced-prefixes"`, `version:"1.2"`, `data`.
+- `data`: `{ prefixes:[{ prefix:"104.16.192.0/20", timelines:[{starttime,endtime}] }, ...], resource:"13335", query_starttime, query_endtime, earliest_time, latest_time }`.
+- `data.resource` echoes the ASN as `13335`, without the `AS` prefix, so the resource check compares numbers.
+- The order is not sorted by prefix or by family (an IPv4 /20, then an IPv4 /24, then an IPv6 /48 in the first three). The cap takes "the first 20 in the order returned", which is a stable but arbitrary slice. The notice "showing 20 of N" already says so.
+
+**1.3 RIPEstat `rir`.** `https://stat.ripe.net/data/rir/data.json?resource=<prefix>`, HTTP 200, `access-control-allow-origin: *`, 424 to 1309 ms.
+- `data`: `{ resource:"1.1.1.0/24", latest, query_starttime, query_endtime, lod:1, rirs:[{ rir:"APNIC", first_time, last_time }] }`.
+- Real `rir` strings seen: `APNIC` (1.1.1.0/24), `RIPE NCC` (193.0.0.0/21), `ARIN` (8.8.8.0/24), `LACNIC` (200.160.0.0/20), `AFRINIC` (41.0.0.0/22). These are the five names `rirPortals.ts` matches. Note `RIPE NCC` has a space.
+- `data.resource` echoes the prefix as sent.

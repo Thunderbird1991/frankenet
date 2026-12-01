@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { initialState, parseTourParam, reduce, type Action, type ScreenId, type ScreenState } from '../screenState';
 
 const RUNS = { numRuns: 200 };
-const SCREENS: readonly ScreenId[] = ['boot', 'title', 'loading-game', 'game', 'possessed-placeholder', 'farewell'];
+const SCREENS: readonly ScreenId[] = ['boot', 'title', 'loading-game', 'game', 'possessed', 'farewell'];
 const USER = new Set(['start', 'open-possessed', 'return-to-title', 'quit', 'back', 'toggle-tour', 'open-settings']);
 
 const action: fc.Arbitrary<Action> = fc.oneof(
@@ -33,7 +33,7 @@ function allowed(s: ScreenState, a: Action): boolean {
     case 'game-failed': return s.screen === 'loading-game';
     case 'open-possessed': return s.screen === 'title' || s.screen === 'game';
     case 'return-to-title': return s.screen === 'game';
-    case 'back': return s.screen === 'possessed-placeholder';
+    case 'back': return s.screen === 'possessed';
     case 'quit': return s.screen === 'title';
     case 'farewell-done': return s.screen === 'farewell';
     case 'toggle-tour': return s.screen === 'title';
@@ -79,7 +79,7 @@ describe('screen state machine', () => {
   });
 
   it('starts on boot, not busy, no notice, settings closed', () => {
-    expect(initialState()).toEqual({ screen: 'boot', settingsOpen: false, judgeTour: false, busy: false, notice: null });
+    expect(initialState()).toEqual({ screen: 'boot', settingsOpen: false, judgeTour: false, busy: false, possessedQuery: null, notice: null });
   });
 
   it('walks the documented flow', () => {
@@ -96,7 +96,7 @@ describe('screen state machine', () => {
     s = reduce(s, { type: 'quit' }); // quit is a title action
     expect(s.screen).toBe('game');
     expect(reduce(s, { type: 'return-to-title' })).toMatchObject({ screen: 'title', notice: null, settingsOpen: false });
-    expect(reduce(s, { type: 'open-possessed' }).screen).toBe('possessed-placeholder');
+    expect(reduce(s, { type: 'open-possessed' }).screen).toBe('possessed');
   });
 });
 

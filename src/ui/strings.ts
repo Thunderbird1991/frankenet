@@ -31,10 +31,6 @@ export const LOADING = Object.freeze({
 
 export const FAREWELL = 'The Doctor will wait.';
 
-export const POSSESSED_PLACEHOLDER = Object.freeze({
-  line: 'The Inspection Vault is not ready yet. Come back soon.',
-} as const);
-
 export const SETTINGS = Object.freeze({
   title: 'SETTINGS',
   subtitles: 'Subtitles',

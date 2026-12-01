@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { UI_CONFIG } from '../config';
 import { cursorCss } from '../assets';
 import { SETTINGS_KEYS } from '../settings';
-import { BADGE, BUTTONS, ERRORS, FAREWELL, POSSESSED_PLACEHOLDER, SETTINGS, SPEAKER, TITLE } from '../strings';
+import { BADGE, BUTTONS, ERRORS, FAREWELL, SETTINGS, SPEAKER, TITLE } from '../strings';
 import { applyTheme } from '../theme';
 
 const css = readFileSync(join(process.cwd(), 'src', 'ui', 'style.css'), 'utf8');
@@ -22,7 +22,7 @@ function allStrings(): string[] {
     if (typeof v === 'string') out.push(v);
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
-  [TITLE, BUTTONS, FAREWELL, POSSESSED_PLACEHOLDER, SETTINGS, BADGE, ERRORS, SPEAKER].forEach(walk);
+  [TITLE, BUTTONS, FAREWELL, SETTINGS, BADGE, ERRORS, SPEAKER].forEach(walk);
   return out;
 }
 

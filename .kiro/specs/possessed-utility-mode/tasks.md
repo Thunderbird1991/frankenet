@@ -1,3 +1,5 @@
+> **SUPERSEDED** by `.kiro/specs/possessed-mode/`. Kept for reference only.
+
 # Implementation Plan: Possessed Utility Mode ("Is your network possessed?")
 
 ## Overview

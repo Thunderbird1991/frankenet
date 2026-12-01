@@ -1,4 +1,5 @@
 import { FLOORS } from '../floors';
+import type { InspectPort } from '../possessed/deps';
 import { createFinale } from '../floors/finale';
 import type { FinaleDeps } from '../floors/finale/deps';
 import { createFinaleSession } from '../floors/finale/session';
@@ -24,14 +25,15 @@ import { buildFloor2Deps } from './floor2Deps';
 import { buildPrologueDeps } from './prologueDeps';
 import { AppFlow, type Ports } from './flow';
 import { EngineGameHost, type GameHost } from './gameHost';
-import { initialState, parseTourParam, type ScreenId, type ScreenState } from './screenState';
+import { initialState, parsePossessedParam, parseTourParam, type ScreenId, type ScreenState } from './screenState';
 import { SettingsStore } from './settings';
 import { LOADING } from './strings';
 import { applyTheme } from './theme';
 import { FarewellScreen } from './screens/farewellScreen';
 import { GameOverlay } from './screens/gameOverlay';
 import { LoadingScreen, type UiScreen } from './screens/loadingScreen';
-import { PlaceholderScreen } from './screens/placeholderScreen';
+import { buildInspectPort } from './possessedDeps';
+import { PossessedScreen } from './possessed/possessedScreen';
 import { SettingsPanel } from './screens/settingsPanel';
 import { TitleScreen } from './screens/titleScreen';
 import type { SubtitleBar } from './subtitleBar';
@@ -76,6 +78,7 @@ export class App {
   private prologueDepsCache: PrologueDeps | null = null;
   private floor1DepsCache: Floor1Deps | null = null;
   private floor2DepsCache: Floor2Deps | null = null;
+  private inspectPortCache: InspectPort | null = null;
 
   constructor(opts: AppOptions) {
     this.doc = opts.doc ?? document;
@@ -131,7 +134,13 @@ export class App {
       },
       wait: (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000)),
     };
-    this.flow = new AppFlow(ports, initialState({ judgeTour: parseTourParam(this.win.location.search) }));
+    this.flow = new AppFlow(
+      ports,
+      initialState({
+        judgeTour: parseTourParam(this.win.location.search),
+        possessedQuery: parsePossessedParam(this.win.location.search),
+      }),
+    );
     this.offs.push(this.flow.subscribe((s) => this.onState(s)));
   }
 
@@ -175,6 +184,12 @@ export class App {
     this.smear.dispose();
     for (const off of this.offs) off();
     this.offs.length = 0;
+  }
+
+  /** The Possessed Mode port over the data-layer adapters, built on first use. */
+  private inspectPort(): InspectPort {
+    this.inspectPortCache ??= buildInspectPort();
+    return this.inspectPortCache;
   }
 
   /** The Prologue ports, built on first use and shared by every mount of the Prologue. */
@@ -312,8 +327,16 @@ export class App {
         );
         this.monitor.start();
         break;
-      case 'possessed-placeholder':
-        screen = new PlaceholderScreen(() => void this.flow.back(), this.doc);
+      case 'possessed':
+        screen = new PossessedScreen(
+          {
+            inspect: this.inspectPort(),
+            onBack: () => void this.flow.back(),
+            initialQuery: state.possessedQuery,
+            location: this.win.location,
+          },
+          this.doc,
+        );
         break;
       case 'farewell':
         screen = new FarewellScreen(this.doc);

@@ -1,13 +1,13 @@
 import type { StorageLike } from '../engine/sensitivity';
 import { UI_CONFIG } from './config';
-import { parseTourParam } from './screenState';
+import { parsePossessedParam, parseTourParam } from './screenState';
 import { BOOT } from './strings';
 
 /** Pure boot-screen logic. No DOM global is read here, so it runs in node tests. */
 
-/** With `?tour=1` the boot screen is skipped entirely. */
+/** With `?tour=1` or `?possessed=<value>` the boot reveal and the Click to enter screen are skipped. */
 export function skipBootScreen(search: string): boolean {
-  return parseTourParam(search);
+  return parseTourParam(search) || parsePossessedParam(search) !== null;
 }
 
 /** True when the reveal already played on an earlier visit. Storage errors count as "not seen". */

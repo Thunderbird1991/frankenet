@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROMPTS, UI } from '../strings';
-import { BADGE, BUTTONS, ERRORS, FAREWELL, POSSESSED_PLACEHOLDER, SETTINGS, SPEAKER, TITLE } from '../../ui/strings';
+import { BADGE, BUTTONS, ERRORS, FAREWELL, SETTINGS, SPEAKER, TITLE } from '../../ui/strings';
 
 const ROOT = process.cwd();
 const DIRS = [join(ROOT, 'src', 'engine'), join(ROOT, 'src', 'floors'), join(ROOT, 'src', 'ui')];
@@ -147,7 +147,7 @@ describe('source rules', () => {
       if (typeof v === 'string') texts.push(v);
       else if (v && typeof v === 'object') Object.values(v).forEach(collect);
     };
-    [TITLE, BUTTONS, FAREWELL, POSSESSED_PLACEHOLDER, SETTINGS, BADGE, ERRORS, SPEAKER].forEach(collect);
+    [TITLE, BUTTONS, FAREWELL, SETTINGS, BADGE, ERRORS, SPEAKER].forEach(collect);
     // UI.webglRequired is defined in src/engine/strings.ts and only re-exported by ERRORS.
     // BADGE.unavailable is also the Finale phase id 'unavailable', which is code, not prose.
     const codeWords = new Set([...dataModes, 'unavailable']);

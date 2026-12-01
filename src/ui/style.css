@@ -588,3 +588,68 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 .fn-floor1-card-rows { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.8rem; margin: 0.4rem 0 0; }
 .fn-floor1-card-rows dt { font-weight: 700; }
 .fn-floor1-card-rows dd { margin: 0; word-break: break-word; }
+
+/* ---- Possessed screen (IS YOUR NETWORK POSSESSED?) ---- */
+/* Palette colours only: RPKI gold #d4af37, cursed red #ff2a2a, bone, amber, charcoal. */
+.fn-possessed { overflow: auto; }
+.fn-poss-panel {
+  position: relative; box-sizing: border-box; margin: 2.5vh auto; width: min(96vw, 64rem); max-height: 95vh; overflow: auto;
+  display: flex; flex-direction: column; gap: 0.8rem; padding: 1.2rem 1.4rem;
+  background: var(--fn-charcoal); color: var(--fn-bone);
+  border: 3px solid var(--fn-amber); border-radius: 16px 20px 14px 18px; text-align: left;
+}
+.fn-poss-panel .fn-panel-title { text-align: center; }
+.fn-poss-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; }
+.fn-poss-label-text { font-size: 1.1rem; font-weight: 700; }
+.fn-poss-input, .fn-poss-select {
+  flex: 1 1 16rem; min-width: 0; padding: 0.6rem 0.8rem; font: inherit; font-size: 1.15rem;
+  color: var(--fn-bone); background: var(--fn-charcoal); border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px;
+}
+.fn-poss-select { flex: 0 1 auto; }
+.fn-poss-input:focus-visible, .fn-poss-select:focus-visible, .fn-poss-tab:focus-visible, .fn-poss-pre:focus-visible {
+  outline: 3px solid var(--fn-amber); outline-offset: 2px;
+}
+.fn-poss-error { margin: 0; min-height: 0; color: #ff2a2a; font-weight: 700; }
+.fn-poss-error:empty { display: none; }
+.fn-poss-doctor { margin: 0; font-size: 1.25rem; line-height: 1.4; font-style: italic; color: var(--fn-amber); }
+.fn-poss-notice, .fn-poss-note, .fn-poss-status, .fn-poss-axis, .fn-poss-stats { margin: 0.2rem 0; font-size: 1rem; }
+.fn-poss-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; border-bottom: 2px solid var(--fn-amber); }
+.fn-poss-tab {
+  padding: 0.5rem 1rem; font: inherit; font-weight: 700; color: var(--fn-bone); background: var(--fn-charcoal);
+  border: 2px solid var(--fn-bone); border-bottom: 0; border-radius: 10px 12px 0 0; cursor: var(--fn-cursor, pointer);
+}
+.fn-poss-tab[aria-selected="true"] { color: var(--fn-charcoal); background: var(--fn-amber); border-color: var(--fn-amber); }
+.fn-poss-tabpanel[hidden] { display: none; }
+.fn-poss-body { min-height: 6rem; padding: 0.4rem 0; }
+.fn-poss-region { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.4rem 0; }
+.fn-poss-rows { list-style: none; margin: 0.4rem 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.fn-poss-row, .fn-poss-item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; padding: 0.5rem 0.7rem;
+  border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px;
+}
+.fn-poss-row[data-seal="sealed"] { border-color: #d4af37; }
+.fn-poss-row[data-seal="sealed"] .fn-poss-icon, .fn-poss-row[data-seal="sealed"] .fn-poss-label { color: #d4af37; }
+.fn-poss-row[data-seal="cursed"] { border-color: #ff2a2a; }
+.fn-poss-row[data-seal="cursed"] .fn-poss-icon, .fn-poss-row[data-seal="cursed"] .fn-poss-label, .fn-poss-cause { color: #ff2a2a; }
+.fn-poss-row[data-seal="unprotected"] { border-style: dashed; }
+.fn-poss-row[data-seal="unchecked"] { opacity: 0.8; border-style: dotted; }
+.fn-poss-icon { font-size: 1.3rem; }
+.fn-poss-label { font-weight: 700; }
+.fn-poss-prefix, .fn-poss-asn, .fn-poss-mono, .fn-poss-hops td, .fn-poss-pre { font-family: var(--fn-font-mono); }
+.fn-poss-coverage { margin: 0.2rem 0; font-size: 1.1rem; font-weight: 700; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+.fn-poss-badge { font-size: 0.8rem; }
+.fn-poss-stamp { font-weight: 400; letter-spacing: 0; word-break: break-all; }
+.fn-poss-svg { width: 100%; height: auto; max-height: 11rem; border: 2px solid var(--fn-bone); border-radius: 10px; }
+.fn-poss-line { stroke: var(--fn-amber); stroke-width: 2; }
+.fn-poss-dot { fill: var(--fn-amber); }
+.fn-poss-axis { display: flex; justify-content: space-between; font-size: 0.85rem; }
+.fn-poss-signal, .fn-poss-block { margin: 0.6rem 0; padding: 0.7rem 0.9rem; border: 2px solid var(--fn-bone); border-radius: 12px 16px 10px 14px; }
+.fn-poss-h, .fn-poss-h4 { margin: 0 0 0.4rem; font-size: 1.15rem; color: var(--fn-amber); }
+.fn-poss-hops { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.fn-poss-hops th, .fn-poss-hops td { padding: 0.25rem 0.5rem; text-align: left; border-bottom: 1px solid var(--fn-bone); }
+.fn-poss-pre {
+  margin: 0.4rem 0; padding: 0.7rem; overflow: auto; white-space: pre; font-size: 0.9rem;
+  background: #000; color: var(--fn-bone); border: 2px solid var(--fn-bone); border-radius: 8px; user-select: text;
+}
+.fn-poss-failure { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+@media (prefers-reduced-motion: reduce) { .fn-possessed * { animation: none !important; transition: none !important; } }

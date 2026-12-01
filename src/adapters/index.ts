@@ -11,6 +11,12 @@ export { getTraceroute, getBundledTraceroute, prefetchTraceroute, parseTracerout
 export type { ProbeInfo, ProbeTrace, TraceHop, TracerouteMeasurement, TracerouteQuery } from './globalping';
 export { lookupAsnForIp, mapWithConcurrency } from './ripestatNetworkInfo';
 export type { NetworkInfo } from './ripestatNetworkInfo';
+export { getDomainAddresses, parseDohAddresses } from './dohResolve';
+export type { DohAddresses } from './dohResolve';
+export { getAnnouncedPrefixes, parseAnnouncedPrefixes } from './ripestatAnnouncedPrefixes';
+export type { AnnouncedPrefixes } from './ripestatAnnouncedPrefixes';
+export { getRir, parseRir } from './ripestatRir';
+export type { RirLookup } from './ripestatRir';
 export { isIsoUtc } from './cache/snapshot';
 export type { InvalidCause, RoaRecord, RpkiGameLabel, RpkiState, RpkiValidation } from './ripestatRpki';
 
