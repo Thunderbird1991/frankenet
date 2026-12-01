@@ -4,6 +4,7 @@ import {
   formatCidr,
   getAnnouncedPrefixes,
   getDomainAddresses,
+  getPrefixOrigins,
   getRir,
   getRpkiValidation,
   getSignals,
@@ -37,6 +38,7 @@ export function buildInspectPort(): InspectPort {
       if (address === null) return invalid('not an address or prefix');
       return lookupAsnForIp(address, { ...USER, signal });
     },
+    prefixOrigins: (prefix, signal) => getPrefixOrigins(prefix, { ...USER, signal }),
     announcedPrefixes: (asn, signal) => getAnnouncedPrefixes(asn, { ...USER, signal }),
     validate: (pair, signal) => getRpkiValidation({ asn: pair.asn, prefix: pair.prefix }, { ...USER, signal }),
     registry: (prefix, signal) => getRir(prefix, { ...USER, signal }),

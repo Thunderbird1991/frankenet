@@ -8,6 +8,7 @@ Language: TypeScript (`vitest` and `fast-check`, `node` environment). The plan b
 
 - **Stop and report if a test fails twice.** If the same test fails after a second fix attempt, stop, do not try a third fix, and report the test name, the failing example and what was tried.
 - **No commits.** Do not run `git commit`, `git push` or `git reset`. Leave all changes in the working tree.
+- Routing correction (2026-12-01): only an ASN input expands into announced prefixes. See tasks 9.1 to 9.5.
 - Verify-first: no adapter code is written until task 1 is complete. If no DoH resolver with a CORS header that permits browser calls is found, stop and ask the maintainer (requirement 3.3). Do not route through an unreviewed proxy.
 - Test rows and registry answers built by hand carry "constructed" in the test name and are never shown as telemetry. No `Math.random()` for telemetry values.
 - Code in `src/possessed/` and `src/ui/possessed/` contains no `fetch(`, no `new WebSocket(`, no `Math.random()` and no `any`.
@@ -167,6 +168,22 @@ Language: TypeScript (`vitest` and `fast-check`, `node` environment). The plan b
 - [ ] 8. Final checkpoint - Ensure all tests pass
   - Run the four required tests and the full `vitest --run`. Check that `src/possessed/` and `src/ui/possessed/` contain no `fetch(`, `new WebSocket(`, `Math.random()` or `any`. Do not commit. If any test fails twice, stop and report.
   - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 9. Routing correction: only an ASN expands into announced prefixes (2026-12-01)
+  - [x] 9.1 Verify the origin endpoint on real answers
+    - Compared RIPEstat `prefix-overview`, `looking-glass`, `network-info` for 93.175.147.0/24; chose `prefix-overview`. Recorded in `docs/AGENT_CATCHES.md`.
+    - _Requirements: 3.13_
+  - [x] 9.2 Add `src/adapters/ripestatPrefixOrigins.ts`, its real fixtures and test
+    - Fixtures `ripestat-prefix-overview-beacon` and `-less-specific` are captured by `scripts/capture-fixtures.mjs`, not hand written. Test: `src/adapters/__tests__/ripestatPrefixOrigins.test.ts`.
+    - _Requirements: 3.13, 10.4_
+  - [x] 9.3 Correct `route.ts`, the `InspectPort` (new `prefixOrigins`) and the controller
+    - Paths `prefix-validate`, `ip-covering`, `domain-resolve`: validate pairs of (origin ASN, prefix) and never call `announcedPrefixes`. `asn-direct` keeps the capped Announced_Set and "showing 20 of N". Unchecked rows keep the adapter error text and render as "check failed: ...".
+    - _Requirements: 3.1, 3.5, 3.6, 3.8, 3.9, 3.11, 3.12, 3.13, 6.4_
+  - [x] 9.4 Required test: the beacon case with constructed ports
+    - `src/possessed/__tests__/controller.routing.test.ts` (ports labelled "constructed") and `route.test.ts`: 93.175.147.0/24 routes to `prefix-validate`, calls `prefixOrigins` once, never `announcedPrefixes`; an ASN calls it; a bare IP and a domain use the covering-prefix path.
+    - _Requirements: 3.5, 3.13, 12.1_
+  - [x] 9.5 Update requirements and design
+    - Done in this change.
 
 ## Notes
 

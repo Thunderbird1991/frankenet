@@ -17,7 +17,7 @@ function rowItem(doc: Document, r: SealRow): HTMLElement {
     li.append(
       el(doc, 'span', 'fn-poss-prefix', r.pair.prefix),
       el(doc, 'span', 'fn-poss-asn', asn),
-      el(doc, 'span', 'fn-poss-unchecked', `unchecked: ${r.reason ?? MESSAGES.noData}`),
+      el(doc, 'span', 'fn-poss-unchecked', `check failed: ${r.reason ?? MESSAGES.noData}`),
     );
     return li;
   }
@@ -70,7 +70,7 @@ export function renderAltar(root: HTMLElement, v: AltarView, ctx: StationContext
         el(doc, 'span', 'fn-poss-stamp', ' (weakest badge and oldest capture of the shown rows)'),
       );
     } else if (v.status !== 'loading') {
-      cov.textContent = MESSAGES.noData;
+      cov.textContent = `${MESSAGES.noData}: 0 checked prefixes.`;
     }
     if (sum.unchecked > 0) cov.append(el(doc, 'span', 'fn-poss-unchecked', ` ${sum.unchecked} unchecked`));
     root.append(cov);

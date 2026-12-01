@@ -10,6 +10,7 @@ import type {
   AnnouncedSet,
   ChartView,
   LanternView,
+  OriginPair,
   PossessedDeps,
   PossessedView,
   RegistryAnswer,
@@ -40,7 +41,11 @@ interface Session {
   readonly plan: RoutePlan;
   readonly master: AbortController;
   readonly stations: Partial<Record<Station, AbortController>>;
+  /** The lowest origin ASN. The IODA chart is drawn for it. */
   origin: number | null;
+  /** Prefix and ASN pairs to validate for a prefix, bare IP or domain input. Empty for an ASN input. */
+  pairs: readonly OriginPair[];
+  /** ASN input only. */
   announced: AnnouncedSet | null;
   announcedFailed: boolean;
   /** The several-origins notice, kept so a retry does not repeat the other notices. */
@@ -129,7 +134,7 @@ export class PossessedController {
     const s = this.session;
     this.set({ lantern: { ...this.current.lantern, region: this.region } });
     if (s === null) return;
-    if (!this.lanternIsDirect(s) && s.announced === null && !s.announcedFailed) return; // waits for the Announced_Set
+    if (!this.lanternIsIndependent(s) && s.announced === null && !s.announcedFailed) return; // waits for the Announced_Set
     void this.safe(() => this.runLantern(s));
   }
 
@@ -166,6 +171,7 @@ export class PossessedController {
       master: new AbortController(),
       stations: {},
       origin: null,
+      pairs: [],
       announced: null,
       announcedFailed: false,
       originNotice: null,
@@ -181,12 +187,18 @@ export class PossessedController {
       lantern: { ...emptyView(text, this.region).lantern, status: 'loading' },
     };
     this.render();
-    if (this.lanternIsDirect(s)) void this.safe(() => this.runLantern(s));
+    if (this.lanternIsIndependent(s)) void this.safe(() => this.runLantern(s));
     void this.safe(() => this.resolveAndRun(s));
   }
 
+  /** The traceroute target is the domain or the bare IP itself. */
   private lanternIsDirect(s: Session): boolean {
     return s.plan.path === 'domain-resolve' || s.plan.bareIp;
+  }
+
+  /** The traceroute does not wait for an origin or an Announced_Set: direct, or derived from the typed prefix. */
+  private lanternIsIndependent(s: Session): boolean {
+    return this.lanternIsDirect(s) || s.plan.path === 'prefix-validate';
   }
 
   private async safe(fn: () => Promise<void>): Promise<void> {
@@ -236,44 +248,71 @@ export class PossessedController {
 
   private async findOrigins(
     s: Session,
-  ): Promise<{ asns: number[]; failed: string | null; covering?: { prefix: string; stamp: Stamp } }> {
+  ): Promise<{
+    asns: number[];
+    pairs: OriginPair[];
+    failed: string | null;
+    covering?: { prefix: string; stamp: Stamp };
+  }> {
     const { plan } = s;
     const port = this.deps.inspect;
     const signal = s.master.signal;
-    if (plan.target.kind === 'asn') return { asns: [plan.target.asn.asn], failed: null };
+    const none = (failed: string | null): { asns: number[]; pairs: OriginPair[]; failed: string | null } => ({
+      asns: [],
+      pairs: [],
+      failed,
+    });
+    // An ASN is the only input that lists announced prefixes. Its pairs come from the Announced_Set in runAltar.
+    if (plan.target.kind === 'asn') return { asns: [plan.target.asn.asn], pairs: [], failed: null };
 
-    if (plan.path === 'prefix-origin') {
-      const r = await this.call(() => port.originOf(plan.bareIp ? plan.display : plan.canonical, signal));
-      if (!this.live(s)) return { asns: [], failed: null };
-      if (!r.ok) return { asns: [], failed: r.error.message };
-      const asns = [...r.telemetry.value.asns];
-      // The origin came from a covering announced prefix (RIPEstat network-info `prefix`) that differs from the typed value.
+    if (plan.path === 'prefix-validate' || plan.path === 'ip-covering') {
+      // A typed prefix: every origin ASN RIPEstat prefix-overview lists. A bare IP: the origin(s) of its covering prefix.
+      const r = await this.call(() =>
+        plan.path === 'prefix-validate' ? port.prefixOrigins(plan.canonical, signal) : port.originOf(plan.display, signal),
+      );
+      if (!this.live(s)) return none(null);
+      if (!r.ok) return none(r.error.message);
+      const asns = [...new Set(r.telemetry.value.asns)].sort((a, b) => a - b);
       const coveringRaw = r.telemetry.value.prefix;
       const covering = coveringRaw === null ? null : parseCidr(coveringRaw);
-      if (asns.length > 0 && covering !== null && covering.ok && covering.value.canonical !== plan.canonical) {
-        return { asns, failed: null, covering: { prefix: covering.value.canonical, stamp: stampOf(r.telemetry) } };
+      const coveringPrefix = covering !== null && covering.ok ? covering.value.canonical : null;
+      if (asns.length === 0) return none(null);
+      // A typed prefix is validated as typed. A bare IP is validated as its covering announced prefix.
+      const prefix = plan.path === 'prefix-validate' ? plan.canonical : coveringPrefix;
+      if (prefix === null) return none('no covering prefix was reported for this address');
+      const pairs = asns.map((asn) => ({ asn, prefix }));
+      // The origin came from a covering announced prefix that differs from the typed value.
+      if (coveringPrefix !== null && coveringPrefix !== plan.canonical) {
+        return { asns, pairs, failed: null, covering: { prefix: coveringPrefix, stamp: stampOf(r.telemetry) } };
       }
-      return { asns, failed: null };
+      return { asns, pairs, failed: null };
     }
 
     const resolved = await this.call(() => port.resolveDomain(plan.canonical, signal));
-    if (!this.live(s)) return { asns: [], failed: null };
-    if (!resolved.ok) return { asns: [], failed: resolved.error.message };
+    if (!this.live(s)) return none(null);
+    if (!resolved.ok) return none(resolved.error.message);
     const addresses = resolved.telemetry.value.addresses.filter((a) => isGloballyRoutable(a));
     this.set({ addresses: { list: addresses, stamp: stampOf(resolved.telemetry) } });
     const found = await mapWithConcurrency(addresses, POSSESSED_CONFIG.announced.validateConcurrency, (a) =>
       this.call(() => port.originOf(a, signal)),
     );
-    if (!this.live(s)) return { asns: [], failed: null };
+    if (!this.live(s)) return none(null);
+    // Each resolved IP follows the bare-IP rule: its covering announced prefix with its origin(s). No ASN expansion.
     const asns = new Set<number>();
+    const pairs = new Map<string, OriginPair>();
     let anyOk = false;
     for (const f of found) {
       if (!f.ok) continue;
       anyOk = true;
-      for (const n of f.telemetry.value.asns) asns.add(n);
+      const covering = f.telemetry.value.prefix === null ? null : parseCidr(f.telemetry.value.prefix);
+      for (const n of f.telemetry.value.asns) {
+        asns.add(n);
+        if (covering !== null && covering.ok) pairs.set(`${n}|${covering.value.canonical}`, { asn: n, prefix: covering.value.canonical });
+      }
     }
-    if (addresses.length > 0 && !anyOk) return { asns: [], failed: 'origin lookup failed for every address' };
-    return { asns: [...asns].sort((a, b) => a - b), failed: null };
+    if (addresses.length > 0 && !anyOk) return none('origin lookup failed for every address');
+    const ordered = [...pairs.values()].sort((a, b) => a.asn - b.asn || a.prefix.localeCompare(b.prefix));
+    return { asns: [...asns].sort((a, b) => a - b), pairs: ordered, failed: null };
   }
 
   private async resolveAndRun(s: Session): Promise<void> {
@@ -281,7 +320,7 @@ export class PossessedController {
       altar: { status: 'loading', rows: [], summary: null, message: null },
       chart: { status: 'loading', bgp: null, ping: null, message: null },
     });
-    const { asns, failed, covering } = await this.findOrigins(s);
+    const { asns, pairs, failed, covering } = await this.findOrigins(s);
     if (!this.live(s)) return;
 
     if (asns.length === 0) {
@@ -296,7 +335,7 @@ export class PossessedController {
           ping: null,
           message: failed !== null ? message : MESSAGES.noData,
         },
-        lantern: this.lanternIsDirect(s)
+        lantern: this.lanternIsIndependent(s)
           ? this.current.lantern
           : { ...this.current.lantern, status: 'ready', message: MESSAGES.noPrefixToTrace },
         scroll: { status: 'ready', content: null, message: MESSAGES.nothingToExorcise },
@@ -306,7 +345,9 @@ export class PossessedController {
 
     const origin = asns[0] as number;
     s.origin = origin;
-    s.originNotice = asns.length > 1 ? `${joinAsns(asns)}. Inspecting AS${origin}.` : null;
+    s.pairs = pairs;
+    s.originNotice =
+      asns.length > 1 ? `${joinAsns(asns)}. Each origin is validated. The IODA chart shows AS${origin}.` : null;
     this.set({
       notice: s.originNotice,
       coveringOrigin: covering === undefined ? null : { asn: `AS${origin}`, prefix: covering.prefix, stamp: covering.stamp },
@@ -326,26 +367,38 @@ export class PossessedController {
     s.announcedFailed = false;
     this.set({ altar: { status: 'loading', rows: [], summary: null, message: null }, doctor: null });
 
-    const set = await this.call(() => port.announcedPrefixes(origin, signal));
-    if (!this.live(s, signal)) return;
-    if (!set.ok) {
-      s.announcedFailed = true;
-      this.set({ altar: { status: 'failed', rows: [], summary: null, message: `${MESSAGES.stationFailed} ${set.error.message}` } });
-      if (!this.lanternIsDirect(s)) void this.safe(() => this.runLantern(s));
-      return;
+    // Only an ASN input lists the ASN's announced prefixes (capped). Every other input validates the pairs
+    // found by findOrigins and never calls announcedPrefixes.
+    let pairsToCheck: readonly OriginPair[];
+    if (s.plan.path === 'asn-direct') {
+      const set = await this.call(() => port.announcedPrefixes(origin, signal));
+      if (!this.live(s, signal)) return;
+      if (!set.ok) {
+        s.announcedFailed = true;
+        this.set({ altar: { status: 'failed', rows: [], summary: null, message: `${MESSAGES.stationFailed} ${set.error.message}` } });
+        void this.safe(() => this.runLantern(s));
+        return;
+      }
+      const cap = POSSESSED_CONFIG.announced.cap;
+      const capped = capAnnounced(set.telemetry.value.prefixes, cap);
+      const total = Math.max(set.telemetry.value.totalAnnounced, capped.totalAnnounced);
+      s.announced = { prefixes: capped.prefixes, totalAnnounced: total };
+      const notices: string[] = [];
+      if (s.originNotice !== null) notices.push(s.originNotice);
+      if (total > cap) notices.push(showingNotice(cap, total));
+      if (total === 0) notices.push(MESSAGES.nothingAnnounced);
+      this.set({ notice: notices.length > 0 ? notices.join(' ') : null });
+      void this.safe(() => this.runLantern(s));
+      pairsToCheck = capped.prefixes.map((prefix) => ({ asn: origin, prefix }));
+    } else {
+      pairsToCheck = s.pairs;
+      const notices: string[] = [];
+      if (s.originNotice !== null) notices.push(s.originNotice);
+      if (pairsToCheck.length === 0) notices.push(MESSAGES.nothingAnnounced);
+      this.set({ notice: notices.length > 0 ? notices.join(' ') : null });
     }
-    const cap = POSSESSED_CONFIG.announced.cap;
-    const capped = capAnnounced(set.telemetry.value.prefixes, cap);
-    const total = Math.max(set.telemetry.value.totalAnnounced, capped.totalAnnounced);
-    s.announced = { prefixes: capped.prefixes, totalAnnounced: total };
-    const notices: string[] = [];
-    if (s.originNotice !== null) notices.push(s.originNotice);
-    if (total > cap) notices.push(showingNotice(cap, total));
-    if (total === 0) notices.push(MESSAGES.nothingAnnounced);
-    this.set({ notice: notices.length > 0 ? notices.join(' ') : null });
-    if (!this.lanternIsDirect(s)) void this.safe(() => this.runLantern(s));
 
-    if (capped.prefixes.length === 0) {
+    if (pairsToCheck.length === 0) {
       s.rows = [];
       this.set({
         altar: { status: 'ready', rows: [], summary: summarize([]), message: null },
@@ -354,14 +407,13 @@ export class PossessedController {
       return;
     }
 
-    const results: (SealRow | undefined)[] = new Array<SealRow | undefined>(capped.prefixes.length).fill(undefined);
+    const results: (SealRow | undefined)[] = new Array<SealRow | undefined>(pairsToCheck.length).fill(undefined);
     const publish = (status: AltarView['status']): void => {
       const rows = results.filter((r): r is SealRow => r !== undefined);
       this.set({ altar: { status, rows, summary: summarize(rows), message: null } });
     };
-    await mapWithConcurrency(capped.prefixes, POSSESSED_CONFIG.announced.validateConcurrency, async (prefix, i) => {
+    await mapWithConcurrency(pairsToCheck, POSSESSED_CONFIG.announced.validateConcurrency, async (pair, i) => {
       if (!this.live(s, signal)) return;
-      const pair = { asn: origin, prefix };
       const r = await this.call(() => port.validate(pair, signal));
       if (!this.live(s, signal)) return;
       results[i] = r.ok ? checkedRow(pair, r.telemetry.value, stampOf(r.telemetry)) : uncheckedRow(pair, r.error);
@@ -467,15 +519,21 @@ export class PossessedController {
       address = s.plan.bareIp ? s.plan.display : s.plan.canonical;
       label = `traceroute to ${address}`;
     } else {
-      if (s.announced === null) {
-        if (!s.announcedFailed) {
-          this.set({ lantern: base });
-          return; // waits for the Announced_Set
+      let prefixes: readonly string[];
+      if (s.plan.path === 'prefix-validate') {
+        prefixes = [s.plan.canonical]; // the typed prefix itself, no Announced_Set
+      } else {
+        if (s.announced === null) {
+          if (!s.announcedFailed) {
+            this.set({ lantern: base });
+            return; // waits for the Announced_Set (ASN input)
+          }
+          this.set({ lantern: { ...base, status: 'ready', message: MESSAGES.noPrefixToTrace } });
+          return;
         }
-        this.set({ lantern: { ...base, status: 'ready', message: MESSAGES.noPrefixToTrace } });
-        return;
+        prefixes = s.announced.prefixes;
       }
-      const pick = pickLanternPrefix(s.announced.prefixes);
+      const pick = pickLanternPrefix(prefixes);
       if (pick.kind === 'no-announced-prefixes') {
         this.set({ lantern: { ...base, status: 'ready', message: MESSAGES.noPrefixToTrace } });
         return;

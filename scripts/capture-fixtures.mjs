@@ -39,6 +39,16 @@ const HTTP_CAPTURES = [
     name: 'ripestat-network-info-154-54-164-233',
     url: 'https://stat.ripe.net/data/network-info/data.json?resource=154.54.164.233&sourceapp=frankenet',
   },
+  // Possessed Mode origin lookup for a typed prefix: the RIPE NCC RPKI test beacon (exact prefix) and a
+  // longer prefix inside it (not announced as such, so RIPEstat aligns to the covering /24).
+  {
+    name: 'ripestat-prefix-overview-beacon',
+    url: 'https://stat.ripe.net/data/prefix-overview/data.json?resource=93.175.147.0%2F24&sourceapp=frankenet',
+  },
+  {
+    name: 'ripestat-prefix-overview-less-specific',
+    url: 'https://stat.ripe.net/data/prefix-overview/data.json?resource=93.175.147.0%2F25&sourceapp=frankenet',
+  },
 ];
 
 // IODA v2. Times are epoch seconds (relative values such as "-7d" are NOT parsed: the API echoes from: 0).

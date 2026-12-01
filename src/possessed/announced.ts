@@ -47,7 +47,9 @@ const REASONS: Readonly<Record<AdapterError['kind'], string>> = {
   unavailable: 'no data is available',
 };
 
-/** An Unchecked_Row with a short reason. */
+/** An Unchecked_Row. The reason is the short phrase for the error kind plus the adapter's own error text. */
 export function uncheckedRow(pair: OriginPair, error: AdapterError): SealRow {
-  return { pair, status: 'unchecked', reason: REASONS[error.kind] };
+  const text = typeof error.message === 'string' ? error.message.trim() : '';
+  const base = REASONS[error.kind];
+  return { pair, status: 'unchecked', reason: text === '' ? base : `${base} (${text})` };
 }

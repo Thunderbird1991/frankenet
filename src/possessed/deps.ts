@@ -45,10 +45,20 @@ export interface SignalWindow {
 
 export interface InspectPort {
   resolveDomain(domain: string, signal: AbortSignal): Promise<TelemetryResult<{ addresses: readonly string[] }>>;
+  /** Origin ASN(s) of the announced prefix covering a bare IP (RIPEstat network-info), and that covering prefix. */
   originOf(
     prefixOrIp: string,
     signal: AbortSignal,
   ): Promise<TelemetryResult<{ asns: readonly number[]; prefix: string | null }>>;
+  /**
+   * Every origin ASN that announces a typed prefix (RIPEstat prefix-overview), and the announced prefix the answer
+   * is about in `prefix` (the typed prefix itself, or its covering announced prefix when it is not announced as such).
+   */
+  prefixOrigins(
+    prefix: string,
+    signal: AbortSignal,
+  ): Promise<TelemetryResult<{ asns: readonly number[]; prefix: string | null }>>;
+  /** Only the ASN input calls this. A prefix, bare IP or domain never expands into an ASN's prefix list. */
   announcedPrefixes(asn: number, signal: AbortSignal): Promise<TelemetryResult<AnnouncedSet>>;
   validate(pair: OriginPair, signal: AbortSignal): Promise<TelemetryResult<RpkiValidation>>;
   registry(prefix: string, signal: AbortSignal): Promise<TelemetryResult<{ rir: string | null }>>;

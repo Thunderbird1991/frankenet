@@ -172,3 +172,16 @@ All with `node -e "fetch(...)"` and an `Origin: https://frankenet.netlify.app` h
 - `data`: `{ resource:"1.1.1.0/24", latest, query_starttime, query_endtime, lod:1, rirs:[{ rir:"APNIC", first_time, last_time }] }`.
 - Real `rir` strings seen: `APNIC` (1.1.1.0/24), `RIPE NCC` (193.0.0.0/21), `ARIN` (8.8.8.0/24), `LACNIC` (200.160.0.0/20), `AFRINIC` (41.0.0.0/22). These are the five names `rirPortals.ts` matches. Note `RIPE NCC` has a space.
 - `data.resource` echoes the prefix as sent.
+
+## 2026-12-01: Possessed Mode bug, a typed prefix expanded into its origin ASN's other prefixes (93.175.147.0/24)
+
+**Bug.** Input `93.175.147.0/24` (RIPE NCC RPKI test beacon) showed "showing 20 of 82" and 18 Sealed rows from AS12654's other prefixes. The typed prefix was never validated. Root cause: `controller.ts` ran `announcedPrefixes(origin)` for every input kind, so a prefix, bare IP or domain became "the origin ASN's first 20 prefixes". The old origin lookup was `network-info` for the prefix's network address.
+
+**Endpoint check** (web fetch tool, 2026-12-01 about 14:25 UTC, nothing hand written):
+- `prefix-overview?resource=93.175.147.0/24`: `data.asns:[{asn:12654, holder:"RIPE-NCC-RIS-AS ..."}]`, `announced:true`, `is_less_specific:false`, `resource:"93.175.147.0/24"`. 134 ms. Small (778 bytes). Lists every origin ASN seen for that exact prefix.
+- `prefix-overview?resource=93.175.147.0/25` (not announced as such): `is_less_specific:true`, `resource:"93.175.147.0/24"`, same ASN, plus a warning message that the result was aligned to the first-level less-specific. So `data.resource` is the covering prefix.
+- `looking-glass?resource=93.175.147.0/24`: 19 KB, 30 RIS peers across 15 RRCs, every `asn_origin` 12654. It also shows all origins, but the origin set has to be aggregated from per-peer rows and the payload is large.
+- `network-info?resource=93.175.147.0`: `asns:["12654"]`, `prefix:"93.175.147.0/24"`. Fine for a bare IP, but it describes the covering prefix of an address and is not asked about the typed prefix itself.
+- `rpki-validation?resource=AS12654&prefix=93.175.147.0/24`: `status:"invalid_asn"`, `validating_roas:[{origin:"196615", prefix:"93.175.147.0/24", validity:"invalid_asn", max_length:24}]`, validator routinator.
+
+**Choice: `prefix-overview`** for a typed prefix (small, lists all origins, aligns a non-announced prefix to its covering prefix). `network-info` stays for a bare IP. `looking-glass` stays in the Finale capture script only. Not verified: `prefix-overview` for a true multi-origin prefix (MOAS) was not seen live, so the several-origins case is covered by a mutated-fixture test only. Two other prefix-overview requests (1.1.1.0/25, 1.1.0.0/16) timed out at 30 s with the fetch tool and were not retried.

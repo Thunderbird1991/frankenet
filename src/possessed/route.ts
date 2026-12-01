@@ -3,7 +3,14 @@
 import { classifyTarget, isGloballyRoutable } from '../adapters';
 import type { Target } from '../adapters';
 
-export type RoutePath = 'asn-direct' | 'prefix-origin' | 'domain-resolve';
+/**
+ * - `asn-direct`: the only path that lists an ASN's announced prefixes (capped).
+ * - `prefix-validate`: a typed prefix. Validate exactly that prefix, once per origin ASN that announces it.
+ *   Origins come from `prefixOrigins`. No announced-prefixes call.
+ * - `ip-covering`: a bare IP. Validate its covering announced prefix (network-info) with its origin(s).
+ * - `domain-resolve`: DoH, then every resolved IP follows the `ip-covering` rule.
+ */
+export type RoutePath = 'asn-direct' | 'prefix-validate' | 'ip-covering' | 'domain-resolve';
 
 export interface RoutePlan {
   readonly path: RoutePath;
@@ -27,6 +34,11 @@ function addressOf(canonical: string): string {
   return i === -1 ? canonical : canonical.slice(0, i);
 }
 
+/** True only for the path that expands an ASN into its announced prefixes. */
+export function expandsAnnouncedPrefixes(plan: RoutePlan): boolean {
+  return plan.path === 'asn-direct';
+}
+
 /** Pure. Picks the path from a Target. A non-routable prefix or address selects no path. */
 export function buildRoute(target: Target): RouteDecision {
   switch (target.kind) {
@@ -43,7 +55,13 @@ export function buildRoute(target: Target): RouteDecision {
       const bareIp = target.cidr.implicitHost;
       return {
         kind: 'plan',
-        plan: { path: 'prefix-origin', target, display: bareIp ? address : canonical, canonical, bareIp },
+        plan: {
+          path: bareIp ? 'ip-covering' : 'prefix-validate',
+          target,
+          display: bareIp ? address : canonical,
+          canonical,
+          bareIp,
+        },
       };
     }
     case 'domain':

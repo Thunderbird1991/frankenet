@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { parseCidr } from '../../adapters';
-import { routeInput } from '../route';
+import { expandsAnnouncedPrefixes, routeInput } from '../route';
 
 function planOf(input: string) {
   const d = routeInput(input);
@@ -28,25 +28,33 @@ describe('Property 1: classification and routing', () => {
     );
   });
 
-  it('an IPv4 prefix selects prefix-origin with the canonical prefix', () => {
+  it('an IPv4 prefix selects prefix-validate with the canonical prefix', () => {
     const plan = planOf('1.1.1.0/24');
-    expect(plan.path).toBe('prefix-origin');
+    expect(plan.path).toBe('prefix-validate');
     expect(plan.canonical).toBe('1.1.1.0/24');
     expect(plan.bareIp).toBe(false);
   });
 
-  it('an IPv6 prefix selects prefix-origin and shows the canonical form', () => {
+  it('an IPv6 prefix selects prefix-validate and shows the canonical form', () => {
     const plan = planOf('2606:4700:0000:0000:0000:0000:0000:0000/32');
-    expect(plan.path).toBe('prefix-origin');
+    expect(plan.path).toBe('prefix-validate');
     expect(plan.display).toBe('2606:4700::/32');
   });
 
-  it('a bare IP selects prefix-origin and is shown without a length', () => {
+  it('a bare IP selects ip-covering and is shown without a length', () => {
     const plan = planOf('1.1.1.1');
-    expect(plan.path).toBe('prefix-origin');
+    expect(plan.path).toBe('ip-covering');
     expect(plan.bareIp).toBe(true);
     expect(plan.display).toBe('1.1.1.1');
     expect(plan.canonical).toBe('1.1.1.1/32');
+  });
+
+  it('only an ASN expands into announced prefixes; the RIPE beacon prefix, a bare IP and a domain do not', () => {
+    expect(expandsAnnouncedPrefixes(planOf('AS13335'))).toBe(true);
+    expect(expandsAnnouncedPrefixes(planOf('93.175.147.0/24'))).toBe(false);
+    expect(planOf('93.175.147.0/24').path).toBe('prefix-validate');
+    expect(expandsAnnouncedPrefixes(planOf('1.1.1.1'))).toBe(false);
+    expect(expandsAnnouncedPrefixes(planOf('example.com'))).toBe(false);
   });
 
   it('a domain selects domain-resolve with the normalized domain', () => {
@@ -66,7 +74,7 @@ describe('Property 1: classification and routing', () => {
     },
   );
 
-  it('any public IPv4 prefix selects prefix-origin and displays its canonical form', () => {
+  it('any public IPv4 prefix selects prefix-validate and displays its canonical form', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 11, max: 99 }),
@@ -79,21 +87,21 @@ describe('Property 1: classification and routing', () => {
           const parsed = parseCidr(input);
           if (!parsed.ok) return false;
           const plan = planOf(input);
-          return plan.path === 'prefix-origin' && plan.display === parsed.value.canonical;
+          return plan.path === 'prefix-validate' && plan.display === parsed.value.canonical;
         },
       ),
       { numRuns: 100 },
     );
   });
 
-  it('any public IPv6 prefix selects prefix-origin and displays its canonical form', () => {
+  it('any public IPv6 prefix selects prefix-validate and displays its canonical form', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 0xffff }), fc.integer({ min: 0, max: 0xffff }), fc.integer({ min: 16, max: 64 }), (x, y, len) => {
         const input = `2606:${x.toString(16).toUpperCase()}:${y.toString(16)}::/${len}`;
         const parsed = parseCidr(input);
         if (!parsed.ok) return false;
         const plan = planOf(input);
-        return plan.path === 'prefix-origin' && plan.display === parsed.value.canonical;
+        return plan.path === 'prefix-validate' && plan.display === parsed.value.canonical;
       }),
       { numRuns: 100 },
     );

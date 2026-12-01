@@ -59,6 +59,7 @@ Files (new unless noted):
 | `src/ui/possessedDeps.ts` | Wires the real `InspectPort` to the adapters. |
 | `src/adapters/dohResolve.ts` | New adapter: DoH JSON resolve, A and AAAA. |
 | `src/adapters/ripestatAnnouncedPrefixes.ts`, `ripestatRir.ts` | New adapters, verified against real responses first (requirement 3.4). |
+| `src/adapters/ripestatPrefixOrigins.ts` | Added 2026-12-01: RIPEstat `prefix-overview`, every origin ASN of a typed prefix (requirement 3.13). Fixtures `ripestat-prefix-overview-*.json` are real captures. |
 
 Changed: `src/ui/screenState.ts` (screen id `possessed`, `possessedQuery`), `src/ui/flow.ts`, `src/ui/app.ts`, `src/ui/bootPlan.ts` (`skipBootScreen` also for `?possessed=`), `src/adapters/index.ts` (new exports). Already removed: `src/ui/screens/placeholderScreen.ts`, its text constant `POSSESSED_PLACEHOLDER` and its references in tests.
 
@@ -92,12 +93,19 @@ export const POSSESSED_CONFIG = {
 
 ```ts
 // route.ts
-export type RoutePath = 'asn-direct' | 'prefix-origin' | 'domain-resolve';
+// Corrected 2026-12-01: only 'asn-direct' expands into announced prefixes.
+export type RoutePath = 'asn-direct' | 'prefix-validate' | 'ip-covering' | 'domain-resolve';
 
 export interface RoutePlan {
   readonly path: RoutePath;
   readonly target: Target; // from classifyTarget
+  readonly display: string;
+  readonly canonical: string;
+  readonly bareIp: boolean;
 }
+
+/** True only for 'asn-direct'. Tested with the RIPE beacon prefix 93.175.147.0/24. */
+export function expandsAnnouncedPrefixes(plan: RoutePlan): boolean;
 
 /** Pure: only picks the path. All network calls happen in the controller through InspectPort. */
 export function buildRoute(target: Target): RoutePlan;
@@ -159,7 +167,8 @@ export interface SealRow {
 
 export interface InspectPort {
   resolveDomain(domain: string, signal: AbortSignal): Promise<TelemetryResult<{ addresses: readonly string[] }>>;
-  originOf(prefixOrIp: string, signal: AbortSignal): Promise<TelemetryResult<{ asns: readonly number[]; prefix: string | null }>>;
+  originOf(prefixOrIp: string, signal: AbortSignal): Promise<TelemetryResult<{ asns: readonly number[]; prefix: string | null }>>; // bare IP: network-info
+  prefixOrigins(prefix: string, signal: AbortSignal): Promise<TelemetryResult<{ asns: readonly number[]; prefix: string | null }>>; // typed prefix: prefix-overview
   announcedPrefixes(asn: number, signal: AbortSignal): Promise<TelemetryResult<AnnouncedSet>>;
   validate(pair: OriginPair, signal: AbortSignal): Promise<TelemetryResult<RpkiValidation>>;
   registry(prefix: string, signal: AbortSignal): Promise<TelemetryResult<{ rir: string | null }>>;
@@ -173,7 +182,7 @@ export interface PossessedView {
   readonly target: { display: string; kind: 'asn' | 'prefix' | 'domain'; shareValue: string } | null;
   readonly notice: string | null; // e.g. "showing 20 of 3,412", nothing-announced, several-origins list
   readonly addresses: { list: readonly string[]; badge: ProvenanceBadge; capturedAt: string } | null; // domain only
-  /** prefix-origin only, when the origin came from a covering prefix that differs from the typed value (requirement 3.12). */
+  /** prefix-validate and ip-covering only, when the origin came from a covering prefix that differs from the typed value (requirement 3.12). */
   readonly coveringOrigin: { asn: string; prefix: string; stamp: Stamp } | null;
   readonly altar: AltarView;
   readonly chart: ChartView;
@@ -202,16 +211,17 @@ Each `inspect` call bumps a token and creates one `AbortController` shared by th
 
 1. `classifyTarget(trimmedInput)` (requirement 2.2). `unrecognized` → bad-input message, `role="alert"`, no request, input text kept (requirement 2.6).
 2. For a prefix or bare IP Target, `isGloballyRoutable` must hold on the address part, else the special-use message and no request (requirement 2.7).
-3. **`asn-direct`:** the Origin_ASN is the ASN itself. Skip straight to the Announced_Set step.
-4. **`prefix-origin`:** `originOf(canonicalPrefixOrIp)` gives `asns` (one or more; MOAS keeps every one for the notice, but the lowest is charted and traced — requirement 3.8) and the covering announced prefix (the RIPEstat network-info `prefix` field). The covering-prefix lookup stays. When that prefix, parsed with `parseCidr`, differs from the canonical typed value, the controller sets `coveringOrigin` and the screen shows "AS13335, origin of covering prefix X" with the badge of the lookup (`coveringOriginText` in `strings.ts`, requirement 3.12). Equal prefix or a missing field: nothing is shown. The call is the existing `originOf` port, so no fetch lives outside `src/adapters/`.
-5. **`domain-resolve`:** `resolveDomain(domain)` through the DoH_Resolver port; keep only globally routable A/AAAA addresses, in the order returned; call `originOf(address)` for each with concurrency 4 (`mapWithConcurrency`, reused from `ripestatNetworkInfo.ts`); merge the ASN sets (requirement 3.1).
-6. If no origin ASN is found anywhere (e.g. `originOf` returns no ASNs for every address), the altar shows the nothing-announced message (requirement 3.9) and the IODA/Lantern stations show their own "no data" states — there is no Origin_ASN to chart or trace.
+3. **`asn-direct`:** the Origin_ASN is the ASN itself. The pairs to validate come from the Announced_Set step below. This is the only path that calls `announcedPrefixes`.
+4. **`prefix-validate`** (typed prefix): the new port `prefixOrigins(canonicalPrefix)` (RIPEstat `prefix-overview`, adapter `ripestatPrefixOrigins.ts`) returns every origin ASN of the prefix in `asns` and the announced prefix the answer is about in `prefix`. The pairs are `{asn, typedPrefix}` for each origin, sorted by ASN, so the typed prefix is validated exactly as typed, once per origin ASN. When the typed prefix is not announced as such, RIPEstat aligns the answer to the first-level less-specific announced prefix (`is_less_specific: true`), and that prefix is the covering prefix: when it differs from the typed value the controller sets `coveringOrigin` and the screen shows "AS12654, origin of covering prefix X" (`coveringOriginText`, requirement 3.12). The lowest origin ASN is the one the IODA chart uses.
+5. **`ip-covering`** (bare IP): `originOf(ip)` (RIPEstat `network-info`) returns the origin ASN(s) and the covering announced prefix. The pairs are `{asn, coveringPrefix}` for each origin, and `coveringOrigin` is set as above. No covering prefix reported means no pair and a failure message.
+6. **`domain-resolve`:** `resolveDomain(domain)` through the DoH_Resolver port; keep only globally routable A/AAAA addresses, in the order returned; call `originOf(address)` for each with concurrency 4 (`mapWithConcurrency`); each address follows the `ip-covering` rule. The pairs are the union of `{asn, coveringPrefix}`, deduplicated (requirement 3.1).
+7. If no origin ASN is found anywhere, the altar shows the no-origin message (requirement 3.9) and the IODA station shows its own "no data" state.
 
-### Announced_Set and the Seal_Rows
+### Announced_Set (ASN input only) and the Seal_Rows
 
-- `announcedPrefixes(originAsn)` returns the full ordered set; the controller keeps the first 20 (`POSSESSED_CONFIG.announced.cap`) for validation and display, and keeps `totalAnnounced` for the "showing 20 of N" notice (requirements 3.5–3.7).
-- `mapWithConcurrency(capped, 4, pair => validate(pair))` (requirement 3.10). A successful `TelemetryResult` becomes a checked `SealRow` copying `state`, `gameLabel` (`label`) and `invalidCause` (`cause`) verbatim — the controller never derives a Seal_State itself (requirement 4.2). A failed result becomes an `Unchecked_Row` with a short reason from `error.kind`, and the others continue (requirement 3.11).
-- Rows publish as they arrive, in Announced_Set order, so the altar fills progressively.
+- `announcedPrefixes(originAsn)` is called only for the `asn-direct` path. It returns the full ordered set; the controller keeps the first 20 (`POSSESSED_CONFIG.announced.cap`) for validation and display, and keeps `totalAnnounced` for the "showing 20 of N" notice (requirements 3.5–3.7). No other path shows that notice.
+- `mapWithConcurrency(pairs, 4, pair => validate(pair))` (requirement 3.10). A successful `TelemetryResult` becomes a checked `SealRow` copying `state`, `gameLabel` (`label`) and `invalidCause` (`cause`) verbatim — the controller never derives a Seal_State itself (requirement 4.2). A failed result becomes an `Unchecked_Row` whose `reason` is the short phrase for `error.kind` plus the adapter's own message. The screen renders it as "check failed: {reason}", `summarize` counts it in `unchecked`, and the Coverage line shows that count, so a failed prefix is never silently missing (requirement 3.11).
+- Rows publish as they arrive, in pair order, so the altar fills progressively.
 
 ### Seal summary (`sealSummary.ts`)
 
@@ -243,7 +253,8 @@ Badge strength order (strongest to weakest): `LIVE_STREAM`, `CACHED_SNAPSHOT`, `
 
 - Region picker defaults to `SG` (requirement 6.1).
 - **Domain or bare-IP Target:** `traceroute(target, region)` directly — the Target itself is already an address (requirement 6.2).
-- **ASN or prefix Target:** wait for the capped Announced_Set, then `pickLanternPrefix` takes the first prefix regardless of its Seal_State, `firstUsableHost` derives the address, and `traceroute(address, region)` runs (requirement 6.4). The controller switches on the `LanternPick.kind`: `no-announced-prefixes` (set empty, or failed to load, which the controller maps to an empty list) shows "No prefix is available to trace." (requirement 6.7); `address-not-routable` shows "No traceable address was found for {prefix}." (requirement 6.5); both make no request. Only `target` calls the traceroute port.
+- **Typed prefix Target:** `pickLanternPrefix([typedPrefix])` derives the address at once, with no origin lookup and no Announced_Set (requirement 6.4).
+- **ASN Target:** wait for the capped Announced_Set, then `pickLanternPrefix` takes the first prefix regardless of its Seal_State, `firstUsableHost` derives the address, and `traceroute(address, region)` runs (requirement 6.4). The controller switches on the `LanternPick.kind`: `no-announced-prefixes` (set empty, or failed to load, which the controller maps to an empty list) shows "No prefix is available to trace." (requirement 6.7); `address-not-routable` shows "No traceable address was found for {prefix}." (requirement 6.5); both make no request. Only `target` calls the traceroute port.
 - The panel is always labelled with what was actually probed: for a direct target, the target itself; for a derived target, "probe of `{address}`, the first usable address of `{prefix}`" plus a line stating this is one address, not a claim about the prefix (requirement 6.6).
 - Changing the Probe_Region aborts the pending traceroute and starts a new one for the new region, without touching the other three stations (requirement 6.3).
 - Hops list index, address, RTT and ASN when the adapter provides them, `*` for a hop that did not answer (requirement 6.8). Provenance_Badge, probe region and `capturedAt` are shown (requirement 6.9). Unavailable data shows the adapter's own fallback and badge, or "no data", never an invented hop (requirement 6.10).

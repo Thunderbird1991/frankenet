@@ -15,6 +15,8 @@ export { getDomainAddresses, parseDohAddresses } from './dohResolve';
 export type { DohAddresses } from './dohResolve';
 export { getAnnouncedPrefixes, parseAnnouncedPrefixes } from './ripestatAnnouncedPrefixes';
 export type { AnnouncedPrefixes } from './ripestatAnnouncedPrefixes';
+export { getPrefixOrigins, parsePrefixOrigins } from './ripestatPrefixOrigins';
+export type { PrefixOrigins } from './ripestatPrefixOrigins';
 export { getRir, parseRir } from './ripestatRir';
 export type { RirLookup } from './ripestatRir';
 export { isIsoUtc } from './cache/snapshot';
