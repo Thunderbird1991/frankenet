@@ -9,6 +9,8 @@ const line = (
   fallback: string = template,
 ): DoctorLine => Object.freeze({ id, template, tokens: Object.freeze({ ...tokens }), fallback });
 
+const FINALE_TEXT_BEACON_TAG = 'RIPE test beacon';
+
 export const DOCTOR_LINES = Object.freeze({
   calmExplain: line(
     'calm.explain',
@@ -103,8 +105,13 @@ export const FINALE_TEXT = Object.freeze({
   }),
   hud: Object.freeze({
     alertPrefix: 'RPKI STATE: INVALID (CURSED)',
-    alertCause: (cause: string): string => `RPKI STATE: INVALID (CURSED) - ${cause}`,
+    /** The suffix names the RIPE RPKI test beacon, so a deliberate test announcement is never read as a real hijack. */
+    beaconTag: FINALE_TEXT_BEACON_TAG,
+    alertCause: (cause: string, beacon = false): string =>
+      `RPKI STATE: INVALID (CURSED) - ${cause}${beacon ? ` · ${FINALE_TEXT_BEACON_TAG}` : ''}`,
     cachedTag: BADGE.cached,
+    /** Top-right badge text while the data is live. */
+    liveBadge: 'LIVE · RIS Live',
     result: 'ROUTE REJECTED BY ROV',
     holdBar: 'Hold to pull the lever',
     skip: 'SKIP',

@@ -45,3 +45,16 @@ The boot and title screens use these. Other screens still use the system stacks 
 4. A clay hourglass for the loading screen (a stepped CSS indicator of three clay dots stands in for it).
 5. A cracked look for disabled buttons (disabled buttons are desaturated with CSS for now).
 6. A clay world map for the Finale bad ending. Until it exists, the bad ending uses the CSS stand-in `fn-finale-map`.
+
+## Optional Finale models (`public/assets/models/`)
+
+The Finale builds every prop as a procedural clay model. If one of these files exists, it replaces the static part of that model. A missing file keeps the procedural model, with no error.
+
+| File | Replaces | Fitted inside | Faces |
+|---|---|---|---|
+| `finale-server-rack.glb` | the ten wall racks (one loaded copy, drawn as instances) | 0.9 x 2.2 x 0.8 m | the room |
+| `finale-crt-monitor.glb` | the CRT cabinet and tube | 1.0 x 1.6 x 0.6 m | +Z |
+| `finale-lever-machine.glb` | the lever machine frame | 1.0 x 1.9 x 0.25 m | +Z |
+| `finale-grimoire-pedestal.glb` | the pedestal and the closed book | 0.8 x 1.2 x 0.6 m | +Z |
+
+Author the model facing +Z (the glTF default). The floor turns, scales (uniformly) and stands it on the floor. The lever arm and needles, the book cover, the CRT screen and the rack LEDs stay procedural on top of the model, so leave them out of the file.

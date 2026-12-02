@@ -57,6 +57,8 @@ export interface FinaleVisualsPort {
   lightsOut(seconds: number): void;
   setFlashMode(mode: FlashMode): void;
   setCrt(mode: 'calm' | 'wild' | 'spread'): void;
+  /** The lever arm follows the hold: 0 at rest, 1 fully pulled. Optional: a port without a lever model ignores it. */
+  setLeverPull?(progress: number): void;
 }
 
 /** The DOM side. */
