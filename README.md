@@ -33,3 +33,11 @@ npm run dev
 ## License
 
 MIT, see `LICENSE`.
+
+## Features
+
+To be filled in before submission.
+
+## How Kiro was used
+
+To be filled in before submission.
