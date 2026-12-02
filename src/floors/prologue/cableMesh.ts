@@ -3,7 +3,7 @@
 // (one geometry, five colours). The plug is a separate geometry drawn with the same transforms.
 // Local frame: origin at the middle of the cable, so it spans y = -0.7 .. 0.7 (CABLE_STUB.height 1.4).
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 import { CABLE_STUB } from './layout';
 
 const HALF = CABLE_STUB.height / 2;

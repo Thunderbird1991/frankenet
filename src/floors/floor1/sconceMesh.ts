@@ -2,7 +2,7 @@
 // The lighting rig puts a flame at each hall sconce position (0.4 m out from the wall, 2.2 m up).
 // Local frame: origin at the flame. The wall is toward -X, 0.4 m away. Turn the instance by PI for the east wall.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 /** Distance from the wall to the flame. */
 export const SCONCE_WALL_DISTANCE = 0.4;

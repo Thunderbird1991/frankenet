@@ -5,7 +5,7 @@
 // Book frame: origin at the middle of the book's underside, the spine on the -X side, the cover opens toward +Y.
 // The book is about 0.46 x 0.115 x 0.36 and sits on the desk inside the layout's `grimoire` box (0.5 x 0.1 x 0.4).
 import * as THREE from 'three';
-import { KIT, Parts } from './clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const PEDESTAL_MODEL_SIZE = [0.8, 1.1, 0.6] as const;
 

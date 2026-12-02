@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { FloorContext } from '../../engine/floorContext';
 import { createBrowserModelSource } from '../../engine/modelSource';
 import type { ModelSource } from '../../engine/modelSource';
-import { clayify, fitModel } from '../finale/finaleModels';
+import { clayify, fitModel } from '../shared/glbFit';
 import { ARCHWAY_SIZE } from './archwayMesh';
 
 export type { ModelSource };

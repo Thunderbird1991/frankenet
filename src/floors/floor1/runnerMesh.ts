@@ -2,7 +2,7 @@
 // darker patches where feet wore it down, and a fringe at both ends.
 // Local frame: centred on the layout prop (`corridor-a`..`c`), 1.25 m wide, 18 m long, 0.04 m thick, running along Z.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from '../finale/clayKit';
+import { hash3, KIT, Parts } from '../shared/clayKit';
 
 export const RUNNER_SIZE = [1.25, 0.04, 18] as const;
 

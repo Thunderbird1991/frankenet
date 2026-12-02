@@ -4,7 +4,7 @@
 // Local frame: origin on the floor at the middle of the bench, the front toward +Z, the back against the wall at z -0.35.
 // Size 2.0 (x) by 1.4 (y) by 0.7 (z): WORKBENCH.size in the layout, which is also the collider footprint.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 import { WORKBENCH } from './layout';
 
 export const WORKBENCH_MODEL_SIZE = WORKBENCH.size;

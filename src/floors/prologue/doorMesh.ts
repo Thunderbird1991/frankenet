@@ -4,7 +4,7 @@
 // bounds equal the placeholder box and a loaded crypt-door.glb fits the same way.
 // The rear 0.3 m (z -0.3 .. -0.15) sits inside the wall opening. The front stands in the room, its front at z 0.3.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from '../finale/clayKit';
+import { hash3, KIT, Parts } from '../shared/clayKit';
 
 export const DOOR_MODEL_SIZE = [1.6, 2.2, 0.6] as const;
 

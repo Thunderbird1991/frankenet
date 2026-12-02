@@ -7,7 +7,7 @@
 // Wall frames: for each wall, `u` runs along the wall, `y` is the height and `n` is the distance into the room.
 // A box built on a wall is centred at (u, y, n) and its local +Z faces into the room.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from '../finale/clayKit';
+import { hash3, KIT, Parts } from '../shared/clayKit';
 
 export interface RoomSize {
   readonly width: number;

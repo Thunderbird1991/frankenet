@@ -4,7 +4,7 @@
 // Local frame (archway): origin on the floor at the middle of the opening, on the hall face of the north wall.
 // The hall is toward +Z, the corridor toward -Z. The opening is the corridor width, so no walkable space is taken.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 import { ARCH_LINTEL, CORRIDOR_WIDTH } from './layout';
 import { PILASTER_WIDTH, WALL_HEIGHT } from './shellPlan';
 

@@ -2,7 +2,7 @@
 // plinth and cornice trim, the plaques around the door text, and the stone surround of every door.
 // Merged into ONE geometry with vertex colours, so all of it is one draw call.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from '../finale/clayKit';
+import { hash3, KIT, Parts } from '../shared/clayKit';
 import { CORRIDOR_X, CORRIDORS, END_Z } from './layout';
 import { DOOR_OPENING, DOOR_PLATE, TRIM_FACES, WALKABLE, WALL_HEIGHT } from './shellPlan';
 import type { Rect, WallFace } from './shellPlan';

@@ -1,13 +1,13 @@
 // Helpers for the Prologue's existing .glb art (public/assets/props/candles.glb and hanging-cables.glb): the model is loaded
 // ONCE and drawn many times, one InstancedMesh per mesh inside it, all sharing its geometry and its (clay) material.
-// Same fit rules as the Finale's models (see ../finale/finaleModels.ts): a glTF model faces +Z, is scaled uniformly to fit a
+// Same fit rules as the Finale's models (see ../shared/glbFit.ts): a glTF model faces +Z, is scaled uniformly to fit a
 // box and stands on its own bottom. These models are Tripo scans with thousands of triangles each, so they are simplified
 // once at load to a triangle budget before they are drawn.
 import * as THREE from 'three';
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import type { FloorContext } from '../../engine/floorContext';
-import { triangleCount } from '../finale/clayKit';
-import { clayify, fitModel } from '../finale/finaleModels';
+import { triangleCount } from '../shared/clayKit';
+import { clayify, fitModel } from '../shared/glbFit';
 
 /** One copy of a model: where its bottom centre stands, and a turn about Y. */
 export interface InstancePlacement {

@@ -4,7 +4,7 @@
 // The footprint is 1.0 (x) by 1.9 (y) by 0.25 (z). The layout's interactable box (0.3 x 0.8 x 0.2 at y 1.3) is
 // inside it, and so is the zone centre, so the prompt and the hold work from where they did before.
 import * as THREE from 'three';
-import { KIT, Parts } from './clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const LEVER_MODEL_SIZE = [1, 1.9, 0.25] as const;
 

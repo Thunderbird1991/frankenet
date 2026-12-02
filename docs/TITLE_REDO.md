@@ -49,7 +49,6 @@ bg/boot-reveal.webm + .mp4	Boot screen emblem reveal
 bg/boot-heartbeat.webm + .mp4	(later) boot loop while loading
 bg/title-storm-loop.webm + .mp4	Title backdrop, muted autoplay loop
 bg/title-storm-poster.jpg	Poster + fallback when flashing off or video fails
-bg/title-mansion-v2.jpg	Same still as poster
 ui/sign-frankenet.webp	Title logo (monster gripping wooden sign)
 ui/btn-start.webp	START EXORCISM
 ui/btn-possessed.webp	IS YOUR NETWORK POSSESSED?

@@ -4,7 +4,7 @@
 // Size 1.2 (x) by 1.0 (y) by 2.6 (z): the layout's `operating-table` box and collider. The top surface is at y = 1.0,
 // where the monster lies.
 import * as THREE from 'three';
-import { KIT, Parts } from './clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const TABLE_MODEL_SIZE = [1.2, 1.0, 2.6] as const;
 

@@ -3,7 +3,7 @@
 // Its drawers face +X, toward the room. A card is 0.3 by 0.45 m. Its origin is the layout position of the card
 // (2 cm above the table top), the slab ends at y = 0, so it lies on the table with a symbol standing on it.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 import { addStroke } from './glyphs';
 
 export const SIDE_TABLE_SIZE = [0.8, 0.9, 2.4] as const;

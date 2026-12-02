@@ -3,7 +3,7 @@
 // The map plane (2.8 m by 1.8 m, y = 0.904) is laid over the board by the floor visuals, so the lettering stands
 // above it. Planchette local frame: origin at its centre, the table top is at y = -0.04, the tip points to -Z.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 import { addGlyph, addStroke, addWord } from './glyphs';
 
 export const OUIJA_TABLE_SIZE = [3, 0.9, 2] as const;
