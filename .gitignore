@@ -153,3 +153,5 @@ public/draco/
 
 # Local Netlify folder
 .netlify
+# Raw model sources (Tripo exports), never committed
+art-src/

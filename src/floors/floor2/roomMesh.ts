@@ -63,7 +63,12 @@ export interface RoomGeometries {
   readonly walls: THREE.BufferGeometry;
 }
 
-export function buildRoomGeometry(room: RoomSize, door: DoorOpening): RoomGeometries {
+/**
+ * `withFireplace` false leaves the hearth, surround, mantel and chimney breast out of the shell, for when a
+ * loaded `floor2-fireplace.glb` stands there instead (see floor2Models.ts). The skull and urn on the mantel
+ * stay out too: they are part of the same model. Default true keeps the procedural fireplace.
+ */
+export function buildRoomGeometry(room: RoomSize, door: DoorOpening, withFireplace = true): RoomGeometries {
   const p = new Parts();
   const pw = new Parts();
   const { width: W, depth: D, height: H } = room;
@@ -180,21 +185,24 @@ export function buildRoomGeometry(room: RoomSize, door: DoorOpening): RoomGeomet
   p.flat(dw + 2 * shell, dh + 2 * shell, shell, dm, dh / 2, zo - length - shell / 2, KIT.black);
 
   // ---- fireplace on the north wall: hearth, surround, mantel, chimney breast, logs ----
-  const f = FIREPLACE.x;
-  wb(north, FIREPLACE.hearthWidth, 0.06, FIREPLACE.hearthDepth, f, 0.03, FIREPLACE.hearthDepth / 2, KIT.ironLight);
-  for (const side of [-1, 1]) wb(north, 0.5, 1.5, 0.5, f + side * 0.85, 0.81, 0.25, KIT.boneDark);
-  wb(north, 1.2, 0.4, 0.5, f, 1.3, 0.25, KIT.boneDark);
-  wb(north, 1.2, 1.1, 0.06, f, 0.61, 0.03, KIT.black);
-  wb(north, FIREPLACE.hearthWidth, 0.09, FIREPLACE.depth, f, 1.545, FIREPLACE.depth / 2, KIT.wood);
-  wb(north, 1.8, H - 1.59, 0.34, f, 1.59 + (H - 1.59) / 2, 0.17, mix(KIT.boneDark, KIT.purple, 0.45));
-  wc(north, 0.07, 0.07, 0.8, 'u', f - 0.05, 0.12, 0.2, KIT.bloodDark, 6);
-  wc(north, 0.06, 0.06, 0.7, 'v', f + 0.1, 0.35, 0.16, KIT.wood, 6);
-  wl(north, 0.09, 1.6, 0.5, 0.9, f, 0.07, 0.25, KIT.red, 0);
-  wl(north, 0.05, 1.2, 0.5, 1, f + 0.2, 0.1, 0.3, KIT.amberDark, 0);
-  // On the mantel: a clay skull and a small urn.
-  wl(north, 0.075, 1, 1.1, 1, f - 0.7, 1.665, 0.3, KIT.bone, 1);
-  wl(north, 0.04, 1.1, 0.6, 0.8, f - 0.7, 1.6, 0.36, KIT.boneDark, 0);
-  wc(north, 0.06, 0.05, 0.2, 'v', f + 0.7, 1.69, 0.3, KIT.verdigrisDark, 7);
+  // Left out when a loaded fireplace model is about to stand here instead (see floor2Models.ts).
+  if (withFireplace) {
+    const f = FIREPLACE.x;
+    wb(north, FIREPLACE.hearthWidth, 0.06, FIREPLACE.hearthDepth, f, 0.03, FIREPLACE.hearthDepth / 2, KIT.ironLight);
+    for (const side of [-1, 1]) wb(north, 0.5, 1.5, 0.5, f + side * 0.85, 0.81, 0.25, KIT.boneDark);
+    wb(north, 1.2, 0.4, 0.5, f, 1.3, 0.25, KIT.boneDark);
+    wb(north, 1.2, 1.1, 0.06, f, 0.61, 0.03, KIT.black);
+    wb(north, FIREPLACE.hearthWidth, 0.09, FIREPLACE.depth, f, 1.545, FIREPLACE.depth / 2, KIT.wood);
+    wb(north, 1.8, H - 1.59, 0.34, f, 1.59 + (H - 1.59) / 2, 0.17, mix(KIT.boneDark, KIT.purple, 0.45));
+    wc(north, 0.07, 0.07, 0.8, 'u', f - 0.05, 0.12, 0.2, KIT.bloodDark, 6);
+    wc(north, 0.06, 0.06, 0.7, 'v', f + 0.1, 0.35, 0.16, KIT.wood, 6);
+    wl(north, 0.09, 1.6, 0.5, 0.9, f, 0.07, 0.25, KIT.red, 0);
+    wl(north, 0.05, 1.2, 0.5, 1, f + 0.2, 0.1, 0.3, KIT.amberDark, 0);
+    // On the mantel: a clay skull and a small urn.
+    wl(north, 0.075, 1, 1.1, 1, f - 0.7, 1.665, 0.3, KIT.bone, 1);
+    wl(north, 0.04, 1.1, 0.6, 0.8, f - 0.7, 1.6, 0.36, KIT.boneDark, 0);
+    wc(north, 0.06, 0.05, 0.2, 'v', f + 0.7, 1.69, 0.3, KIT.verdigrisDark, 7);
+  }
 
   // ---- two curtained windows on the east wall ----
   const east = walls.east;

@@ -12,9 +12,21 @@ import { buildArchwayGeometry, buildPlaqueBoardGeometry } from './archwayMesh';
 import { beamPlacements, buildBeamGeometry } from './ceilingBeamMesh';
 import { Floor1Controller } from './controller';
 import { buildCorridorShellGeometry } from './corridorShellMesh';
-import { buildDoorGeometry, buildDoorSurroundGeometry } from './corridorDoorMesh';
+import { buildDoorGeometry, buildDoorSurroundGeometry, DOOR_MODEL_SIZE } from './corridorDoorMesh';
 import type { Floor1Deps } from './deps';
-import { createFloor1ModelSource, FLOOR1_ARCHWAY_FILE, instanceArchways } from './floor1Models';
+import {
+  createFloor1ModelSource,
+  DOOR_LEAF_WIDTH,
+  doorScale,
+  FLOOR1_ARCHWAY_FILE,
+  FLOOR1_DOOR_FILE,
+  FLOOR1_GHOST_FILE,
+  FLOOR1_SCONCE_FILE,
+  GHOST_HEIGHT,
+  instanceArchways,
+  instanceSconces,
+} from './floor1Models';
+import { bakeModel, clayify } from '../shared/glbFit';
 import { buildGhostGeometry } from './ghostMesh';
 import {
   CORRIDORS,
@@ -38,6 +50,8 @@ import { Floor1Visuals } from './visuals';
 import { buildWallCablesGeometry } from './wallCablesMesh';
 
 const ZONE = /^target-zone-([abc])$/;
+/** The hall's side walls, where the sconce plates touch. */
+const FLOOR1_WALL_X = FLOOR1_LAYOUT.room.width / 2;
 
 /**
  * Floor 1 (Routing Labyrinth). Without `deps` it is the inert greybox: no traceroute call, no hop card, no scoring.
@@ -132,13 +146,13 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
         CORRIDORS.map((letter) => ({ position: [CORRIDOR_X[letter], 0, NORTH_Z] as Vec3 })),
       );
       const doorZ = (letter: CorridorLetter): number => layout.props.find((p) => p.name === `target-door-${letter}`)?.position[2] ?? 0;
-      b.instanced(
+      const surrounds = b.instanced(
         'door-surrounds',
         own(buildDoorSurroundGeometry()),
         kit,
         CORRIDORS.map((letter) => ({ position: [CORRIDOR_X[letter], 0, doorZ(letter)] as Vec3 })),
       );
-      b.instanced(
+      const sconces = b.instanced(
         'hall-sconces',
         own(buildSconceGeometry()),
         kit,
@@ -189,7 +203,7 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
       // Optional archway .glb: replaces the procedural archways when the file exists.
       const models = options.models === undefined ? createFloor1ModelSource() : options.models;
       source = models;
-      if (models) void upgradeArchways(models, () => disposed, ctx, archMesh);
+      if (models) void upgradeFromModels(models, () => disposed, ctx, { archways: archMesh, surrounds, sconces, ghost, doors: doorMeshes });
 
       // Wall and floor textures, loaded with this floor and never on the title screen. Without them the blocks and tiles stay.
       const textures = options.textures === undefined ? createArtTextureSource() : options.textures;
@@ -280,26 +294,92 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
   };
 }
 
+interface Floor1Parts {
+  archways: THREE.InstancedMesh;
+  surrounds: THREE.InstancedMesh;
+  sconces: THREE.InstancedMesh;
+  ghost: THREE.Mesh | null;
+  doors: ReadonlyMap<CorridorLetter, THREE.Object3D>;
+}
+
 /**
- * Loads `floor1-archway.glb` once and, when it exists, draws it for all three archways in place of the procedural one.
- * A missing file leaves the procedural archways. Never throws.
+ * Loads the four optional models once each and swaps them in: the archways, the end doors, the hall sconces and the packet
+ * ghost. A missing file leaves that procedural model, with no message, and one failing model never stops another.
+ * The archway, sconce and door each exist once in memory and are drawn many times. Never throws.
  */
-async function upgradeArchways(source: ModelSource, isDisposed: () => boolean, ctx: FloorContext, procedural: THREE.InstancedMesh): Promise<void> {
+async function upgradeFromModels(source: ModelSource, isDisposed: () => boolean, ctx: FloorContext, parts: Floor1Parts): Promise<void> {
   try {
-    const model = await source.load(FLOOR1_ARCHWAY_FILE);
-    if (!model) return;
+    const [archway, door, sconce, ghost] = await Promise.all([
+      source.load(FLOOR1_ARCHWAY_FILE),
+      source.load(FLOOR1_DOOR_FILE),
+      source.load(FLOOR1_SCONCE_FILE),
+      source.load(FLOOR1_GHOST_FILE),
+    ]);
     if (isDisposed()) {
-      disposeModel(model);
+      for (const m of [archway, door, sconce, ghost]) if (m) disposeModel(m);
       return;
     }
-    instanceArchways(
-      model,
-      CORRIDORS.map((letter) => ({ x: CORRIDOR_X[letter], z: NORTH_Z })),
-      ctx,
-    );
-    procedural.visible = false;
+    const safely = (what: string, model: THREE.Object3D | null, fn: (m: THREE.Object3D) => boolean): void => {
+      if (!model) return;
+      try {
+        if (!fn(model)) disposeModel(model);
+      } catch (err) {
+        console.warn(`[frankenet] floor1 ${what}: ${err instanceof Error ? err.message : String(err)}, keeping the procedural model`);
+        disposeModel(model);
+      }
+    };
+
+    safely('archway', archway, (model) => {
+      instanceArchways(
+        model,
+        CORRIDORS.map((letter) => ({ x: CORRIDOR_X[letter], z: NORTH_Z })),
+        ctx,
+      );
+      parts.archways.visible = false;
+      return true;
+    });
+
+    safely('door', door, (model) => {
+      clayify(model, ctx, false);
+      const baked = bakeModel(model, doorScale(DOOR_MODEL_SIZE));
+      if (!baked) return false;
+      // One baked geometry and material for all three doors. Each door mesh keeps its collider, prompt and sinking motion.
+      ctx.scope.geometry(baked.geometry);
+      for (const mesh of parts.doors.values()) {
+        const m = mesh as THREE.Mesh;
+        m.geometry = baked.geometry;
+        m.material = baked.material;
+      }
+      // The leaf is narrower than the old door, so the stone posts beside it get wider.
+      parts.surrounds.geometry = ctx.scope.geometry(buildDoorSurroundGeometry(DOOR_LEAF_WIDTH));
+      return true;
+    });
+
+    safely('sconce', sconce, (model) => {
+      instanceSconces(
+        model,
+        HALL_SCONCES.map((p) => ({ x: p[0], y: p[1], z: p[2] })),
+        FLOOR1_WALL_X,
+        ctx,
+      );
+      parts.sconces.visible = false;
+      return true;
+    });
+
+    safely('ghost', ghost, (model) => {
+      if (!parts.ghost) return false;
+      clayify(model, ctx, true);
+      const s = GHOST_HEIGHT; // the file is one unit high
+      const baked = bakeModel(model, [s, s, s]);
+      if (!baked) return false;
+      ctx.scope.geometry(baked.geometry);
+      // The mesh keeps its position (the bob moves it), its shadow and its place in the scene.
+      parts.ghost.geometry = baked.geometry;
+      parts.ghost.material = baked.material;
+      return true;
+    });
   } catch (err) {
-    if (!isDisposed()) console.warn(`[frankenet] floor1 archway: ${err instanceof Error ? err.message : String(err)}, keeping the procedural archways`);
+    if (!isDisposed()) console.warn(`[frankenet] floor1 models: ${err instanceof Error ? err.message : String(err)}, keeping the procedural models`);
   }
 }
 

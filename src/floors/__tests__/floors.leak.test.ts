@@ -11,12 +11,17 @@ import { FLOORS } from '../index';
 
 afterEach(() => disposeSharedBumpMap());
 
-/** The prop the swap test replaces on each floor. */
-const HERO: Record<FloorId, string> = {
+/**
+ * The prop the swap test replaces on each floor, through the engine's generic `glb.swap`. Null where the
+ * floor's hero prop is fitted by its own anchored pipeline instead (the Finale's monster, lever, CRT,
+ * pedestal and racks all stand on surface ray casts the generic box-fit swap cannot reproduce; see
+ * `finale/index.ts`'s `upgradeFromModels`), so that floor is only checked for a clean goTo/dispose cycle.
+ */
+const HERO: Record<FloorId, string | null> = {
   prologue: 'heart-machine',
   floor1: 'packet-ghost',
   floor2: 'ouija-table',
-  finale: 'monster',
+  finale: null,
 };
 
 interface Found {
@@ -100,12 +105,13 @@ describe('real floors do not leak', () => {
       const before = collect(a.scene);
       watch(before, disposeCounts);
 
-      if (i < sequence.length - 1) {
+      const hero = HERO[id];
+      if (i < sequence.length - 1 && hero) {
         // Swap in a model for the hero prop, as a dropped-in .glb would.
         const map = new THREE.Texture();
         const model = new THREE.Group();
         model.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ map })));
-        expect(a.glb.swap(HERO[id], model)).toBe(true);
+        expect(a.glb.swap(hero, model)).toBe(true);
         const after = collect(a.scene);
         watch(after, disposeCounts);
         for (const r of [...after.geometries, ...after.materials, ...after.textures]) {

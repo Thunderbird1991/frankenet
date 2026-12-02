@@ -16,14 +16,33 @@ export const CONFIG = Object.freeze({
     default: 1.0,
     storageKey: 'frankenet.settings.mouseSensitivity',
   },
+  // Brightness slider in Settings. It multiplies each floor's exposure; 1.0 is the brighter default level.
+  brightness: {
+    min: 0.7,
+    max: 1.5,
+    default: 1.0,
+    storageKey: 'frankenet.settings.brightness',
+  },
   stopMotion: { fps: 12, epsilon: 1e-9 },
   flicker: { min: 0.8, max: 1.2, seed: 0x5eed },
   lighting: {
     maxPointLights: 8,
     maxShadowLights: 2,
     shadowMapSize: 1024,
-    ambientMax: 0.15,
-    ambientIntensity: 0.12,
+    // Before the brightness pass: ambientMax 0.15, ambientIntensity 0.12, exposure 1 (no tone mapping), no fill light.
+    ambientMax: 0.4,
+    ambientIntensity: 0.3,
+    /**
+     * Per floor. `exposure` is the renderer's toneMappingExposure (linear tone mapping, so 1.0 is the old look).
+     * `ambient` is the hemisphere light, `sky` and `ground` its colours. `fill` is one soft warm directional light from
+     * the player's side, so models are lit from the front and not only by candles.
+     */
+    floors: {
+      prologue: { exposure: 1.35, ambient: 0.3, sky: 0xffd2a8, ground: 0x4a2c30, fill: { color: 0xffb878, intensity: 0.55 } },
+      floor1: { exposure: 1.35, ambient: 0.28, sky: 0xe6cfae, ground: 0x3b2a4a, fill: { color: 0xffc27f, intensity: 0.5 } },
+      floor2: { exposure: 1.3, ambient: 0.26, sky: 0xd9c4ae, ground: 0x3b2a4a, fill: { color: 0xffb877, intensity: 0.45 } },
+      finale: { exposure: 1.4, ambient: 0.34, sky: 0xaee3cc, ground: 0x1f3a36, fill: { color: 0xffd9b0, intensity: 0.4 } },
+    },
     candleIntensity: 6, // candela per lit candle at flicker factor 1
     candleDistance: 10, // m
     candleDecay: 2,

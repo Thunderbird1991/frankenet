@@ -602,17 +602,17 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 .fn-floor1-hud [hidden] { display: none; }
 /* Top-right, under the target buttons, so the F3 debug overlay (top-left) never covers it. */
 .fn-floor1-hud, .fn-game-overlay, #hud { user-select: none; -webkit-user-select: none; }
-.fn-floor1-badge { position: absolute; top: 4.5rem; right: max(16px, 1rem, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; box-sizing: border-box; max-width: min(26rem, calc(100% - 2rem)); }
+.fn-floor1-badge { position: absolute; top: 5.5rem; right: max(16px, 1rem, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; box-sizing: border-box; max-width: min(26rem, calc(100% - 2rem)); }
 .fn-floor1-badge .fn-badge { max-width: 100%; flex-wrap: wrap; }
-@media (max-width: 40rem) { .fn-floor1-badge { top: 8rem; } }
+@media (max-width: 40rem) { .fn-floor1-badge { top: 9rem; } }
 .fn-floor1-captured, .fn-floor1-notice, .fn-floor1-loading {
   box-sizing: border-box; padding: 0.3rem 0.7rem; background: var(--fn-charcoal); color: var(--fn-bone);
   border: 2px solid var(--fn-bone); border-radius: 10px 14px 9px 12px; font-size: 1rem;
 }
 .fn-floor1-notice { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); max-width: min(92vw, 40rem); border-color: var(--fn-amber); }
 .fn-floor1-loading { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); font-size: 1.4rem; border-color: var(--fn-amber); }
-.fn-floor1-choice {
-  position: absolute; top: 1rem; right: max(16px, 1rem, env(safe-area-inset-right)); box-sizing: border-box;
+.fn-floor1-choice { /* top margin of at least 16px: the target buttons are never cut off at the top edge */
+  position: absolute; top: 0; margin-top: max(16px, env(safe-area-inset-top)); right: max(16px, 1rem, env(safe-area-inset-right)); box-sizing: border-box;
   max-width: calc(100% - 2rem); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; pointer-events: auto;
 }
 .fn-floor1-choice-btn {
@@ -710,3 +710,4 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
   border-image: var(--fn-art-scroll) 118 142 112 142 fill / 2.95rem 3.5rem 2.8rem stretch;
 }
 #fn-poss-panel-scroll .fn-poss-body { padding: 0.8rem 1rem; background: rgba(28, 26, 31, 0.88); border-radius: 8px 10px 7px 9px; }
+

@@ -40,12 +40,12 @@ export function buildDoorGeometry(): THREE.BufferGeometry {
   return p.build();
 }
 
-/** Posts beside the door and a lintel over it, filling the 0.25 m gap to each corridor wall. Unit geometry, no scale. */
-export function buildDoorSurroundGeometry(): THREE.BufferGeometry {
+/** Posts beside the door and a lintel over it, filling the gap between the leaf and each corridor wall (0.25 m for the procedural 2.0 m door). Unit geometry, no scale. */
+export function buildDoorSurroundGeometry(leafWidth: number = DOOR_MODEL_SIZE[0]): THREE.BufferGeometry {
   const stone = new THREE.Color(KIT.purple).multiplyScalar(1.5).getHex();
   const light = new THREE.Color(KIT.purple).multiplyScalar(2.0).getHex();
   const hw = CORRIDOR_WIDTH / 2;
-  const door = DOOR_MODEL_SIZE[0] / 2;
+  const door = leafWidth / 2;
   const gap = hw - door;
   const p = new Parts();
   for (const side of [-1, 1]) {
@@ -57,6 +57,6 @@ export function buildDoorSurroundGeometry(): THREE.BufferGeometry {
   }
   // Lintel over the door and a sill stone on the floor.
   p.box(CORRIDOR_WIDTH, 0.18, 0.42, 0, FRAME_TOP - 0.09, 0, stone, 0.03);
-  p.flat(DOOR_MODEL_SIZE[0], 0.03, 0.44, 0, 0.015, 0, KIT.ironLight);
+  p.flat(leafWidth, 0.03, 0.44, 0, 0.015, 0, KIT.ironLight);
   return p.build();
 }

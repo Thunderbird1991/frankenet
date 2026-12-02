@@ -17,13 +17,13 @@ import { buildCandleStandGeometry, buildFlameGeometry, buildSignalCandleGeometry
 import { Floor2Controller } from './controller';
 import type { CardId, Floor2Deps } from './deps';
 import { buildDoorGeometry } from './doorMesh';
-import { clayify, createFloor2ModelSource, FLOOR2_MODEL_FILES, fitModel, instanceCandleModel } from './floor2Models';
+import { clayify, createFloor2ModelSource, FIREPLACE_MODEL_SIZE, FLOOR2_MODEL_FILES, fitModel, instanceCandleModel } from './floor2Models';
 import type { CandlePlacement, ModelSource } from './floor2Models';
 import { drawBoardLetters, LETTER_CANVAS, LETTERS_Y, MAP_SIZE, MAP_Y } from './boardTop';
 import { CARD_CANVAS, drawCardFace } from './cardFace';
 import { buildOuijaLetteringGeometry, buildOuijaTableGeometry, buildPlanchetteGeometry } from './ouijaTableMesh';
 import { buildPlaqueGeometry, PLAQUE_SIZE } from './plaqueMesh';
-import { buildRoomGeometry } from './roomMesh';
+import { buildRoomGeometry, FIREPLACE } from './roomMesh';
 import { buildCardGeometry, buildSideTableGeometry } from './sideTableMesh';
 import type { CardSymbol } from './sideTableMesh';
 import { CARD_TITLE } from './strings';
@@ -182,10 +182,15 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
 
       b.registerLayoutBasics(layout);
 
+      // ---- optional .glb art: created once, up front, so the room shell below can tell whether a fireplace
+      // model is coming and leave the procedural hearth out of its one merged geometry ----
+      const models = options.models === undefined ? createFloor2ModelSource() : options.models;
+      source = models;
+
       // ---- the room: floor, rug, walls, trim, fireplace, windows, frames and the doorway ----
       const doorSpec = layout.props.find((p) => p.kind === 'door');
       if (doorSpec) {
-        const room = buildRoomGeometry(layout.room, { x: doorSpec.position[0], width: doorSpec.size[0], height: doorSpec.size[1] });
+        const room = buildRoomGeometry(layout.room, { x: doorSpec.position[0], width: doorSpec.size[0], height: doorSpec.size[1] }, !models);
         mesh('room-shell', own(room.shell), [0, 0, 0]);
         // The walls and wainscot panels are their own mesh and material, so wood-ouija.webp can go on them alone.
         const wallMesh = new THREE.Mesh(own(room.walls), wallSkin);
@@ -300,8 +305,6 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
       ctx.rig.build({ candles: ROOM_CANDLES, spawn: layout.spawn.position, room: layout.room });
 
       // ---- optional .glb art: replaces the static model, never the planchette, cards or flames ----
-      const models = options.models === undefined ? createFloor2ModelSource() : options.models;
-      source = models;
       if (models) {
         const sideSpec = layout.props.find((p) => p.name === 'side-table');
         const tableSpec = layout.props.find((p) => p.name === 'ouija-table');
@@ -310,6 +313,7 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
           side: sideTableBody && sideSpec ? { body: sideTableBody, spec: sideSpec } : null,
           candles: signalCandles,
           placements: signalItems.map((i) => ({ x: i.position[0], z: i.position[2] })),
+          fireplace: { x: FIREPLACE.x, z: -layout.room.depth / 2 },
         });
       }
 
@@ -417,21 +421,27 @@ interface UpgradeInput {
   side: { body: THREE.Mesh; spec: PropSpec } | null;
   candles: THREE.InstancedMesh;
   placements: CandlePlacement[];
+  /** Footprint centre of the fireplace, on the inner face of the north wall. */
+  fireplace: { x: number; z: number };
 }
 
 /**
- * Loads the three optional models once each and swaps them in. A missing file leaves the procedural model.
- * The loaded candle is reused for all three signal candles through `instanceCandleModel`. Never throws.
+ * Loads the optional models once each and swaps them in. A missing file leaves the procedural model (the room
+ * shell already left the procedural fireplace out, by the time this call starts, so a missing fireplace file
+ * would leave a bare patch of wall; see `createFloor2` where the shell's `withFireplace` flag mirrors whether
+ * a model source exists at all, not whether this particular file loads). The loaded candle is reused for all
+ * three signal candles through `instanceCandleModel`. Never throws.
  */
 async function upgradeFromModels(source: ModelSource, isDisposed: () => boolean, ctx: FloorContext, input: UpgradeInput): Promise<void> {
   try {
-    const [tableModel, sideModel, candleModel] = await Promise.all([
+    const [tableModel, sideModel, candleModel, fireplaceModel] = await Promise.all([
       source.load(FLOOR2_MODEL_FILES.ouijaTable),
       source.load(FLOOR2_MODEL_FILES.sideTable),
       source.load(FLOOR2_MODEL_FILES.candle),
+      source.load(FLOOR2_MODEL_FILES.fireplace),
     ]);
     if (isDisposed()) {
-      for (const m of [tableModel, sideModel, candleModel]) if (m) disposeModel(m);
+      for (const m of [tableModel, sideModel, candleModel, fireplaceModel]) if (m) disposeModel(m);
       return;
     }
     /** Fits a model inside the collider of `target` (facing the room), stands it on the floor and hides the clay body. */
@@ -452,6 +462,12 @@ async function upgradeFromModels(source: ModelSource, isDisposed: () => boolean,
     if (candleModel) {
       instanceCandleModel(candleModel, input.placements, CANDLE_BODY, ctx);
       input.candles.visible = false;
+    }
+    if (fireplaceModel) {
+      // The room shell already left the hearth out: nothing to hide, just stand the model against the wall.
+      clayify(fireplaceModel, ctx, false);
+      fitModel(fireplaceModel, { x: input.fireplace.x, z: input.fireplace.z, bottomY: 0, size: FIREPLACE_MODEL_SIZE, facing: [0, 1] });
+      ctx.scope.object(fireplaceModel);
     }
   } catch (err) {
     if (!isDisposed()) console.warn(`[frankenet] floor 2 models: ${err instanceof Error ? err.message : String(err)}, keeping the procedural models`);

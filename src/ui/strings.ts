@@ -36,6 +36,7 @@ export const SETTINGS = Object.freeze({
   subtitles: 'Subtitles',
   reduceFlashing: 'Reduce flashing',
   sensitivity: 'Mouse sensitivity',
+  brightness: 'Brightness',
 } as const);
 
 export const BADGE = Object.freeze({
@@ -53,3 +54,4 @@ export const ERRORS = Object.freeze({
 } as const);
 
 export const SPEAKER = 'The Doctor';
+

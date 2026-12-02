@@ -1,4 +1,5 @@
 import { CONFIG } from '../../engine/config';
+import type { BrightnessStore } from '../../engine/brightness';
 import type { SensitivityStore } from '../../engine/sensitivity';
 import { ClayButton } from '../clayButton';
 import type { SettingsStore } from '../settings';
@@ -10,6 +11,8 @@ const FOCUSABLE = 'button, input, [href], select, textarea, [tabindex]:not([tabi
 export interface SettingsPanelDeps {
   settings: SettingsStore;
   sensitivity: SensitivityStore;
+  /** The Brightness slider shows only when given. */
+  brightness?: BrightnessStore;
   onClose(): void;
 }
 
@@ -26,6 +29,8 @@ export class SettingsPanel {
   private readonly close: ClayButton;
   private readonly range: HTMLInputElement;
   private readonly value: HTMLOutputElement;
+  private brightRange: HTMLInputElement | null = null;
+  private brightValue: HTMLOutputElement | null = null;
   private opener: HTMLElement | null = null;
   private readonly unsubscribe: () => void;
   private readonly onKey: (e: KeyboardEvent) => void;
@@ -69,9 +74,13 @@ export class SettingsPanel {
     this.value.className = 'fn-range-value';
     row.append(label, this.range, this.value);
 
+    const brightRow = deps.brightness ? this.buildBrightnessRow(doc) : null;
+
     this.close = new ClayButton({ label: BUTTONS.close, onActivate: () => deps.onClose() }, doc);
 
-    dialog.append(h, this.subtitles.element, this.flashing.element, row, this.close.element);
+    dialog.append(h, this.subtitles.element, this.flashing.element, row);
+    if (brightRow) dialog.append(brightRow);
+    dialog.append(this.close.element);
     wrap.appendChild(dialog);
     this.element = wrap;
 
@@ -103,6 +112,7 @@ export class SettingsPanel {
   dispose(): void {
     this.doc.removeEventListener('keydown', this.onKey, true);
     this.range.removeEventListener('input', this.onInput);
+    this.brightRange?.removeEventListener('input', this.onBrightInput);
     this.unsubscribe();
     this.subtitles.dispose();
     this.flashing.dispose();
@@ -117,6 +127,44 @@ export class SettingsPanel {
     this.deps.sensitivity.set(v);
     this.renderRange();
   };
+
+  /** The Brightness row: a slider from CONFIG.brightness.min to max. The store saves it in localStorage. */
+  private buildBrightnessRow(doc: Document): HTMLElement {
+    const row = doc.createElement('div');
+    row.className = 'fn-row';
+    const label = doc.createElement('label');
+    label.textContent = SETTINGS.brightness;
+    label.htmlFor = 'fn-brightness';
+    const range = doc.createElement('input');
+    range.id = 'fn-brightness';
+    range.type = 'range';
+    range.min = String(CONFIG.brightness.min);
+    range.max = String(CONFIG.brightness.max);
+    range.step = '0.05';
+    const value = doc.createElement('output');
+    value.htmlFor.add('fn-brightness');
+    value.className = 'fn-range-value';
+    row.append(label, range, value);
+    this.brightRange = range;
+    this.brightValue = value;
+    range.addEventListener('input', this.onBrightInput);
+    this.renderBrightness();
+    return row;
+  }
+
+  private readonly onBrightInput = (): void => {
+    if (!this.brightRange || !this.deps.brightness) return;
+    this.deps.brightness.set(Number.parseFloat(this.brightRange.value));
+    this.renderBrightness();
+  };
+
+  private renderBrightness(): void {
+    const store = this.deps.brightness;
+    if (!store || !this.brightRange || !this.brightValue) return;
+    this.brightRange.value = String(store.value);
+    this.brightRange.setAttribute('aria-valuetext', store.value.toFixed(2));
+    this.brightValue.textContent = store.value.toFixed(2);
+  }
 
   private renderRange(): void {
     const v = this.deps.sensitivity.value;
@@ -143,3 +191,4 @@ export class SettingsPanel {
     }
   }
 }
+

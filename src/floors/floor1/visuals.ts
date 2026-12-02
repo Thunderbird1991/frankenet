@@ -35,6 +35,11 @@ const LABEL_Z = NORTH_Z + 0.16; // in front of the route-sign block (front face 
 const DOOR_TEXT_Y = 2.85; // between the door top (2.4 m) and the ceiling (3.2 m), on the corridor end wall
 const DOOR_TEXT_Z = END_Z + 0.02;
 const MIN_CAPACITY = 64;
+/** Largest letter size on a sign (px of the atlas cell) and on a door text. */
+const LABEL_PX = 44;
+const DOOR_PX = 64;
+/** Sign background: near black, so the bone text has a contrast ratio above 10:1. */
+const PLATE_BACKGROUND = '#150f1c';
 const CLOSURE_DEPTH = 0.27;
 /** cos(40 degrees): a lantern counts as looked at when it is within 40 degrees of the view direction. */
 const LOOK_MIN_DOT = 0.766;
@@ -129,7 +134,8 @@ export class Floor1Visuals implements Floor1VisualsPort {
       this.atlas = null;
     }
     this.plateGeo = ctx.scope.geometry(this.buildPlateGeometry());
-    const plateMat = ctx.clay({ color: 0xffffff, map: this.atlas });
+    // Unlit, so the three signs and the three door texts are exactly as bright whatever the lanterns and sconces do around them.
+    const plateMat = ctx.scope.material(new THREE.MeshBasicMaterial({ map: this.atlas }));
     this.plateMesh = new THREE.Mesh(this.plateGeo, plateMat);
     this.plateMesh.name = 'floor1-plates';
     this.plateMesh.frustumCulled = false; // positions are rewritten when the corridors change
@@ -506,19 +512,36 @@ export class Floor1Visuals implements Floor1VisualsPort {
     if (!g || !this.atlas) return;
     g.clearRect(0, 0, ATLAS.width, ATLAS_HEIGHT);
     const family = bodyFont();
+    // One text size for all three signs: the smallest size at which every label fits, so no sign has bigger letters.
+    const labels = CORRIDORS.map((letter) => models.find((m) => m.letter === letter)).filter((m): m is CorridorModel => m !== undefined);
+    const texts = labels.map((m) => `${m.letter.toUpperCase()}: ${m.archway}`);
+    const labelPx = Math.min(LABEL_PX, ...texts.map((text) => this.fitPx(g, text, family, LABEL_PX)));
+    const doorPx = this.fitPx(g, `TARGET ${target}`, family, DOOR_PX);
     CORRIDORS.forEach((letter, row) => {
       const model = models.find((m) => m.letter === letter);
       if (!model) return;
       const y = row * ATLAS.cellH;
-      this.drawCell(g, 0, y, `${letter.toUpperCase()}: ${model.archway}`, family, 38);
-      this.drawCell(g, ATLAS.cellW, y, `TARGET ${target}`, family, 64);
+      this.drawCell(g, 0, y, `${letter.toUpperCase()}: ${model.archway}`, family, labelPx);
+      this.drawCell(g, ATLAS.cellW, y, `TARGET ${target}`, family, doorPx);
     });
     this.atlas.needsUpdate = true;
   }
 
+  /** The largest font size, from `size` down, at which `text` fits the cell in at most two lines. */
+  private fitPx(g: CanvasRenderingContext2D, text: string, family: string, size: number): number {
+    const pad = 12;
+    let px = size;
+    for (; px >= 18; px -= 2) {
+      g.font = `700 ${px}px ${family}`;
+      if (wrap(g, text, ATLAS.cellW - 2 * pad).length * px * 1.15 <= ATLAS.cellH - 2 * pad) break;
+    }
+    return px;
+  }
+
   private drawCell(g: CanvasRenderingContext2D, x: number, y: number, text: string, family: string, size: number): void {
     const pad = 12;
-    g.fillStyle = '#' + PALETTE.bruisedPurple.toString(16).padStart(6, '0');
+    // A near black plum, not the wall purple: the bone letters keep a strong contrast on every sign.
+    g.fillStyle = PLATE_BACKGROUND;
     g.fillRect(x, y, ATLAS.cellW, ATLAS.cellH);
     g.strokeStyle = '#' + PALETTE.amberCandle.toString(16).padStart(6, '0');
     g.lineWidth = 4;

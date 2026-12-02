@@ -16,7 +16,7 @@ import type { PrologueDeps } from './deps';
 import { buildDoorGeometry } from './doorMesh';
 import { instanceModel, simplifyModel } from './glbInstances';
 import type { InstancePlacement } from './glbInstances';
-import { PROLOGUE_COLORS, PROLOGUE_LAYOUT, WORKBENCH, WORKBENCH_COLLIDER } from './layout';
+import { PROLOGUE_COLORS, PROLOGUE_FRANKENSTEIN, PROLOGUE_FRANKENSTEIN_COLLIDER, PROLOGUE_LAYOUT, WORKBENCH, WORKBENCH_COLLIDER } from './layout';
 import {
   CABLE_MODEL_SIZE,
   CABLE_MODEL_TRIANGLES,
@@ -25,6 +25,7 @@ import {
   createProloguePropSource,
   createPrologueModelSource,
   createPrologueTextureSource,
+  FRANKENSTEIN_MODEL_SIZE,
   PROLOGUE_MODEL_FILES,
   PROLOGUE_PROP_FILES,
   PROLOGUE_TEXTURE_FILES,
@@ -182,12 +183,20 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
       ctx.scope.object(benchRoot);
       ctx.registry.addCollider({ ...WORKBENCH_COLLIDER, enabled: true });
 
+      // ---- the patient, standing dormant beside the crypt door until the heart machine wakes ----
+      // No procedural fallback body exists for this new prop: a missing or broken .glb simply leaves it out of
+      // the scene (the collider is still added, below, only once the model is actually standing).
+      const frankensteinRoot = new THREE.Group();
+      frankensteinRoot.name = PROLOGUE_FRANKENSTEIN.name;
+      frankensteinRoot.position.set(PROLOGUE_FRANKENSTEIN.position[0], PROLOGUE_FRANKENSTEIN.position[1], PROLOGUE_FRANKENSTEIN.position[2]);
+
       // ---- optional art, each with the procedural look as its fallback ----
       const models = options.models === undefined ? createPrologueModelSource() : options.models;
       const props = options.props === undefined ? createProloguePropSource() : options.props;
       const textures = options.textures === undefined ? createPrologueTextureSource() : options.textures;
       sources = [models, props, textures];
       if (models) void upgradeWorkbench(models, () => disposed, ctx, benchRoot, bench);
+      if (models) void upgradeFrankenstein(models, () => disposed, ctx, frankensteinRoot);
       if (props) {
         const candlePlacements: InstancePlacement[] = (candleGroup?.items ?? []).map((it, i) => ({
           x: it.position[0],
@@ -223,7 +232,7 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
 
       if (!deps || !door || !heart) return; // the inert scene
 
-      const vis = new PrologueVisuals({ ctx, heart, door, scene });
+      const vis = new PrologueVisuals({ ctx, heart, door, scene, patient: frankensteinRoot });
       const ctl = new PrologueController(deps, vis);
       vis.setOnDoorOpened(() => ctl.onDoorOpened());
       visuals = vis;
@@ -289,6 +298,30 @@ async function upgradeWorkbench(
     procedural.visible = false;
   } catch (err) {
     if (!isDisposed()) console.warn(`[frankenet] prologue models: ${err instanceof Error ? err.message : String(err)}, keeping the procedural workbench`);
+  }
+}
+
+/**
+ * Loads `prologue-frankenstein.glb` once and stands it beside the crypt door, still and lifeless until the
+ * heart machine wakes (see `PrologueVisuals.setPatientAwake`, driven by the same link LED signal). Facing
+ * south into the room, scaled to `PROLOGUE_FRANKENSTEIN.height`. Adds the footprint collider only once the
+ * model is actually standing, so a missing or broken file leaves no invisible wall. Never throws.
+ */
+async function upgradeFrankenstein(source: ModelSource, isDisposed: () => boolean, ctx: FloorContext, root: THREE.Group): Promise<void> {
+  try {
+    const model = await source.load(PROLOGUE_MODEL_FILES.frankenstein);
+    if (!model) return;
+    if (isDisposed()) {
+      disposeModel(model);
+      return;
+    }
+    clayify(model, ctx, false);
+    fitModel(model, { x: 0, z: 0, bottomY: 0, size: FRANKENSTEIN_MODEL_SIZE, facing: [0, 1] });
+    root.add(model);
+    ctx.scope.object(root);
+    ctx.registry.addCollider({ ...PROLOGUE_FRANKENSTEIN_COLLIDER, enabled: true });
+  } catch (err) {
+    if (!isDisposed()) console.warn(`[frankenet] prologue frankenstein: ${err instanceof Error ? err.message : String(err)}, leaving the patient out`);
   }
 }
 

@@ -12,7 +12,7 @@ export const RACK_MODEL_SIZE = [0.9, 2.2, 0.8] as const;
 /** Where the top of the rack ends and a cable begins (the layout's CABLE_HEIGHT). */
 const CABLE_START_Y = 2.3;
 /** How far a cable falls from the rack end to the monster chest, in metres. */
-const CABLE_DROP = 0.62;
+export const CABLE_DROP = 0.62;
 
 const FRONT = 0.38; // front of the carcass
 const DOOR_X = 0.4; // door centre, 0.04 thick
@@ -77,13 +77,22 @@ export interface LedSlot {
 const LEDS_PER_ROW = 6;
 
 /** Local LED positions on the front of the panel: an amber row and a green row. */
-export function rackLedSlots(): { amber: LedSlot[]; green: LedSlot[]; all: LedSlot[] } {
+export function rackLedSlots(
+  /** Defaults are the procedural rack's panel. A loaded rack model passes the surface it found. */
+  at: { x: (z: number, y: number) => number; amberY: number; greenY: number; zFrom: number; zTo: number } = {
+    x: () => 0.425,
+    amberY: 2.07,
+    greenY: 2.0,
+    zFrom: -0.25,
+    zTo: 0.25,
+  },
+): { amber: LedSlot[]; green: LedSlot[]; all: LedSlot[] } {
   const amber: LedSlot[] = [];
   const green: LedSlot[] = [];
   for (let i = 0; i < LEDS_PER_ROW; i++) {
-    const z = -0.25 + (i * 0.5) / (LEDS_PER_ROW - 1);
-    amber.push({ x: 0.425, y: 2.07, z });
-    green.push({ x: 0.425, y: 2.0, z });
+    const z = at.zFrom + (i * (at.zTo - at.zFrom)) / (LEDS_PER_ROW - 1);
+    amber.push({ x: at.x(z, at.amberY), y: at.amberY, z });
+    green.push({ x: at.x(z, at.greenY), y: at.greenY, z });
   }
   return { amber, green, all: [...amber, ...green] };
 }

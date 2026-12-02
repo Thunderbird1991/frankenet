@@ -26,7 +26,11 @@ export function buildSignalCandleGeometry(): THREE.BufferGeometry {
   return p.build();
 }
 
-export function buildCandleStandGeometry(): THREE.BufferGeometry {
+/** Top of the drip dish: the wax (or a loaded candle model) rests on it. */
+export const STAND_DISH_TOP = 1.0;
+
+/** withCandle false leaves out the pillar candle, for a loaded candle model that stands on the dish instead. */
+export function buildCandleStandGeometry(withCandle = true): THREE.BufferGeometry {
   const p = new Parts();
   // Three clay feet and a turned brass pole.
   for (let i = 0; i < 3; i++) {
@@ -39,7 +43,7 @@ export function buildCandleStandGeometry(): THREE.BufferGeometry {
   ].map(([r, y]) => new THREE.Vector2(r, y));
   p.add(new THREE.LatheGeometry(pole, 7), KIT.gold, { wobble: 0.001 });
   // Drip dish and a fat pillar candle.
-  p.add(new THREE.CylinderGeometry(0.13, 0.05, 0.05, 9, 1).translate(0, 0.975, 0), KIT.goldDark, { wobble: 0.002 });
+  if (!withCandle) return p.build();
   p.add(new THREE.CylinderGeometry(0.045, 0.052, STAND_WAX_TOP - 1.0, 8, 1).translate(0, (STAND_WAX_TOP + 1.0) / 2, 0), KIT.bone, { wobble: 0.003 });
   p.lump(0.012, 0.8, 3, 0.8, 0.046, 1.12, 0.01, KIT.boneDark, 0);
   p.lump(0.011, 0.8, 2.4, 0.8, -0.03, 1.13, -0.036, KIT.boneDark, 0);

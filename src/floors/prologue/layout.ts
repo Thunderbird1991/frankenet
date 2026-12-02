@@ -144,3 +144,28 @@ export const WORKBENCH_COLLIDER: ColliderSpec = {
 
 export const CANDLE_STUB = { radius: 0.05, height: CANDLE_HEIGHT } as const;
 export const CABLE_STUB = { radius: 0.02, height: CABLE_LENGTH } as const;
+
+/**
+ * The patient on its feet, standing dormant beside the crypt door until the heart machine wakes. East of the
+ * door (the workbench sits to the west), against the north wall, clear of the door leaf and the door's
+ * trigger zone (`crypt-door-zone`, x 2..4, z -3.8..-1.8) and the player's path to it. Facing south into the room.
+ * `height` is 1.2x the player's standing height (eye height 1.6 m, standing height about 1.75 m): 2.1 m.
+ */
+export const PROLOGUE_FRANKENSTEIN = {
+  name: 'prologue-frankenstein',
+  position: [4.3, 0, -2.4] as Vec3,
+  height: 2.1,
+  footprint: 0.9,
+} as const;
+
+/** The patient's footprint, registered as a collider so the player cannot walk through it. */
+export const PROLOGUE_FRANKENSTEIN_COLLIDER: ColliderSpec = {
+  id: PROLOGUE_FRANKENSTEIN.name,
+  minX: PROLOGUE_FRANKENSTEIN.position[0] - PROLOGUE_FRANKENSTEIN.footprint / 2,
+  maxX: PROLOGUE_FRANKENSTEIN.position[0] + PROLOGUE_FRANKENSTEIN.footprint / 2,
+  minZ: PROLOGUE_FRANKENSTEIN.position[2] - PROLOGUE_FRANKENSTEIN.footprint / 2,
+  maxZ: PROLOGUE_FRANKENSTEIN.position[2] + PROLOGUE_FRANKENSTEIN.footprint / 2,
+};
+
+/** Uniform scale of the eye glow mesh, after it is seated on the model's face by a surface ray cast. */
+export const FRANKENSTEIN_EYE_SCALE = 0.4;

@@ -63,6 +63,10 @@ export class Renderer {
   ) {
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
+    // Linear tone mapping only scales the colour by the exposure, so exposure 1 is exactly the old look. The engine sets
+    // the exposure per floor and from the Brightness setting (see Engine.applyExposure).
+    gl.toneMapping = THREE.LinearToneMapping;
+    gl.toneMappingExposure = 1;
 
     const lost = (e: Event): void => {
       e.preventDefault();

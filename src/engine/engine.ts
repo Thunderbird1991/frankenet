@@ -17,6 +17,8 @@ import { createGltfParser } from './glbParser';
 import { Controller } from './controller';
 import { HudView } from './hudView';
 import { InteractionSystem } from './interaction';
+import { BrightnessStore } from './brightness';
+import { lightProfile } from './lightingRig';
 import { SensitivityStore } from './sensitivity';
 import { safeLocalStorage } from './storage';
 
@@ -27,6 +29,8 @@ export interface EngineOptions {
   sensitivity?: SensitivityStore;
   /** Screen fade for floor transitions. Default: the plain black DomFader. */
   fader?: Fader;
+  /** Share one Brightness store with the UI. Default: the engine makes its own over localStorage. */
+  brightness?: BrightnessStore;
   /** Called when WebGL cannot be created. Default: the built-in "WebGL is required" message. */
   onWebglUnavailable?: () => void;
   /** Loads a floor's code before it is mounted. Passed to the SceneManager. */
@@ -46,6 +50,7 @@ export class Engine {
   private readonly glb: GlbLoader;
   private debugSink: DomDebugSink | null = null;
   sensitivity: SensitivityStore | null = null;
+  brightness: BrightnessStore | null = null;
   controller: Controller | null = null;
   private hudView: HudView | null = null;
   private interaction: InteractionSystem | null = null;
@@ -104,6 +109,7 @@ export class Engine {
       ...(opts.prepareFloor ? { prepareFloor: opts.prepareFloor } : {}),
       glb: this.glb,
       fader: opts.fader ?? this.fader,
+      onFloorChange: (id) => this.applyExposure(id),
       precompile: () => this.renderer?.gl.compile(this.scene, this.camera),
       setInputEnabled: (enabled) => this.setEnabled(enabled),
       reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -111,6 +117,8 @@ export class Engine {
 
     if (this.renderer) {
       this.sensitivity = opts.sensitivity ?? new SensitivityStore(safeLocalStorage());
+      this.brightness = opts.brightness ?? new BrightnessStore(safeLocalStorage());
+      this.removers.push(this.brightness.subscribe(() => this.applyExposure(this.sceneManager.current)));
       this.controller = new Controller(this.camera, opts.canvas, this.registry, this.sensitivity);
       this.hudView = new HudView();
       this.interaction = new InteractionSystem({
@@ -149,6 +157,17 @@ export class Engine {
       this.controllerUpdate = (dt) => controller.update(dt);
       this.interactionUpdate = (dt) => interaction.update(dt);
     }
+  }
+
+  /**
+   * Sets the renderer exposure: the floor's exposure from CONFIG.lighting.floors times the Brightness setting.
+   * It is a uniform, so changing it never recompiles a shader.
+   */
+  private applyExposure(floor: FloorId | null): void {
+    const gl = this.renderer?.gl;
+    if (!gl) return;
+    const base = floor ? (lightProfile(floor)?.exposure ?? 1) : 1;
+    gl.toneMappingExposure = base * (this.brightness?.value ?? CONFIG.brightness.default);
   }
 
   /** Blocks or allows player input and movement (puzzle boards, cutscenes, transitions). */
@@ -253,3 +272,4 @@ export class Engine {
     this.scheduleFrame();
   };
 }
+

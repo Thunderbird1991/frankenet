@@ -71,6 +71,22 @@ export function buildCrtGeometry(): THREE.BufferGeometry {
   return p.build();
 }
 
+/** Top of the cabinet's plate, where a loaded monitor model stands. */
+export const CRT_CABINET_TOP = 0.66;
+
+/** Only the cabinet of the procedural CRT: feet, drawers, knobs and the top plate. A loaded monitor model stands on it. */
+export function buildCrtCabinetGeometry(): THREE.BufferGeometry {
+  const p = new Parts();
+  p.box(0.96, 0.56, 0.56, 0, 0.34, 0, KIT.wood, 0.03);
+  for (const x of [-0.4, 0.4]) for (const z of [-0.2, 0.2]) p.cyl(0.04, 0.05, 0.06, x, 0.03, z, KIT.iron, 6);
+  for (const x of [-0.24, 0.24]) {
+    p.box(0.4, 0.2, 0.02, x, 0.34, 0.285, KIT.bloodDark, 0.01);
+    p.add(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 8, 1).rotateX(Math.PI / 2).translate(x, 0.34, 0.295), KIT.gold);
+  }
+  p.box(0.98, 0.04, 0.58, 0, 0.64, 0, KIT.iron, 0.015);
+  return p.build();
+}
+
 /** The glass: a slightly bulging plane with the usual 0..1 uv, so the trace texture maps across it. */
 export function buildCrtScreenGeometry(): THREE.BufferGeometry {
   const { width, height, bulge } = CRT_SCREEN;

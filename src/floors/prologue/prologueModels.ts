@@ -13,10 +13,11 @@ export type { ModelSource, TextureSource };
 
 export const PROLOGUE_MODEL_DIR = '/assets/models/';
 
-export type PrologueModelKey = 'workbench';
+export type PrologueModelKey = 'workbench' | 'frankenstein';
 
 export const PROLOGUE_MODEL_FILES: Readonly<Record<PrologueModelKey, string>> = Object.freeze({
   workbench: 'prologue-workbench.glb',
+  frankenstein: 'prologue-frankenstein.glb',
 });
 
 /** The browser source for the Prologue's folder, or null outside a browser. */
@@ -55,3 +56,9 @@ export const CABLE_MODEL_SIZE = [0.4, 1.4, 0.4] as const;
  */
 export const CANDLE_MODEL_TRIANGLES = 700;
 export const CABLE_MODEL_TRIANGLES = 900;
+
+/**
+ * Box the Frankenstein patient model is fitted into: a tall, narrow column the height of
+ * `PROLOGUE_FRANKENSTEIN.height` (see layout.ts), as wide as a standing figure's shoulders.
+ */
+export const FRANKENSTEIN_MODEL_SIZE = [0.9, 2.1, 0.5] as const;

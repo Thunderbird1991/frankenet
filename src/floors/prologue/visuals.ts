@@ -5,8 +5,9 @@ import type { FloorContext } from '../../engine/floorContext';
 import { PALETTE } from '../../engine/palette';
 import { mulberry32 } from '../../engine/prng';
 import { CONFIG } from '../../engine/config';
+import { surfaceHit } from '../shared/glbFit';
 import type { FlashMode, PrologueVisualsPort } from './deps';
-import { HEART_GLB_ANCHORS, HEART_LED, SPARK_ANCHOR } from './layout';
+import { FRANKENSTEIN_EYE_SCALE, HEART_GLB_ANCHORS, HEART_LED, SPARK_ANCHOR } from './layout';
 
 const SPARKS = 8;
 /** Strobe failure: 9 ticks (0.75 s) of flying sparks and a decaying twitch. */
@@ -24,6 +25,8 @@ export interface PrologueVisualsOptions {
   door: Door;
   /** Used to find the .glb model that replaces the heart greybox. Without it the greybox anchors stay. */
   scene?: THREE.Object3D;
+  /** The root the patient's .glb model is added to, once loaded. Still and lifeless until the heart wakes. */
+  patient?: THREE.Object3D;
 }
 
 /**
@@ -45,6 +48,12 @@ export class PrologueVisuals implements PrologueVisualsPort {
   private readonly ledMaterial: THREE.MeshStandardMaterial;
   private readonly sparkMaterial: THREE.MeshStandardMaterial;
   private readonly sparks: THREE.InstancedMesh;
+  private readonly patient: THREE.Object3D | undefined;
+  private readonly eyeMaterial: THREE.MeshStandardMaterial;
+  private readonly eyeL: THREE.Mesh;
+  private readonly eyeR: THREE.Mesh;
+  private eyesSeated = false;
+  private patientAwake = false;
   private readonly dirs = new Float32Array(SPARKS * 3);
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
@@ -67,6 +76,7 @@ export class PrologueVisuals implements PrologueVisualsPort {
     this.heart = opts.heart;
     this.scene = opts.scene;
     this.door = opts.door;
+    this.patient = opts.patient;
 
     // LED: one sphere, off until the crimp succeeds.
     const ledGeo = ctx.scope.geometry(new THREE.SphereGeometry(HEART_LED.radius, 10, 8));
@@ -93,6 +103,20 @@ export class PrologueVisuals implements PrologueVisualsPort {
       this.dirs[i * 3 + 1] = rng() * 0.8 + 0.2;
       this.dirs[i * 3 + 2] = rng() * 1.2;
     }
+
+    // The patient's eyes: two small glow spheres, off (dark) until the heart wakes. Seated on the real
+    // face of the loaded model by a surface ray cast, the same way the Finale seats its monster's eyes.
+    const eyeGeo = ctx.scope.geometry(new THREE.IcosahedronGeometry(0.03, 1));
+    this.eyeMaterial = ctx.clay({ color: PALETTE.bone, emissive: PALETTE.verdigris });
+    this.eyeMaterial.emissiveIntensity = 0;
+    this.eyeL = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+    this.eyeR = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+    this.eyeL.name = 'frankenstein-eye-l';
+    this.eyeR.name = 'frankenstein-eye-r';
+    this.eyeL.visible = false;
+    this.eyeR.visible = false;
+    ctx.scope.object(this.eyeL);
+    ctx.scope.object(this.eyeR);
   }
 
   /** The floor forwards the moment the door has finished opening. Fires once, only after an unlock. */
@@ -123,6 +147,9 @@ export class PrologueVisuals implements PrologueVisualsPort {
     this.ledMaterial.color.set(c);
     this.ledMaterial.emissive.set(on ? PALETTE.verdigris : 0x000000);
     this.ledMaterial.emissiveIntensity = on ? 1.4 : 0;
+    // The heart's link light is the signal the patient is wired in: its eyes glow the same soft green.
+    this.patientAwake = on;
+    this.eyeMaterial.emissiveIntensity = on ? 1 : 0;
   }
 
   unlockDoor(): void {
@@ -144,6 +171,7 @@ export class PrologueVisuals implements PrologueVisualsPort {
   update(clockTime: number): void {
     // The loader removes the greybox from the scene when the model arrives. Follow the model once.
     if (!this.adopted && this.scene && this.heart.parent === null) this.adoptModel();
+    if (!this.eyesSeated && this.patient && this.patient.children.length > 0) this.seatEyes();
 
     if (this.doorWanted && !this.doorForwarded && this.door.isOpen) {
       this.doorForwarded = true;
@@ -175,6 +203,47 @@ export class PrologueVisuals implements PrologueVisualsPort {
     const [sx, sy, sz] = HEART_GLB_ANCHORS.spark;
     const spark = model.localToWorld(new THREE.Vector3(sx, sy, sz));
     this.sparkAnchor = [spark.x, spark.y + HEART_GLB_ANCHORS.sparkLift, spark.z];
+  }
+
+  /**
+   * Seats the two eye-glow spheres on the real face of the loaded patient model: a ray cast forward
+   * (toward -Z, into the face it stands with) from a point in front of each eye at head height, found as a
+   * fraction of the model's own bounding box so it holds regardless of the model's exact proportions. Runs
+   * once, after the model has had a frame to settle into the scene graph.
+   */
+  private seatEyes(): void {
+    this.eyesSeated = true;
+    const model = this.patient;
+    if (!model) return;
+    model.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(model);
+    const faceY = box.min.y + (box.max.y - box.min.y) * 0.86; // the face band, below the uneven hair spikes
+    const eyeGap = (box.max.x - box.min.x) * 0.16;
+    // The model faces +Z: its face looks that way. A ray starting in front of the face (further along +Z)
+    // and cast back toward -Z meets the face from outside, the same way the Finale's chest ring is cast.
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion()));
+    const into = forward.clone().negate();
+    const centre = box.getCenter(new THREE.Vector3());
+    for (const [eye, side] of [[this.eyeL, -1], [this.eyeR, 1]] as const) {
+      // A few tries around the expected spot, in case a hair spike or an uneven brow deflects the first ray.
+      const tries: Array<[number, number]> = [
+        [side * eyeGap, faceY],
+        [side * eyeGap * 0.7, faceY + 0.02],
+        [side * eyeGap * 1.3, faceY - 0.02],
+        [side * eyeGap, faceY - 0.04],
+      ];
+      for (const [dx, y] of tries) {
+        const origin = new THREE.Vector3(centre.x + dx, y, box.max.z + 0.3);
+        const hit = surfaceHit(model, origin, into);
+        if (hit) {
+          eye.position.copy(hit).addScaledVector(forward, 0.012);
+          eye.visible = true;
+          break;
+        }
+      }
+    }
+    this.eyeL.scale.setScalar(FRANKENSTEIN_EYE_SCALE);
+    this.eyeR.scale.setScalar(FRANKENSTEIN_EYE_SCALE);
   }
 
   private setHeartScale(factor: number): void {

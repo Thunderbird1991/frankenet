@@ -15,18 +15,24 @@ export { clayify, fitModel };
 
 export const FLOOR2_MODEL_DIR = '/assets/models/';
 
-export type Floor2ModelKey = 'ouijaTable' | 'sideTable' | 'candle';
+export type Floor2ModelKey = 'ouijaTable' | 'sideTable' | 'candle' | 'fireplace';
 
 export const FLOOR2_MODEL_FILES: Readonly<Record<Floor2ModelKey, string>> = Object.freeze({
+  // The ouija table and side table have no baked art yet, so these two names stay for when they arrive.
   ouijaTable: 'floor2-ouija-table.glb',
   sideTable: 'floor2-side-table.glb',
-  candle: 'floor2-candle.glb',
+  // The candle is shared with every floor except the Prologue (see shared-candle.glb).
+  candle: 'shared-candle.glb',
+  fireplace: 'floor2-fireplace.glb',
 });
 
 /** The browser source for Floor 2's folder, or null outside a browser. */
 export function createFloor2ModelSource(): ModelSource | null {
   return createBrowserModelSource(FLOOR2_MODEL_DIR);
 }
+
+/** Box the fireplace model is fitted into: `FIREPLACE_COLLIDER` in layout.ts, reaching from the floor to the mantel top. */
+export const FIREPLACE_MODEL_SIZE = [2.5, 1.7, 0.7] as const;
 
 export interface CandlePlacement {
   x: number;

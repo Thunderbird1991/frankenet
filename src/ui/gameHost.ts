@@ -1,5 +1,6 @@
 import type { Engine, EngineOptions } from '../engine/engine';
 import type { Fader } from '../engine/fader';
+import type { BrightnessStore } from '../engine/brightness';
 import type { SensitivityStore } from '../engine/sensitivity';
 import type { FloorModule } from '../engine/floorContext';
 import type { FloorId } from '../floors/types';
@@ -20,6 +21,8 @@ export interface EngineGameHostDeps {
   canvas: HTMLCanvasElement;
   /** The one SensitivityStore, shared with the settings panel. */
   sensitivity: SensitivityStore;
+  /** The one BrightnessStore, shared with the settings panel. */
+  brightness?: BrightnessStore;
   /** The clay smear, used for floor-to-floor transitions. */
   fader: Fader;
   floors: Partial<Record<FloorId, () => FloorModule>>;
@@ -89,6 +92,7 @@ export class EngineGameHost implements GameHost {
         fader: this.deps.fader,
         onWebglUnavailable: () => {}, // the title shows the notice instead
       };
+      if (this.deps.brightness) options.brightness = this.deps.brightness;
       if (this.deps.prepareFloor) options.prepareFloor = this.deps.prepareFloor;
       engine = make(options);
     } catch {
@@ -118,3 +122,4 @@ export class EngineGameHost implements GameHost {
     return { ok: true };
   }
 }
+

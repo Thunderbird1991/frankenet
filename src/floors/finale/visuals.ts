@@ -213,6 +213,19 @@ export class FinaleVisuals implements FinaleVisualsPort {
     s.breakStart = this.tick;
   }
 
+  /**
+   * Moves the straps onto a loaded monster model, which lies lower and shorter than the procedural one. `y` is the strap
+   * origin height and `zs` the position of each strap along the table. A strap that already broke keeps its break pose.
+   */
+  placeStraps(y: number, zs: readonly number[], widthScale: number): void {
+    this.straps.forEach((s, i) => {
+      s.baseY = y;
+      s.mesh.scale.x = widthScale;
+      s.mesh.position.z = zs[i] ?? s.mesh.position.z;
+      if (s.breakStart < 0) s.mesh.position.y = y;
+    });
+  }
+
   resetStraps(): void {
     for (const s of this.straps) {
       s.breakStart = -1;

@@ -45,6 +45,21 @@ function rampValue(r: Ramp, clockTime: number): number {
   return r.from + (r.to - r.from) * (elapsed / r.seconds);
 }
 
+/** Per-floor lighting values, from CONFIG.lighting.floors. */
+export interface LightProfile {
+  readonly exposure: number;
+  readonly ambient: number;
+  readonly sky: number;
+  readonly ground: number;
+  readonly fill: { readonly color: number; readonly intensity: number };
+}
+
+/** The lighting profile of a floor, or null for an id without one. */
+export function lightProfile(floorId: string): LightProfile | null {
+  const all = CONFIG.lighting.floors as Readonly<Record<string, LightProfile>>;
+  return all[floorId] ?? null;
+}
+
 export interface RigBuildOptions {
   /** Candle positions. The nearest to the spawn get real point lights. */
   candles: readonly Vec3[];
@@ -78,7 +93,14 @@ export class LightingRig {
   private disposed = false;
   private lastTick = Number.NaN;
 
+  private profile: LightProfile | null = null;
+
   constructor(private readonly parent: THREE.Object3D) {}
+
+  /** Chooses the floor's lighting profile. Call before `build`. Without one the rig uses the plain defaults. */
+  setFloor(floorId: string): void {
+    this.profile = lightProfile(floorId);
+  }
 
   /** Creates the lights for a floor. Call once from the floor's mount. */
   build(opts: RigBuildOptions): { lit: number[]; emissiveOnly: number[] } {
@@ -119,7 +141,10 @@ export class LightingRig {
     this.fixed.push({ light: rim, base: rimIntensity });
     this.registerTint(rim, PALETTE.cursedRed);
 
-    const hemi = new THREE.HemisphereLight(PALETTE.bone, PALETTE.bruisedPurple, Math.min(L.ambientIntensity, L.ambientMax));
+    const prof = this.profile;
+    const hemi = prof
+      ? new THREE.HemisphereLight(prof.sky, prof.ground, Math.min(prof.ambient, L.ambientMax))
+      : new THREE.HemisphereLight(PALETTE.bone, PALETTE.bruisedPurple, Math.min(L.ambientIntensity, L.ambientMax));
     this.addLight(hemi);
     this.fixed.push({ light: hemi, base: hemi.intensity });
     this.tints.push({
@@ -129,6 +154,22 @@ export class LightingRig {
       baseGround: hemi.groundColor.clone(),
       tintGround: new THREE.Color(PALETTE.driedBlood),
     });
+
+    // One soft warm fill light from the player's side. It points from the spawn into the room, so the fronts of the
+    // models are lit and not only the sides the candles reach. It casts no shadow and is not a point light. It takes the
+    // possession tint with the other lights, so the Finale still turns red.
+    if (prof) {
+      const [sx, , sz] = opts.spawn;
+      const fill = new THREE.DirectionalLight(prof.fill.color, prof.fill.intensity);
+      fill.name = 'fill-light';
+      fill.position.set(sx, 3, sz + 1.5);
+      fill.target.position.set(sx, 1, sz - 6);
+      this.addLight(fill);
+      this.parent.add(fill.target);
+      this.extras.push(fill.target);
+      this.fixed.push({ light: fill, base: prof.fill.intensity });
+      this.registerTint(fill, PALETTE.cursedRed);
+    }
 
     // Candles beyond the light budget become emissive flames, with no light.
     if (emissiveOnly.length > 0) {

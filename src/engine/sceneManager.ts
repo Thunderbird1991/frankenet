@@ -272,6 +272,7 @@ export class SceneManager {
     const start = this.now();
     const scope = new FloorScope(this.deps.scene);
     const rig = this.createRig(scope);
+    rig.setFloor?.(id); // this floor's ambient colours and fill light, read by rig.build in the floor's mount
     let floor: FloorModule | null = null;
     try {
       floor = factory();

@@ -6,6 +6,7 @@ import type { Floor2Deps } from '../floors/floor2/deps';
 import type { PrologueDeps } from '../floors/prologue/deps';
 import type { FloorId } from '../floors/types';
 import type { FloorModule } from '../engine/floorContext';
+import { BrightnessStore } from '../engine/brightness';
 import { SensitivityStore } from '../engine/sensitivity';
 import { safeLocalStorage } from '../engine/storage';
 import { PreloadCounter, bootAssetList, preloadAssets, probePlate } from './assets';
@@ -57,6 +58,8 @@ export class App {
   readonly flow: AppFlow;
   readonly settings: SettingsStore;
   readonly sensitivity: SensitivityStore;
+  /** The one Brightness store, shared with the Engine (exposure) and the settings panel (slider). */
+  readonly brightness: BrightnessStore;
   readonly smear: ClaySmear;
   readonly monitor: DataModeMonitor;
   readonly host: GameHost;
@@ -107,6 +110,7 @@ export class App {
     const reduced = typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.settings = new SettingsStore(storage, reduced);
     this.sensitivity = new SensitivityStore(storage); // the one store, shared with the Engine
+    this.brightness = new BrightnessStore(storage);
     const applyFlashing = (): void => {
       html.classList.toggle('fn-reduce-flashing', this.settings.get().reduceFlashing);
     };
@@ -132,6 +136,7 @@ export class App {
       new EngineGameHost({
         canvas: opts.canvas,
         sensitivity: this.sensitivity,
+        brightness: this.brightness,
         fader: this.smear,
         floors,
         prepareFloor: (id) => this.prepareFloor(id),
@@ -370,7 +375,7 @@ export class App {
     if (s.settingsOpen && !this.panel) {
       const opener = this.doc.activeElement as HTMLElement | null;
       this.panel = new SettingsPanel(
-        { settings: this.settings, sensitivity: this.sensitivity, onClose: () => this.flow.dispatch({ type: 'close-settings' }) },
+        { settings: this.settings, sensitivity: this.sensitivity, brightness: this.brightness, onClose: () => this.flow.dispatch({ type: 'close-settings' }) },
         this.doc,
       );
       this.root.appendChild(this.panel.element);
@@ -477,3 +482,4 @@ export class App {
     this.bootView = null;
   }
 }
+
