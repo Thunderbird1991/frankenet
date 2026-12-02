@@ -58,3 +58,15 @@ The Finale builds every prop as a procedural clay model. If one of these files e
 | `finale-grimoire-pedestal.glb` | the pedestal and the closed book | 0.8 x 1.2 x 0.6 m | +Z |
 
 Author the model facing +Z (the glTF default). The floor turns, scales (uniformly) and stands it on the floor. The lever arm and needles, the book cover, the CRT screen and the rack LEDs stay procedural on top of the model, so leave them out of the file.
+
+## Optional Floor 2 models (`public/assets/models/`)
+
+Floor 2 (Seance Ward) builds every prop as a procedural clay model. If one of these files exists, it replaces the static model. A missing file keeps the procedural model, with no error. Floor 2 also lists `ouija-table.glb`, `side-table.glb` and the other prop names through the engine's `public/assets/props/` loader, as before. There is no Floor 2 art in `public/assets/props/` or `public/assets/textures/` yet: `candles.glb`, `crypt-door.glb`, `brick-crypt.jpg` and `floor-crypt.jpg` belong to the Prologue.
+
+| File | Replaces | Fitted inside | Faces |
+|---|---|---|---|
+| `floor2-ouija-table.glb` | the ouija table, its lettering and legs (the planchette, map plane and sign text stay procedural) | 3.0 x 0.9 x 2.0 m (width x height x depth), top at 0.9 m | +Z, toward the player |
+| `floor2-side-table.glb` | the side table that holds the Tarot cards (the cards stay procedural) | 2.4 x 0.9 x 0.8 m, author it 2.4 wide and 0.8 deep, top at 0.9 m | +Z in the file, turned to face east into the room |
+| `floor2-candle.glb` | the three signal candle bodies (one loaded copy, drawn as instances) | 0.12 x 0.5 x 0.12 m, wax top at 0.5 m | any, it is round |
+
+Author the model facing +Z (the glTF default). The floor turns, scales (uniformly) and stands it on the floor. Leave the flame out of the candle file: the flame and its light stay procedural. Materials are replaced by clay materials, keeping the base colour map.

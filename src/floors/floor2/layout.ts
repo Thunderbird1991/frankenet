@@ -42,6 +42,15 @@ export const ROOM_CANDLES: Vec3[] = [
 
 const planchetteY = TABLE_SIZE[1] + 0.04;
 
+/** Centre of the entity sign: the text plate hangs here, 1.35 m north of the table's centre line. */
+export const SIGN_POS: Vec3 = [0, 1.6, -1.35];
+/** The sign is 2.6 m wide and 0.1 m deep. It hangs from chains and is thin, but a player could still walk into it. */
+const SIGN_COLLIDER = { id: 'entity-sign', minX: -1.3, maxX: 1.3, minZ: -1.42, maxZ: -1.3 } as const;
+/** Half width of a candle stand's floor collider, a little wider than its base. */
+const STAND_HALF = 0.2;
+/** Fireplace on the north wall: hearth 2.5 m wide, reaching 0.7 m into the room. The collider covers the mantel and hearth. */
+const FIREPLACE_COLLIDER = { id: 'fireplace', minX: -3.85, maxX: -1.35, minZ: -5, maxZ: -4.3 } as const;
+
 const props: PropSpec[] = [
   {
     name: 'ouija-table',
@@ -136,7 +145,18 @@ export const FLOOR2_LAYOUT: FloorLayout = {
   room: ROOM,
   spawn: { position: [0, 0, 4], yaw: 0 },
   props,
-  colliders: roomWallColliders(ROOM.width, ROOM.depth),
+  colliders: [
+    ...roomWallColliders(ROOM.width, ROOM.depth),
+    FIREPLACE_COLLIDER,
+    SIGN_COLLIDER,
+    ...ROOM_CANDLES.map((c, i) => ({
+      id: `candle-stand-${i + 1}`,
+      minX: c[0] - STAND_HALF,
+      maxX: c[0] + STAND_HALF,
+      minZ: c[2] - STAND_HALF,
+      maxZ: c[2] + STAND_HALF,
+    })),
+  ],
   zones,
   candles: [...ROOM_CANDLES, ...SIGNAL_CANDLE_NAMES.map((n) => SIGNAL_FLAME_POS[n])],
   instanced: [],
