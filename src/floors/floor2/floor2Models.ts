@@ -1,6 +1,6 @@
 // Optional .glb art for Floor 2. If `public/assets/models/<file>` exists, the floor loads it with the engine's
 // ModelSource and uses it instead of the procedural clay model. If the file is missing, the procedural model stays.
-// Same pattern as the Finale (finale/finaleModels.ts, whose fit and clay helpers are reused here).
+// Same pattern as the Finale (finale/finaleModels.ts); the fit and clay helpers live in shared/glbFit.ts.
 //
 // glTF convention: a model faces +Z. `fitModel` turns it to face the player, scales it uniformly to fit inside the
 // box of the existing collider, and stands it on the floor.
@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { FloorContext } from '../../engine/floorContext';
 import { createBrowserModelSource } from '../../engine/modelSource';
 import type { ModelSource } from '../../engine/modelSource';
-import { clayify, fitModel } from '../finale/finaleModels';
+import { clayify, fitModel } from '../shared/glbFit';
 
 export type { ModelSource };
 export { clayify, fitModel };

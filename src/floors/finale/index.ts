@@ -8,9 +8,10 @@ import type { PropSpec, Vec3 } from '../types';
 import { buildCandleStandGeometry } from './candleStandMesh';
 import { FinaleController } from './controller';
 import { buildCrtGeometry, buildCrtScreenGeometry, CRT_MODEL_SIZE, CRT_SCREEN } from './crtMonitorMesh';
-import { KIT, useVertexColors } from './clayKit';
+import { KIT, useVertexColors } from '../shared/clayKit';
 import type { FinaleDeps } from './deps';
-import { clayify, createFinaleModelSource, FINALE_MODEL_FILES, fitModel, instanceModel } from './finaleModels';
+import { createFinaleModelSource, FINALE_MODEL_FILES, instanceModel } from './finaleModels';
+import { clayify, fitModel } from '../shared/glbFit';
 import type { FinaleModelKey, ModelSource, RackPlacement } from './finaleModels';
 import {
   BookRig,

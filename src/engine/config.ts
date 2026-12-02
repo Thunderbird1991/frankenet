@@ -35,7 +35,8 @@ export const CONFIG = Object.freeze({
   glb: { maxConcurrent: 2, propsPath: '/assets/props/', dracoPath: '/draco/' },
   door: { openSeconds: 1.0, openSecondsReducedMotion: 0.1, fadeSeconds: 0.4 },
   debug: { fpsWindow: 30, updateHz: 4, lowFps: 55 },
-  perf: { maxDrawCalls: 80, maxTriangles: 150_000, maxTexturesPerFloor: 3, slowMountMs: 500 },
+  // maxTexturesPerFloor 5: the Prologue loads brick, floor, candle and cable textures, plus the shared bump map.
+  perf: { maxDrawCalls: 80, maxTriangles: 150_000, maxTexturesPerFloor: 5, slowMountMs: 500 },
   clay: {
     roughness: 0.88,
     metalness: 0.08,

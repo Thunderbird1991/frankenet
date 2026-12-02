@@ -4,7 +4,7 @@
 // east wall racks are turned by PI). Size 0.9 (x) by 2.2 (y) by 0.8 (z): the layout's RACK_SIZE and collider.
 // The geometry is built once and drawn with one InstancedMesh for all ten racks.
 import * as THREE from 'three';
-import { hash3, KIT, Parts, triplanarUv } from './clayKit';
+import { hash3, KIT, Parts, triplanarUv } from '../shared/clayKit';
 
 /** Size of the model, matching the layout's RACK_SIZE (x is the depth, z the width along the wall). */
 export const RACK_MODEL_SIZE = [0.9, 2.2, 0.8] as const;

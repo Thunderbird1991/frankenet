@@ -4,7 +4,7 @@
 // opens, so the surround is a separate InstancedMesh that stays put.
 // Surround local frame: origin on the floor, at the middle of the door, at the door's z.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from '../finale/clayKit';
+import { hash3, KIT, Parts } from '../shared/clayKit';
 import { CORRIDOR_WIDTH } from './layout';
 
 export const DOOR_MODEL_SIZE = [2, 2.4, 0.3] as const;

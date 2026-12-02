@@ -2,7 +2,7 @@
 // Local frame: the centre of the 1.6 m by 2.4 m by 0.3 m door box, front toward +Z (the room). The floor module
 // moves this mesh to sink it into the floor, so its origin must stay at the box centre.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const DOOR_SIZE = [1.6, 2.4, 0.3] as const;
 

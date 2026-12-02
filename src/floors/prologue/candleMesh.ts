@@ -7,7 +7,7 @@
 // Local frame of the flame: origin at the flame centre, 0.35 m above the floor (the layout's flame position).
 import * as THREE from 'three';
 import { flickerFactor, tickOf } from '../../engine/flicker';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 import type { Vec3 } from '../types';
 import { CANDLE_STUB } from './layout';
 

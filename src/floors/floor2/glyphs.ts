@@ -2,7 +2,7 @@
 // grid 2 units wide and 4 units tall (y points up, which is toward -Z on the table). Every stroke becomes one
 // raised clay bar, merged into the table geometry. Pure Three.js, no scene access.
 import * as THREE from 'three';
-import type { Parts } from '../finale/clayKit';
+import type { Parts } from '../shared/clayKit';
 
 type Poly = readonly number[];
 

@@ -3,7 +3,7 @@
 // Size 0.7 (x) by 0.6 (y) by 2.0 (z). The chest, eyes and straps are separate meshes, because the visuals
 // scale, light and drop them. All of them use local frames relative to the layout position of the same prop.
 import * as THREE from 'three';
-import { KIT, Parts } from './clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const MONSTER_MODEL_SIZE = [0.7, 0.6, 2.0] as const;
 

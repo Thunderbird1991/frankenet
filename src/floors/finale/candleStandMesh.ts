@@ -2,7 +2,7 @@
 // position, 1.5 m up. Without a stand those flames hang in the air, so each gets an iron pole, a dish and a wax stub.
 // Local frame: origin on the floor under the flame. The candle top is at y = 1.43, just under the flame.
 import * as THREE from 'three';
-import { KIT, Parts } from './clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 /** Height of the top of the wax, below the flame at 1.5 m. */
 export const CANDLE_TOP_Y = 1.43;

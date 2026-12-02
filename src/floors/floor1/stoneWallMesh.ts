@@ -3,7 +3,7 @@
 // wall faces, plus the backing wall the mortar shows through. Block size, tilt, depth and colour are pure functions of
 // the block position (no Math.random), so the walls look the same on every visit.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from '../finale/clayKit';
+import { hash3, KIT, Parts } from '../shared/clayKit';
 import type { WallFace } from './shellPlan';
 
 const ROW = 0.53;

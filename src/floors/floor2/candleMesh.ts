@@ -3,7 +3,7 @@
 // Candle stand: local origin on the floor, the wax top is at y = 1.16, just under the rig's flame at 1.2.
 // Flame: a teardrop 1 m tall centred on the origin, so a floor scales it to the height it needs.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const SIGNAL_CANDLE_SIZE = [0.12, 0.5, 0.12] as const;
 export const SIGNAL_CANDLE_TOP = 0.5;

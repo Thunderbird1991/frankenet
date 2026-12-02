@@ -1,7 +1,7 @@
 // Procedural clay ceiling beams for Floor 1: heavy wooden beams under the plaster, one InstancedMesh of a shared
 // unit box. Each instance is scaled to its length, set a little crooked and given its own wood colour.
 import * as THREE from 'three';
-import { hash3, KIT } from '../finale/clayKit';
+import { hash3, KIT } from '../shared/clayKit';
 import { BEAMS, WALL_HEIGHT } from './shellPlan';
 import type { BeamSpec } from './shellPlan';
 

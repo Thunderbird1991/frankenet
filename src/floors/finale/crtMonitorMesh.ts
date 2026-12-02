@@ -4,7 +4,7 @@
 // Size 1.0 (x) by 1.6 (y) by 0.6 (z): the layout's `crt-oscilloscope` box and collider.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { KIT, Parts } from './clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const CRT_MODEL_SIZE = [1, 1.6, 0.6] as const;
 

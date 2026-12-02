@@ -2,7 +2,7 @@
 // stubby arms holding a small gold packet. It floats over the hall floor and faces +Z, toward the spawn.
 // Local frame: centred on the layout prop `packet-ghost` (0.6 x 0.6 x 0.6).
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const GHOST_SIZE = [0.6, 0.6, 0.6] as const;
 

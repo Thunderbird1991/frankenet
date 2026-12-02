@@ -3,7 +3,7 @@ import type { Door } from '../../engine/door';
 import type { FloorContext, FloorModule } from '../../engine/floorContext';
 import { disposeModel } from '../../engine/glbLoader';
 import type { ModelSource } from '../../engine/modelSource';
-import { useVertexColors } from '../finale/clayKit';
+import { useVertexColors } from '../shared/clayKit';
 import { BlockBuilder } from '../shared/blocks';
 import type { Vec3 } from '../types';
 import { buildArchwayGeometry, buildPlaqueBoardGeometry } from './archwayMesh';

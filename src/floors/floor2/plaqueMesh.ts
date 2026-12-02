@@ -2,7 +2,7 @@
 // Local frame: origin at the centre of the text plate, front toward +Z. The text plane (2.4 m by 0.6 m) lies at z = 0
 // and is drawn by the floor visuals, so the backing board stays behind it and the brass bars stay outside it.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 
 export const PLAQUE_SIZE = [2.6, 0.78, 0.1] as const;
 /** The chains run from the top of the frame up to the ceiling. */

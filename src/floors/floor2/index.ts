@@ -6,7 +6,7 @@ import { flickerFactor, tickOf } from '../../engine/flicker';
 import { disposeModel } from '../../engine/glbLoader';
 import { PALETTE } from '../../engine/palette';
 import type { Collider } from '../../engine/registry';
-import { KIT, useVertexColors } from '../finale/clayKit';
+import { KIT, useVertexColors } from '../shared/clayKit';
 import { BlockBuilder } from '../shared/blocks';
 import { propCollider } from '../shared/layoutColliders';
 import type { PropSpec, Vec3 } from '../types';

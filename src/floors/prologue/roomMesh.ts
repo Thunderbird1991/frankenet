@@ -8,7 +8,7 @@
 // Stones and planks are small grids pushed outwards in the middle, so each one reads as a lump of pressed clay.
 // Variation is a pure function of position and index: no Math.random, so the room looks the same on every visit.
 import * as THREE from 'three';
-import { hash3, KIT, Parts, triplanarUv } from '../finale/clayKit';
+import { hash3, KIT, Parts, triplanarUv } from '../shared/clayKit';
 
 export interface RoomSize {
   readonly width: number;

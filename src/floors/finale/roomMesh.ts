@@ -4,7 +4,7 @@
 // Surfaces face inward. The room is centred on the origin, the floor at y = 0 (the layout's ROOM).
 // Variation is a pure function of position: no Math.random, so the room looks the same on every visit.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from './clayKit';
+import { hash3, KIT, Parts } from '../shared/clayKit';
 
 export interface RoomSize {
   readonly width: number;

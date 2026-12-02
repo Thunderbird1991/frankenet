@@ -2,7 +2,7 @@
 // sagging between them, in the colours of twisted-pair cable (verdigris blue, amber, dried blood).
 // All runs and brackets are merged into ONE geometry.
 import * as THREE from 'three';
-import { KIT, Parts } from '../finale/clayKit';
+import { KIT, Parts } from '../shared/clayKit';
 import { CABLE_RUNS } from './shellPlan';
 import type { CableRun } from './shellPlan';
 
