@@ -79,3 +79,12 @@ Author the model facing +Z (the glTF default). The floor turns, scales (uniforml
 | `textures/floor-crypt.jpg` | the flagstone floor | one 3.0 m tile, tinted by vertex colour. Without it the floor is rounded flagstones. |
 
 The two models keep their own base colour texture but get the clay material like every other .glb. Each file is optional.
+## Optional Floor 1 model (`public/assets/models/`)
+
+Floor 1 builds every prop as a procedural clay model. If `floor1-archway.glb` exists, it replaces the carved archway (header, arch stones and pilasters) at all three corridor entrances. One loaded copy is drawn three times. A missing file keeps the procedural archway, with no error.
+
+| File | Replaces | Fitted inside | Faces |
+|---|---|---|---|
+| `floor1-archway.glb` | the three archways on the hall's north wall | 2.5 x 3.2 x 0.3 m (opening width, wall height, wall thickness) | +Z, toward the hall and the player |
+
+Author the model facing +Z (the glTF default), with the opening in the middle. The floor scales it uniformly, stands it on the floor and centres it on the wall. The wooden plaque board and the target sign text stay procedural on top, at 2.75 m, so leave a clear band there.
