@@ -97,8 +97,57 @@ npm run dev
 
 ## Tests
 
-`npm test` runs 98 test files with 1002 tests (Vitest and fast-check property tests). They all passed when this README was written.
+`npm test` runs 101 test files with 1035 tests (Vitest and fast-check property tests). They all passed when this README was written.
+
+## Credits and assets
+
+**Game design, story, code direction, art direction and all prompts:** Adrian Tiamson.
+
+**3D models** (`public/assets/models` and `public/assets/props`): concept images made by Adrian Tiamson with Google Flow (Nano Banana), turned into 3D with Tripo on a paid plan with commercial rights, and optimised with glTF Transform.
+
+**Images, textures and UI art** (`public/assets/ui`, `bg`, `brand`, `sprites`, `textures`): made by Adrian Tiamson with Google Flow (Nano Banana), cleaned up in Photoshop and compressed with ffmpeg.
+
+**Music and sound effects** (`public/assets/audio`): made by Adrian Tiamson with Envato AI tools and used under the [Envato AI Product Terms](https://help.elements.envato.com/hc/en-us/articles/50430113456793-Envato-AI-Product-Terms). These files are not covered by the MIT licence and must not be extracted or redistributed on their own.
+
+**Procedural 3D models** (`src/floors`): written in code for this project with Kiro.
+
+No third-party stock art, stock music or sound packs are used.
+
+**Fonts**, self hosted through Fontsource and loaded in `src/main.ts`. Licences are from each package in `node_modules`:
+
+| Font | Package | Licence |
+| --- | --- | --- |
+| Creepster | `@fontsource/creepster` 5.3.0 | OFL-1.1 |
+| Chewy | `@fontsource/chewy` 5.3.0 | Apache-2.0 |
+| Inter | `@fontsource/inter` 5.3.0 | OFL-1.1 |
+| JetBrains Mono | `@fontsource/jetbrains-mono` 5.3.0 | OFL-1.1 |
+
+**Libraries**, from `package.json`. Licences are from each package in `node_modules`:
+
+| Package | Version | Used for | Licence |
+| --- | --- | --- | --- |
+| `three` | 0.187.0 | 3D rendering (runtime) | MIT |
+| `@modelcontextprotocol/sdk` | 1.32.2 | `frankenet-telemetry` MCP server | MIT |
+| `zod` | 4.6.7 | MCP server input schemas | MIT |
+| `vite` | 8.3.8 | dev server and build | MIT |
+| `typescript` | 7.0.2 | typecheck | Apache-2.0 |
+| `vitest` | 5.1.0 | tests | MIT |
+| `fast-check` | 4.10.2 | property tests | MIT |
+| `esbuild` | 0.28.2 | MCP server bundle | MIT |
+| `tsx` | 4.23.15 | capture scripts | MIT |
+| `@types/node`, `@types/three` | 26.6.6, 0.187.0 | type definitions | MIT |
+
+**Draco decoder:** `public/draco` holds `draco_decoder.js`, `draco_decoder.wasm` and `draco_wasm_wrapper.js`. `npm run copy:draco` copies them from `three/examples/jsm/libs/draco/gltf` at dev and build time, and the folder is not committed. The Draco library is licensed under the [Apache License 2.0](https://github.com/google/draco/blob/master/LICENSE), as stated in the README that ships with `three`.
+
+**Network data:**
+- [RIPEstat](https://stat.ripe.net/docs/) and [RIS Live](https://ris-live.ripe.net/manual/), by the RIPE NCC.
+- [Globalping](https://globalping.io/terms) terms and policies.
+- [IODA](https://ioda.inetintel.cc.gatech.edu/about), by Georgia Tech.
+
+The bundled snapshots in [`data/cache`](data/cache) are real captures from these services. Each snapshot file stores its `source` and `capturedAt`.
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE).
+The code is MIT licensed, see [`LICENSE`](LICENSE).
+
+The art, 3D models, images, music and sound files are not covered by MIT. They are covered by the terms in [Credits and assets](#credits-and-assets).
