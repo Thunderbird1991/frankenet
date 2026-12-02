@@ -2,12 +2,13 @@
 // a plank ceiling on beams, trim, pipes, cable runs, cables lying on the floor and the dark corridor behind the
 // crypt door. The room is three meshes with vertex colours: the shell (panels, ceiling, trim, pipes, corridor), the
 // stone walls and the floor. The walls and the floor are separate so each can carry its own texture.
-// Without textures they are rounded stones. With brick-crypt.jpg and floor-crypt.jpg they become smooth lumpy
+// Without textures they are rounded stones. With brick-crypt.webp and floor-flagstone.webp they become smooth lumpy
 // surfaces that the textures draw their own bricks and flagstones on, tinted by the vertex colours.
 // Surfaces face inward. The room is centred on the origin with the floor at y = 0 (the layout's ROOM).
 // Stones and planks are small grids pushed outwards in the middle, so each one reads as a lump of pressed clay.
 // Variation is a pure function of position and index: no Math.random, so the room looks the same on every visit.
 import * as THREE from 'three';
+import { TILE_METRES } from '../shared/artTextures';
 import { hash3, KIT, Parts, triplanarUv } from '../shared/clayKit';
 
 export interface RoomSize {
@@ -28,10 +29,10 @@ export const PASSAGE_LENGTH = 4.3;
 
 /** Bump-map uv per metre in clayKit's box projection. The textures are tiled relative to it. */
 const UV_PER_METRE = 1.1;
-/** One brick texture tile covers this many metres: a brick row is about 0.19 m, a chunky clay brick. */
-export const BRICK_TILE_M = 2.6;
-/** One floor texture tile covers this many metres: a flagstone is about 0.6 m across. */
-export const FLOOR_TILE_M = 3.0;
+/** One brick texture tile covers this many metres. All room textures repeat once every 2 m. */
+export const BRICK_TILE_M = TILE_METRES;
+/** One floor texture tile covers this many metres. */
+export const FLOOR_TILE_M = TILE_METRES;
 /** Value for `texture.repeat` so one tile covers `metres`. */
 export const tileRepeat = (metres: number): number => 1 / (metres * UV_PER_METRE);
 
@@ -429,7 +430,7 @@ function finish(m: Mesher): THREE.BufferGeometry {
 
 /**
  * The stone walls above the panelling. `textured` false gives staggered rounded blocks. True gives smooth lumpy surfaces
- * for brick-crypt.jpg, tiled with `tileRepeat(BRICK_TILE_M)`.
+ * for brick-crypt.webp, tiled with `tileRepeat(BRICK_TILE_M)`.
  */
 export function buildWallGeometry(room: RoomSize, door: DoorOpening, textured: boolean): THREE.BufferGeometry {
   const m = new Mesher();
@@ -443,7 +444,7 @@ export function buildWallGeometry(room: RoomSize, door: DoorOpening, textured: b
 
 /**
  * The floor. `textured` false gives staggered rounded flagstones with moss at the edges and old stains. True gives one smooth,
- * softly lumpy surface for floor-crypt.jpg, tiled with `tileRepeat(FLOOR_TILE_M)`.
+ * softly lumpy surface for floor-flagstone.webp, tiled with `tileRepeat(FLOOR_TILE_M)`.
  */
 export function buildFloorGeometry(room: RoomSize, textured: boolean): THREE.BufferGeometry {
   const { width: W, depth: D } = room;

@@ -1,5 +1,5 @@
 import { PALETTE } from '../engine/palette';
-import { cursorCss } from './assets';
+import { ASSETS, cssUrl, cursorCss } from './assets';
 import { UI_CONFIG } from './config';
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
@@ -56,5 +56,10 @@ export function applyTheme(root: { style: { setProperty(name: string, value: str
   set('--fn-font-body', FONTS.body);
   set('--fn-font-mono', FONTS.mono);
   set('--fn-cursor', cursorCss());
+  // Overlay art. A custom property holding url() is not fetched until an element uses it, so these cost nothing at the title.
+  set('--fn-art-autopsy', cssUrl(ASSETS.art.autopsy));
+  set('--fn-art-grimoire', cssUrl(ASSETS.art.grimoire));
+  set('--fn-art-scroll', cssUrl(ASSETS.art.scroll));
+  set('--fn-art-ending', cssUrl(ASSETS.art.endingDawn));
   set('--fn-hover-scale', String(UI_CONFIG.buttons.hoverScale));
 }

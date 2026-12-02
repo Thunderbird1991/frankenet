@@ -1,4 +1,5 @@
 import type { CardId, CardView, Floor2HudView, Floor2UiPort, HudBadge } from '../../floors/floor2/deps';
+import { ASSETS } from '../assets';
 import { ClayButton } from '../clayButton';
 import { Announcer } from '../finale/announcer';
 import { installTrap } from '../finale/focusTrap';
@@ -111,11 +112,19 @@ export class Floor2Ui implements Floor2UiPort {
       b.type = 'button';
       b.className = 'fn-floor2-card';
       b.dataset['burned'] = String(c.burned);
+      // The art (decorative: the card name under it says everything). If the file is missing the card is text only.
+      const art = this.doc.createElement('img');
+      art.className = 'fn-floor2-card-art';
+      art.alt = '';
+      art.decoding = 'async';
+      art.draggable = false;
+      art.src = ASSETS.art.tarot[c.id];
+      art.addEventListener('error', () => art.remove());
       const name = this.doc.createElement('strong');
       name.textContent = c.burned ? `${c.title} (burned)` : c.title;
       const desc = this.doc.createElement('span');
       desc.textContent = c.description;
-      b.append(name, desc);
+      b.append(art, name, desc);
       if (c.burned) b.setAttribute('aria-disabled', 'true');
       b.addEventListener('click', () => {
         if (c.burned) return;

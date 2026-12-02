@@ -1,6 +1,7 @@
 // Procedural clay shell of the Operating Theater: a tiled floor, tiled wainscot under plastered walls, a ceiling,
 // skirting, a chair rail, crown trim, corner posts, ceiling beams, sagging ceiling cables and a surgical lamp.
-// Everything is merged into ONE geometry with vertex colours, so the whole room is one draw call.
+// Everything is merged into two geometries with vertex colours: the shell, and the walls (grout, tiled wainscot and
+// plaster), which take tile-theater.webp once it has loaded. The floor panel with the flagstone is laid over the floor tiles.
 // Surfaces face inward. The room is centred on the origin, the floor at y = 0 (the layout's ROOM).
 // Variation is a pure function of position: no Math.random, so the room looks the same on every visit.
 import * as THREE from 'three';
@@ -111,12 +112,19 @@ class Mesher {
 
 const col = (hex: number, k = 1): THREE.Color => new THREE.Color(hex).multiplyScalar(k);
 
+/** The room as two geometries. `walls` is the part that takes the wall texture. */
+export interface RoomGeometries {
+  readonly shell: THREE.BufferGeometry;
+  readonly walls: THREE.BufferGeometry;
+}
+
 /** Builds floor, wainscot, walls, ceiling and everything fixed to them. */
-export function buildRoomGeometry(room: RoomSize): THREE.BufferGeometry {
+export function buildRoomGeometry(room: RoomSize): RoomGeometries {
   const { width: W, depth: D, height: H } = room;
   const hw = W / 2;
   const hd = D / 2;
   const m = new Mesher();
+  const wm = new Mesher(); // the walls
   const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
   const UP = V(0, 1, 0);
   const DOWN = V(0, -1, 0);
@@ -164,7 +172,7 @@ export function buildRoomGeometry(room: RoomSize): THREE.BufferGeometry {
     const len = w.u.length();
     const dir = w.u.clone().normalize();
     // Grout.
-    m.tile(w.o.clone(), w.o.clone().addScaledVector(w.u, 1), w.o.clone().addScaledVector(w.u, 1).setY(WAINSCOT), w.o.clone().setY(WAINSCOT), col(KIT.bloodDark, 0.3), w.n);
+    wm.tile(w.o.clone(), w.o.clone().addScaledVector(w.u, 1), w.o.clone().addScaledVector(w.u, 1).setY(WAINSCOT), w.o.clone().setY(WAINSCOT), col(KIT.bloodDark, 0.3), w.n);
     // Tiles.
     const cols = Math.round(len / TILE);
     const rows = Math.round(WAINSCOT / TILE);
@@ -181,12 +189,12 @@ export function buildRoomGeometry(room: RoomSize): THREE.BufferGeometry {
         const bottom = Math.exp(-(r * TILE) * 1.2);
         tint.multiplyScalar(1 - 0.25 * bottom);
         if (h > 0.94) tint.lerp(col(KIT.bloodDark), 0.4); // a cracked, stained tile
-        m.tile(a, b, cc, d, tint.clone(), w.n);
+        wm.tile(a, b, cc, d, tint.clone(), w.n);
       }
     }
     // Plaster above, a smooth grid with soft bumps and colour that darkens toward the ceiling.
     const plasterH = H - WAINSCOT;
-    m.grid(
+    wm.grid(
       w.o.clone().setY(WAINSCOT),
       w.u.clone(),
       V(0, plasterH, 0),
@@ -267,7 +275,9 @@ export function buildRoomGeometry(room: RoomSize): THREE.BufferGeometry {
   p.add(new THREE.CylinderGeometry(0.2, 0.5, 0.16, 14, 1).translate(0, H - 0.98, 0), KIT.boneDark, { wobble: 0.003 });
   p.lump(0.09, 1, 0.6, 1, 0, H - 1.08, 0, KIT.amber, 1);
 
-  return p.build();
+  const pw = new Parts();
+  pw.addPainted(wm.geometry());
+  return { shell: p.build(), walls: pw.build() };
 }
 
 function h3(v: THREE.Vector3, k: number): number {

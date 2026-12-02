@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { FloorContext, FloorModule } from '../../engine/floorContext';
 import { disposeModel } from '../../engine/glbLoader';
 import { PALETTE } from '../../engine/palette';
+import { ART_FILES, buildFloorPanel, createArtTextureSource, loadArt, skin } from '../shared/artTextures';
+import type { TextureSource } from '../shared/artTextures';
 import { BlockBuilder } from '../shared/blocks';
 import { propCollider } from '../shared/layoutColliders';
 import type { PropSpec, Vec3 } from '../types';
@@ -54,6 +56,8 @@ const GRIMOIRE = 'grimoire';
 export interface FinaleOptions {
   /** Where optional .glb models come from. Default: the page's own `/assets/models/`, or none outside a browser. */
   models?: ModelSource | null;
+  /** Where the wall and floor textures come from. Default: the page's `/assets/textures/`, or none outside a browser. */
+  textures?: TextureSource | null;
 }
 
 /**
@@ -68,6 +72,7 @@ export function createFinale(deps?: FinaleDeps, options: FinaleOptions = {}): Fl
   let visuals: FinaleVisuals | null = null;
   let controller: FinaleController | null = null;
   let source: ModelSource | null = null;
+  let textureSource: TextureSource | null = null;
   let disposed = false;
   let offs: Array<() => void> = [];
   const layout = FINALE_LAYOUT;
@@ -119,7 +124,14 @@ export function createFinale(deps?: FinaleDeps, options: FinaleOptions = {}): Fl
       b.registerLayoutBasics(layout);
 
       // ---- the room ----
-      ctx.scope.object(mesh('room-shell', own(buildRoomGeometry(layout.room)), kit, [0, 0, 0]));
+      const room = buildRoomGeometry(layout.room);
+      ctx.scope.object(mesh('room-shell', own(room.shell), kit, [0, 0, 0]));
+      // The walls are their own mesh and material, so tile-theater.webp can go on them alone.
+      const wallSkin = useVertexColors(ctx.clay({ color: 0xffffff }));
+      ctx.scope.object(mesh('room-walls', own(room.walls), wallSkin, [0, 0, 0]));
+      const textures = options.textures === undefined ? createArtTextureSource() : options.textures;
+      textureSource = textures;
+      if (textures) void upgradeTextures(textures, () => disposed, ctx, { wallSkin, walls: room.walls, room: layout.room });
       const standGeo = own(buildCandleStandGeometry());
       b.instanced(
         'candle-stands',
@@ -362,6 +374,8 @@ export function createFinale(deps?: FinaleDeps, options: FinaleOptions = {}): Fl
       disposed = true;
       source?.dispose();
       source = null;
+      textureSource?.dispose();
+      textureSource = null;
       controller?.dispose();
       controller = null;
       for (const off of offs) off();
@@ -428,5 +442,39 @@ async function upgradeFromModels(
     }
   } catch (err) {
     if (!isDisposed()) console.warn(`[frankenet] finale models: ${err instanceof Error ? err.message : String(err)}, keeping the procedural models`);
+  }
+}
+
+interface TextureTargets {
+  wallSkin: THREE.MeshStandardMaterial;
+  walls: THREE.BufferGeometry;
+  room: { readonly width: number; readonly depth: number };
+}
+
+/** Colour gains. The theatre is lit by few candles and the possession red, and the textures are darker than bare clay. */
+const WALL_GAIN = 1.5;
+const FLOOR_GAIN = 1.5;
+/** The floor panel stands this high, above the tallest procedural floor tile (about 1.6 cm). */
+const FLOOR_PANEL_Y = 0.02;
+
+/**
+ * Loads tile-theater.webp and floor-flagstone.webp. The tile goes on the walls. The flagstone goes on a floor panel laid
+ * over the procedural floor tiles. A file that fails leaves its surface as it was. Never throws.
+ */
+async function upgradeTextures(source: TextureSource, isDisposed: () => boolean, ctx: FloorContext, t: TextureTargets): Promise<void> {
+  const loaded = await loadArt(source, isDisposed, 'finale', [ART_FILES.tile, ART_FILES.flagstone]);
+  if (!loaded) return;
+  const [tile, flagstone] = loaded;
+  if (tile) skin(ctx, tile, { material: t.wallSkin, geometries: [t.walls], gain: WALL_GAIN });
+  if (flagstone) {
+    const hw = t.room.width / 2;
+    const hd = t.room.depth / 2;
+    const geometry = ctx.scope.geometry(buildFloorPanel([{ minX: -hw, maxX: hw, minZ: -hd, maxZ: hd }], FLOOR_PANEL_Y));
+    const material = ctx.clay({ color: 0xffffff });
+    const floor = new THREE.Mesh(geometry, material);
+    floor.name = 'floor-panel';
+    floor.receiveShadow = true;
+    ctx.scope.object(floor);
+    skin(ctx, flagstone, { material, geometries: [geometry], gain: FLOOR_GAIN });
   }
 }

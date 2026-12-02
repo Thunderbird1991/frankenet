@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Loads optional image textures that a floor looks for by file name, for example `public/assets/textures/brick-crypt.jpg`.
+ * Loads optional image textures that a floor looks for by file name, for example `public/assets/textures/brick-crypt.webp`.
  * The request lives here in the engine, never in a floor module. A missing or broken file gives `null` and is remembered,
  * so one file is requested once. The texture belongs to the caller, who tracks it in the floor scope.
  */

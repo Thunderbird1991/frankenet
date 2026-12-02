@@ -5,7 +5,10 @@ import type { FloorContext, FloorModule } from '../../engine/floorContext';
 import { flickerFactor, tickOf } from '../../engine/flicker';
 import { disposeModel } from '../../engine/glbLoader';
 import { PALETTE } from '../../engine/palette';
+import { createBrowserTextureSource } from '../../engine/textureSource';
 import type { Collider } from '../../engine/registry';
+import { ART_FILES, buildFloorPanel, createArtTextureSource, fitTexture, loadArt, skin } from '../shared/artTextures';
+import type { TextureSource } from '../shared/artTextures';
 import { KIT, useVertexColors } from '../shared/clayKit';
 import { BlockBuilder } from '../shared/blocks';
 import { propCollider } from '../shared/layoutColliders';
@@ -16,11 +19,14 @@ import type { CardId, Floor2Deps } from './deps';
 import { buildDoorGeometry } from './doorMesh';
 import { clayify, createFloor2ModelSource, FLOOR2_MODEL_FILES, fitModel, instanceCandleModel } from './floor2Models';
 import type { CandlePlacement, ModelSource } from './floor2Models';
-import { buildOuijaTableGeometry, buildPlanchetteGeometry } from './ouijaTableMesh';
+import { drawBoardLetters, LETTER_CANVAS, LETTERS_Y, MAP_SIZE, MAP_Y } from './boardTop';
+import { CARD_CANVAS, drawCardFace } from './cardFace';
+import { buildOuijaLetteringGeometry, buildOuijaTableGeometry, buildPlanchetteGeometry } from './ouijaTableMesh';
 import { buildPlaqueGeometry, PLAQUE_SIZE } from './plaqueMesh';
 import { buildRoomGeometry } from './roomMesh';
 import { buildCardGeometry, buildSideTableGeometry } from './sideTableMesh';
 import type { CardSymbol } from './sideTableMesh';
+import { CARD_TITLE } from './strings';
 import { Floor2Visuals } from './visuals';
 import {
   CANDLE_BODY,
@@ -82,8 +88,29 @@ const CARD_SYMBOL: Readonly<Record<string, CardSymbol>> = {
 export interface Floor2Options {
   /** Where optional .glb models come from. Default: the page's own `/assets/models/`, or none outside a browser. */
   models?: ModelSource | null;
+  /** Where the wall, floor and ouija map textures come from. Default: the page's `/assets/textures/`, or none outside a browser. */
+  textures?: TextureSource | null;
+  /** Where the Tarot card art comes from. Default: the page's `/assets/sprites/`, or none outside a browser. */
+  sprites?: TextureSource | null;
 }
 
+/** Folder of the Tarot card art, and the file of each card. */
+const SPRITE_DIR = '/assets/sprites/';
+const CARD_ART: Readonly<Record<CardId, string>> = {
+  'power-cut': 'tarot-power-cut.webp',
+  'broken-route': 'tarot-broken-route.webp',
+  firewall: 'tarot-firewall.webp',
+};
+/** Colour gains for the textured surfaces. The textures are darker than bare clay and the ward is lit by candles. */
+const WALL_GAIN = 1.5;
+const FLOOR_GAIN = 1.5;
+const MAP_GAIN = 1.6;
+const CARD_GAIN = 1.5;
+/** The floor panel stands this high: above the planks (top at 2 mm), below the rug (14 mm). */
+const FLOOR_PANEL_Y = 0.005;
+/** The card face is a plane laid on the card, a little inside its border. */
+const CARD_FACE_SIZE: readonly [number, number] = [0.27, 0.405];
+const CARD_FACE_Y = 0.0085;
 /** Flame glow at a flicker factor of 1. */
 const FLAME_EMISSIVE = 1.3;
 
@@ -102,6 +129,7 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
   let visuals: Floor2Visuals | null = null;
   let offInteract: (() => void) | null = null;
   let source: ModelSource | null = null;
+  const textureSources: TextureSource[] = [];
   let disposed = false;
   let flameMaterial: THREE.MeshStandardMaterial | null = null;
   let flickerTick = Number.NaN;
@@ -125,6 +153,8 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
 
       // One clay material with vertex colours serves every static model.
       const kit = useVertexColors(ctx.clay({ color: 0xffffff }));
+      const wallSkin = useVertexColors(ctx.clay({ color: 0xffffff }));
+      let wallGeometry: THREE.BufferGeometry | null = null;
       const own = <G extends THREE.BufferGeometry>(g: G): G => ctx.scope.geometry(g);
       const mesh = (name: string, geometry: THREE.BufferGeometry, at: Vec3, cast = false): THREE.Mesh => {
         const m = new THREE.Mesh(geometry, kit);
@@ -155,11 +185,19 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
       // ---- the room: floor, rug, walls, trim, fireplace, windows, frames and the doorway ----
       const doorSpec = layout.props.find((p) => p.kind === 'door');
       if (doorSpec) {
-        mesh('room-shell', own(buildRoomGeometry(layout.room, { x: doorSpec.position[0], width: doorSpec.size[0], height: doorSpec.size[1] })), [0, 0, 0]);
+        const room = buildRoomGeometry(layout.room, { x: doorSpec.position[0], width: doorSpec.size[0], height: doorSpec.size[1] });
+        mesh('room-shell', own(room.shell), [0, 0, 0]);
+        // The walls and wainscot panels are their own mesh and material, so wood-ouija.webp can go on them alone.
+        const wallMesh = new THREE.Mesh(own(room.walls), wallSkin);
+        wallMesh.name = 'room-walls';
+        wallMesh.receiveShadow = true;
+        ctx.scope.object(wallMesh);
+        wallGeometry = room.walls;
       }
 
       // ---- props ----
       let tableBody: THREE.Mesh | null = null;
+      let oldLettering: THREE.Mesh | null = null;
       let sideTableBody: THREE.Mesh | null = null;
       for (const spec of layout.props) {
         const [px, , pz] = spec.position;
@@ -173,6 +211,12 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
           }
         } else if (spec.name === 'ouija-table') {
           tableBody = prop(spec, buildOuijaTableGeometry(), [0, 0, 0]);
+          // The raised lettering rides on the table, so a model that replaces the table takes it away too.
+          const lettering = new THREE.Mesh(own(buildOuijaLetteringGeometry()), kit);
+          lettering.name = 'ouija-lettering';
+          lettering.receiveShadow = true;
+          tableBody.add(lettering);
+          oldLettering = lettering;
         } else if (spec.name === 'planchette') {
           planchette = mesh(spec.name, own(buildPlanchetteGeometry()), spec.position, spec.hero);
           ctx.glb.register({ name: spec.name, object: planchette, hero: spec.hero });
@@ -190,6 +234,16 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
           b.block(spec, c.table);
         }
       }
+
+      // ---- the board top: a plane laid over the table top (not the legs). It is dried blood red until the map loads. ----
+      // With data (deps) it is always there, as before. Without data it appears only when the map arrives.
+      const mapMaterial = ctx.clay({ color: PALETTE.driedBlood });
+      const mapPlane = new THREE.Mesh(own(new THREE.PlaneGeometry(MAP_SIZE[0], MAP_SIZE[1])), mapMaterial);
+      mapPlane.name = 'map-plane';
+      mapPlane.rotation.x = -Math.PI / 2;
+      mapPlane.position.set(0, MAP_Y, 0);
+      mapPlane.receiveShadow = true;
+      if (deps) ctx.scope.object(mapPlane);
 
       // ---- candles: three signal candles and four stands, each one InstancedMesh with one shared geometry ----
       const candleGeo = own(buildSignalCandleGeometry());
@@ -259,6 +313,22 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
         });
       }
 
+      // ---- optional image art, loaded with this floor: walls, floor, the ouija map and the Tarot card faces ----
+      const textures = options.textures === undefined ? createArtTextureSource() : options.textures;
+      const sprites = options.sprites === undefined ? createBrowserTextureSource(SPRITE_DIR) : options.sprites;
+      for (const t of [textures, sprites]) if (t) textureSources.push(t);
+      if (textures) {
+        void upgradeTextures(textures, () => disposed, ctx, {
+          wallSkin,
+          wallGeometry,
+          mapPlane,
+          mapMaterial,
+          oldLettering,
+          room: layout.room,
+        });
+      }
+      if (sprites) void upgradeCards(sprites, () => disposed, ctx, cards);
+
       if (deps && planchette && door) {
         const vis = new Floor2Visuals({
           ctx,
@@ -309,6 +379,8 @@ export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): Fl
       disposed = true;
       source?.dispose();
       source = null;
+      for (const t of textureSources) t.dispose();
+      textureSources.length = 0;
       offInteract?.();
       offInteract = null;
       controller?.dispose();
@@ -384,4 +456,107 @@ async function upgradeFromModels(source: ModelSource, isDisposed: () => boolean,
   } catch (err) {
     if (!isDisposed()) console.warn(`[frankenet] floor 2 models: ${err instanceof Error ? err.message : String(err)}, keeping the procedural models`);
   }
+}
+
+interface TextureTargets {
+  wallSkin: THREE.MeshStandardMaterial;
+  wallGeometry: THREE.BufferGeometry | null;
+  mapPlane: THREE.Mesh;
+  mapMaterial: THREE.MeshStandardMaterial;
+  oldLettering: THREE.Mesh | null;
+  room: { readonly width: number; readonly depth: number };
+}
+
+/**
+ * Loads wood-ouija.webp, floor-flagstone.webp and ouija-world-map.webp. The wood goes on the walls and wainscot panels, the
+ * flagstone on a floor panel laid just over the planks, and the map on the board top with the letters A to Z, YES and NO
+ * drawn around its edge. A file that fails leaves its surface as it was. Never throws.
+ */
+async function upgradeTextures(source: TextureSource, isDisposed: () => boolean, ctx: FloorContext, t: TextureTargets): Promise<void> {
+  const loaded = await loadArt(source, isDisposed, 'floor2', [ART_FILES.wood, ART_FILES.flagstone, ART_FILES.map]);
+  if (!loaded) return;
+  const [wood, flagstone, map] = loaded;
+  if (wood && t.wallGeometry) skin(ctx, wood, { material: t.wallSkin, geometries: [t.wallGeometry], gain: WALL_GAIN });
+  if (flagstone) {
+    const hw = t.room.width / 2;
+    const hd = t.room.depth / 2;
+    const geometry = ctx.scope.geometry(buildFloorPanel([{ minX: -hw, maxX: hw, minZ: -hd, maxZ: hd }], FLOOR_PANEL_Y));
+    const material = ctx.clay({ color: 0xffffff });
+    const floor = new THREE.Mesh(geometry, material);
+    floor.name = 'floor-panel';
+    floor.receiveShadow = true;
+    ctx.scope.object(floor);
+    skin(ctx, flagstone, { material, geometries: [geometry], gain: FLOOR_GAIN });
+  }
+  if (map) {
+    ctx.scope.texture(fitTexture(map));
+    t.mapMaterial.map = map;
+    t.mapMaterial.color.setScalar(MAP_GAIN);
+    t.mapMaterial.needsUpdate = true;
+    if (!t.mapPlane.parent) ctx.scope.object(t.mapPlane);
+    addBoardLetters(ctx);
+    if (t.oldLettering) t.oldLettering.visible = false;
+  }
+}
+
+/** The letters A to Z, YES and NO on a transparent plane over the map. Unlit, so they stay readable in the dark ward. */
+function addBoardLetters(ctx: FloorContext): void {
+  const canvas = document.createElement('canvas');
+  canvas.width = LETTER_CANVAS[0];
+  canvas.height = LETTER_CANVAS[1];
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  drawBoardLetters(g);
+  const tex = ctx.scope.texture(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const material = ctx.scope.material(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  const plane = new THREE.Mesh(ctx.scope.geometry(new THREE.PlaneGeometry(MAP_SIZE[0], MAP_SIZE[1])), material);
+  plane.name = 'board-letters';
+  plane.rotation.x = -Math.PI / 2;
+  plane.position.set(0, LETTERS_Y, 0);
+  ctx.scope.object(plane);
+}
+
+/**
+ * Loads the three card faces and lays each on its card: the art with the card name in readable text under it, as one
+ * plane that is a child of the card, so it moves with the card and burning the card hides it. A file that fails leaves the
+ * procedural card. Never throws.
+ */
+async function upgradeCards(source: TextureSource, isDisposed: () => boolean, ctx: FloorContext, cards: ReadonlyMap<CardId, THREE.Object3D>): Promise<void> {
+  const ids = [...cards.keys()];
+  const loaded = await loadArt(source, isDisposed, 'floor2 cards', ids.map((id) => CARD_ART[id]));
+  if (!loaded) return;
+  ids.forEach((id, i) => {
+    const art = loaded[i];
+    const card = cards.get(id);
+    if (!art || !card) return;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = CARD_CANVAS[0];
+      canvas.height = CARD_CANVAS[1];
+      const g = canvas.getContext('2d');
+      const image = art.image as CanvasImageSource & { width: number; height: number };
+      if (!g || !image) return;
+      drawCardFace(g, image, CARD_TITLE[id]);
+      // The image was only a source for the canvas, so it never goes to the GPU.
+      art.dispose();
+      const tex = ctx.scope.texture(new THREE.CanvasTexture(canvas));
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 8;
+      const material = ctx.clay({ color: 0xffffff, map: tex });
+      material.color.setScalar(CARD_GAIN);
+      const face = new THREE.Mesh(ctx.scope.geometry(new THREE.PlaneGeometry(CARD_FACE_SIZE[0], CARD_FACE_SIZE[1])), material);
+      face.name = `card-face-${id}`;
+      face.rotation.x = -Math.PI / 2;
+      face.position.y = CARD_FACE_Y;
+      card.add(face);
+    } catch (err) {
+      console.warn(`[frankenet] floor2 card "${id}": ${err instanceof Error ? err.message : String(err)}, keeping the procedural card`);
+    }
+  });
 }

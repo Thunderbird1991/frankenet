@@ -1,4 +1,4 @@
-// Floor 2 visuals: Map_Plane with a label, stepped planchette slide, three flames, region glow, card burn and door unlock.
+// Floor 2 visuals: the entity label (the Map_Plane itself is made by the floor), stepped planchette slide, three flames, region glow, card burn and door unlock.
 // No telemetry is decided here and no randomness is used for telemetry: the landing spot is a hash of the entity.
 // GPU resources are made through the floor scope, so the floor's dispose frees them (threejs-conventions).
 import * as THREE from 'three';
@@ -10,9 +10,8 @@ import type { CardId, Floor2VisualsPort } from './deps';
 import { FLOOR2_CONFIG } from './config';
 import { PLANCHETTE_BASE, SIGN_POS, type SignalCandleName } from './layout';
 
-/** The ouija table top is 3 m by 2 m, 0.9 m high. The map sits just above it. */
+/** The ouija table top is 0.9 m high. The map plane (made by the floor, see boardTop.ts) sits just above it. */
 const TABLE_TOP_Y = 0.9;
-const MAP_SIZE: readonly [number, number] = [2.8, 1.8];
 const LABEL_SIZE: readonly [number, number] = [2.4, 0.6];
 const LABEL_POS: readonly [number, number, number] = SIGN_POS;
 const GLOW_RADIUS = 0.28;
@@ -57,7 +56,6 @@ export interface Floor2VisualsOptions {
 }
 
 export class Floor2Visuals implements Floor2VisualsPort {
-  private readonly mapPlane: THREE.Mesh;
   private readonly label: THREE.Mesh;
   private readonly glow: THREE.Mesh;
   private readonly glowMat: THREE.MeshBasicMaterial;
@@ -71,14 +69,6 @@ export class Floor2Visuals implements Floor2VisualsPort {
 
   constructor(private readonly o: Floor2VisualsOptions) {
     const { scope } = o.ctx;
-
-    const mapGeo = scope.geometry(new THREE.PlaneGeometry(MAP_SIZE[0], MAP_SIZE[1]));
-    this.mapPlane = new THREE.Mesh(mapGeo, o.builder.material(PALETTE.driedBlood));
-    this.mapPlane.name = 'map-plane';
-    this.mapPlane.rotation.x = -Math.PI / 2;
-    this.mapPlane.position.set(0, TABLE_TOP_Y + 0.004, 0);
-    this.mapPlane.receiveShadow = true;
-    scope.object(this.mapPlane);
 
     this.canvas = document.createElement('canvas');
     this.canvas.width = CANVAS[0];

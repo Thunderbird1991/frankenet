@@ -1,7 +1,8 @@
 // Procedural clay shell of the Seance Ward: plank floor under a woven rug, plastered walls with wainscot panels and
 // crown trim, ceiling beams, a fireplace, two curtained windows, old portrait frames, the doorway of the Finale door
 // with its frame and threshold, and the dark passage behind it.
-// Everything is merged into ONE geometry with vertex colours, so the whole room is one draw call.
+// Everything is merged into two geometries with vertex colours: the shell, and the walls (plaster slabs and wainscot
+// panels), which take the wood texture once wood-ouija.webp has loaded. The two are two draw calls.
 // The room is centred on the origin, the floor at y = 0. Variation is a pure function of position, no Math.random.
 //
 // Wall frames: for each wall, `u` runs along the wall, `y` is the height and `n` is the distance into the room.
@@ -56,8 +57,15 @@ function gaps(from: number, to: number, excludes: ReadonlyArray<readonly [number
   return out.filter(([a, b]) => b - a > 0.05);
 }
 
-export function buildRoomGeometry(room: RoomSize, door: DoorOpening): THREE.BufferGeometry {
+/** The room as two geometries. `walls` is the part that takes the wall texture. */
+export interface RoomGeometries {
+  readonly shell: THREE.BufferGeometry;
+  readonly walls: THREE.BufferGeometry;
+}
+
+export function buildRoomGeometry(room: RoomSize, door: DoorOpening): RoomGeometries {
   const p = new Parts();
+  const pw = new Parts();
   const { width: W, depth: D, height: H } = room;
   const hw = W / 2;
   const hd = D / 2;
@@ -70,11 +78,11 @@ export function buildRoomGeometry(room: RoomSize, door: DoorOpening): THREE.Buff
   };
 
   /** A box on a wall, centred at (u, y, n), with its local +Z facing into the room. */
-  const wb = (w: Wall, sx: number, sy: number, sz: number, u: number, y: number, n: number, color: number): void => {
+  const wb = (w: Wall, sx: number, sy: number, sz: number, u: number, y: number, n: number, color: number, into: Parts = p): void => {
     const c = Math.cos(w.yaw);
     const s = Math.sin(w.yaw);
     const g = new THREE.BoxGeometry(sx, sy, sz).rotateY(w.yaw).translate(w.ox + u * c + n * s, y, w.oz - u * s + n * c);
-    p.add(g, color);
+    into.add(g, color);
   };
   /** A lump on a wall. */
   const wl = (w: Wall, r: number, sx: number, sy: number, sz: number, u: number, y: number, n: number, color: number, detail = 0): void => {
@@ -114,7 +122,7 @@ export function buildRoomGeometry(room: RoomSize, door: DoorOpening): THREE.Buff
   // ---- plaster walls, each in pieces so the tone drifts ----
   const plaster = (i: number): number => mix(KIT.purple, KIT.black, 0.1 + 0.25 * hash3(i, 9, 2));
   const slab = (w: Wall, u0: number, u1: number, y0: number, y1: number, i: number): void =>
-    wb(w, u1 - u0, y1 - y0, WALL_T, (u0 + u1) / 2, (y0 + y1) / 2, -WALL_T / 2, plaster(i));
+    wb(w, u1 - u0, y1 - y0, WALL_T, (u0 + u1) / 2, (y0 + y1) / 2, -WALL_T / 2, plaster(i), pw);
   const north = walls.north;
   const dx0 = door.x - door.width / 2;
   const dx1 = door.x + door.width / 2;
@@ -138,11 +146,11 @@ export function buildRoomGeometry(room: RoomSize, door: DoorOpening): THREE.Buff
     for (const [a, b] of runs) {
       const mid = (a + b) / 2;
       const len = b - a;
-      wb(w, len, WAINSCOT - 0.14, 0.05, mid, 0.14 + (WAINSCOT - 0.14) / 2, 0.025, KIT.bloodDark);
+      wb(w, len, WAINSCOT - 0.14, 0.05, mid, 0.14 + (WAINSCOT - 0.14) / 2, 0.025, KIT.bloodDark, pw);
       wb(w, len, 0.14, 0.08, mid, 0.07, 0.04, KIT.wood); // skirting
       wb(w, len, 0.07, 0.09, mid, WAINSCOT + 0.01, 0.045, KIT.wood); // chair rail
       for (let u = Math.ceil((a + 0.5) / 1.1) * 1.1; u < b - 0.5; u += 1.1) {
-        wb(w, 0.78, 0.6, 0.03, u, 0.62, 0.062, mix(KIT.bloodDark, KIT.purple, 0.25 + 0.3 * hash3(u, 4, w.yaw)));
+        wb(w, 0.78, 0.6, 0.03, u, 0.62, 0.062, mix(KIT.bloodDark, KIT.purple, 0.25 + 0.3 * hash3(u, 4, w.yaw)), pw);
       }
     }
     wb(w, w.length, 0.12, 0.12, 0, H - 0.06, 0.06, KIT.wood); // crown trim
@@ -246,5 +254,5 @@ export function buildRoomGeometry(room: RoomSize, door: DoorOpening): THREE.Buff
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 13; i++) p.flat(0.07, 0.01, 0.16, sx * (rw / 2 + 0.07), 0.005, -rd / 2 + 0.2 + i * ((rd - 0.4) / 12), KIT.bone);
   }
-  return p.build();
+  return { shell: p.build(), walls: pw.build() };
 }
