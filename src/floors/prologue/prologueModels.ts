@@ -8,6 +8,7 @@ import type { ModelSource } from '../../engine/modelSource';
 import { ART_FILES } from '../shared/artTextures';
 import { createBrowserTextureSource } from '../../engine/textureSource';
 import type { TextureSource } from '../../engine/textureSource';
+import { PROLOGUE_FRANKENSTEIN } from './layout';
 
 export type { ModelSource, TextureSource };
 
@@ -58,7 +59,7 @@ export const CANDLE_MODEL_TRIANGLES = 700;
 export const CABLE_MODEL_TRIANGLES = 900;
 
 /**
- * Box the Frankenstein patient model is fitted into: a tall, narrow column the height of
- * `PROLOGUE_FRANKENSTEIN.height` (see layout.ts), as wide as a standing figure's shoulders.
+ * Box the Frankenstein patient model is fitted into, and the box of its collider (see layout.ts). The model's own
+ * proportions are 0.67 x 1.0 x 0.37, so inside this box the height (2.5 m) sets the scale, not the width or depth.
  */
-export const FRANKENSTEIN_MODEL_SIZE = [0.9, 2.1, 0.5] as const;
+export const FRANKENSTEIN_MODEL_SIZE = [PROLOGUE_FRANKENSTEIN.width, PROLOGUE_FRANKENSTEIN.height, PROLOGUE_FRANKENSTEIN.depth] as const;

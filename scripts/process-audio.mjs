@@ -30,8 +30,12 @@ const QUIET = new Map([
   ['crimp.mp3', -30],
   ['spark-crackle.mp3', -27],
   ['wire-wrong.mp3', -26],
-  ['strand-drop.mp3', -28],
+  ['strand-drop.mp3', -22],
 ]);
+/** Loops with their own loudness target (LUFS). The lab loop holds the water drips, so it sits lower. */
+const LOOP_TARGETS = new Map([['lab-ambience-loop.mp3', -27]]);
+/** Loops that always get a low-pass, at this corner frequency (Hz), whatever the hiss check says. */
+const LOWPASS_HZ = new Map([['lab-ambience-loop.mp3', 5000]]);
 /** The two loudest sounds. The brief caps them at -16 LUFS, so the target keeps a margin. */
 const LOUD = new Map([
   ['possession-sting.mp3', -17],
@@ -137,7 +141,9 @@ function processLoop(name, input, tmp) {
 
   // Hiss check: how close is the band above 8 kHz to the whole signal?
   const hf = meanDb(raw, 'highpass=f=8000:poles=2') - meanDb(raw, '');
-  const lowpass = hf > HISS_THRESHOLD_DB;
+  const lowpassHz = LOWPASS_HZ.get(name) ?? 8000;
+  const lowpass = LOWPASS_HZ.has(name) || hf > HISS_THRESHOLD_DB;
+  const loopLufs = LOOP_TARGETS.get(name) ?? LOOP_LUFS;
 
   // Loop = middle part, then tail crossfaded into head. The last sample flows into the first one with no jump.
   const d = fade - 0.01;
@@ -151,20 +157,20 @@ function processLoop(name, input, tmp) {
   ].join(';');
   const looped = join(tmp, 'looped.wav');
   const filtered = join(tmp, 'filtered.wav');
-  ffmpeg(['-i', raw, '-filter_complex', lowpass ? `${graph};[o]lowpass=f=8000:poles=2[p]` : graph, '-map', lowpass ? '[p]' : '[o]', '-c:a', 'pcm_f32le', looped]);
+  ffmpeg(['-i', raw, '-filter_complex', lowpass ? `${graph};[o]lowpass=f=${lowpassHz}:poles=2[p]` : graph, '-map', lowpass ? '[p]' : '[o]', '-c:a', 'pcm_f32le', looped]);
 
   const before = measure(looped);
   const ceiling = 10 ** (LOOP_PEAK_DB / 20);
-  let gain = LOOP_LUFS - before.lufs;
+  let gain = loopLufs - before.lufs;
   for (let i = 0; i < 4; i++) {
     toWav(looped, filtered, `volume=${gain.toFixed(3)}dB,alimiter=limit=${ceiling.toFixed(4)}:attack=5:release=50:level=disabled`);
     const m = measure(filtered);
-    const error = LOOP_LUFS - m.lufs;
+    const error = loopLufs - m.lufs;
     if (Math.abs(error) < 0.2) break;
     gain += error;
   }
   ffmpeg(['-i', filtered, '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '128k', '-map_metadata', '-1', join(OUT, name)]);
-  return { kind: 'loop', note: `${lowpass ? 'low-pass 8k' : 'no low-pass'} (hf ${fmt(hf)} dB), seam ${fade}s` };
+  return { kind: 'loop', note: `${lowpass ? `low-pass ${lowpassHz / 1000}k` : 'no low-pass'} (hf ${fmt(hf)} dB), seam ${fade}s` };
 }
 
 function analyze(files) {

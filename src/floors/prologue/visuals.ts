@@ -219,7 +219,8 @@ export class PrologueVisuals implements PrologueVisualsPort {
     if (!model) return;
     model.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(model);
-    const faceY = box.min.y + (box.max.y - box.min.y) * 0.86; // the face band, below the uneven hair spikes
+    const height = box.max.y - box.min.y;
+    const faceY = box.min.y + height * 0.86; // the face band, below the uneven hair spikes
     const eyeGap = (box.max.x - box.min.x) * 0.16;
     // The model faces +Z: its face looks that way. A ray starting in front of the face (further along +Z)
     // and cast back toward -Z meets the face from outside, the same way the Finale's chest ring is cast.
@@ -230,15 +231,15 @@ export class PrologueVisuals implements PrologueVisualsPort {
       // A few tries around the expected spot, in case a hair spike or an uneven brow deflects the first ray.
       const tries: Array<[number, number]> = [
         [side * eyeGap, faceY],
-        [side * eyeGap * 0.7, faceY + 0.02],
-        [side * eyeGap * 1.3, faceY - 0.02],
-        [side * eyeGap, faceY - 0.04],
+        [side * eyeGap * 0.7, faceY + 0.015 * height],
+        [side * eyeGap * 1.3, faceY - 0.015 * height],
+        [side * eyeGap, faceY - 0.03 * height],
       ];
       for (const [dx, y] of tries) {
         const origin = new THREE.Vector3(centre.x + dx, y, box.max.z + 0.3);
         const hit = surfaceHit(model, origin, into);
         if (hit) {
-          eye.position.copy(hit).addScaledVector(forward, 0.012);
+          eye.position.copy(hit).addScaledVector(forward, 0.009 * height); // just off the skin, in proportion to the model
           eye.visible = true;
           break;
         }

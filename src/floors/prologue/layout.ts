@@ -20,7 +20,8 @@ const CANDLE_FLAMES: Vec3[] = [
 const CABLE_LENGTH = 1.4;
 const CABLE_XZ: ReadonlyArray<readonly [number, number]> = [
   [-3.6, -2.2], [-2.4, 1.8], [-1.2, -3.0], [-0.4, 2.6], [1.0, -1.8],
-  [2.2, 2.4], [3.4, -0.8], [3.8, 2.8], [-3.8, 0.6], [0.2, -3.4],
+  // The last cable stood at x 0.2, where the 2.5 m patient now stands (his arms reach the cable's plug). Moved west.
+  [2.2, 2.4], [3.4, -0.8], [3.8, 2.8], [-3.8, 0.6], [-0.6, -3.4],
 ];
 
 const MACHINE_SIZE: Vec3 = [2.2, 1.6, 1.6];
@@ -146,26 +147,33 @@ export const CANDLE_STUB = { radius: 0.05, height: CANDLE_HEIGHT } as const;
 export const CABLE_STUB = { radius: 0.02, height: CABLE_LENGTH } as const;
 
 /**
- * The patient on its feet, standing dormant beside the crypt door until the heart machine wakes. East of the
- * door (the workbench sits to the west), against the north wall, clear of the door leaf and the door's
- * trigger zone (`crypt-door-zone`, x 2..4, z -3.8..-1.8) and the player's path to it. Facing south into the room.
- * `height` is 1.2x the player's standing height (eye height 1.6 m, standing height about 1.75 m): 2.1 m.
+ * The patient on its feet, standing dormant beside the crypt door until the heart machine wakes. He towers over the
+ * player (eye height 1.6 m): 2.5 m tall. The model is a wide pose (about 0.67 wide for every 1.0 tall, 0.37 deep), so at
+ * that height it needs 1.7 m along the wall. The 1.2 m of wall east of the door is too narrow, so he stands WEST of the
+ * door, against the north wall, between the workbench (east edge x -1.2) and the door's trigger zone
+ * (`crypt-door-zone`, x 2..4, z -3.8..-1.8): his footprint is x 0.05..1.75, z -3.975..-3.025, 0.25 m from the zone
+ * and 0.45 m from the door leaf (x 2.2..3.8), and the player's path to the zone comes from the south. Facing south.
+ * `width`, `depth` and `height` are the box the model is fitted into (the height is the one that limits the scale).
  */
 export const PROLOGUE_FRANKENSTEIN = {
   name: 'prologue-frankenstein',
-  position: [4.3, 0, -2.4] as Vec3,
-  height: 2.1,
-  footprint: 0.9,
+  position: [0.9, 0, -3.5] as Vec3,
+  height: 2.5,
+  width: 1.7,
+  depth: 0.95,
 } as const;
 
-/** The patient's footprint, registered as a collider so the player cannot walk through it. */
+/** The patient's footprint (the same box the model is fitted into), registered as a collider so the player cannot walk through it. */
 export const PROLOGUE_FRANKENSTEIN_COLLIDER: ColliderSpec = {
   id: PROLOGUE_FRANKENSTEIN.name,
-  minX: PROLOGUE_FRANKENSTEIN.position[0] - PROLOGUE_FRANKENSTEIN.footprint / 2,
-  maxX: PROLOGUE_FRANKENSTEIN.position[0] + PROLOGUE_FRANKENSTEIN.footprint / 2,
-  minZ: PROLOGUE_FRANKENSTEIN.position[2] - PROLOGUE_FRANKENSTEIN.footprint / 2,
-  maxZ: PROLOGUE_FRANKENSTEIN.position[2] + PROLOGUE_FRANKENSTEIN.footprint / 2,
+  minX: PROLOGUE_FRANKENSTEIN.position[0] - PROLOGUE_FRANKENSTEIN.width / 2,
+  maxX: PROLOGUE_FRANKENSTEIN.position[0] + PROLOGUE_FRANKENSTEIN.width / 2,
+  minZ: PROLOGUE_FRANKENSTEIN.position[2] - PROLOGUE_FRANKENSTEIN.depth / 2,
+  maxZ: PROLOGUE_FRANKENSTEIN.position[2] + PROLOGUE_FRANKENSTEIN.depth / 2,
 };
 
-/** Uniform scale of the eye glow mesh, after it is seated on the model's face by a surface ray cast. */
-export const FRANKENSTEIN_EYE_SCALE = 0.4;
+/**
+ * Uniform scale of the eye glow mesh, after it is seated on the model's face by a surface ray cast. It was 0.4 when the
+ * model stood 1.34 m tall (the old box was limited by its width), so it grows with the height: 0.4 * 2.5 / 1.34.
+ */
+export const FRANKENSTEIN_EYE_SCALE = 0.75;
