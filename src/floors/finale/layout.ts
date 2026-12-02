@@ -124,12 +124,19 @@ const RACKS: Array<{ id: string; x: number; z: number }> = [
   ...RACK_Z.map((z, i) => ({ id: `rack-east-${i + 1}`, x: RACK_X, z })),
 ];
 
+/**
+ * The rack model is built at its real size (RACK_SIZE) with its origin on the floor and its front toward +X.
+ * West wall racks use it as it is, east wall racks are turned by PI so every front faces the room.
+ */
 const rackItems: InstancedItem[] = RACKS.map((r) => ({
-  position: [r.x, RACK_SIZE[1] / 2, r.z] as Vec3,
-  scale: RACK_SIZE,
+  position: [r.x, 0, r.z] as Vec3,
+  yaw: r.x > 0 ? Math.PI : 0,
 }));
 
-/** Horizontal cable from the top of each rack to the monster chest. Unit-length geometry along X. */
+/**
+ * A cable from the top of each rack to the monster chest. Unit-length geometry along X whose far end drops to the
+ * chest, so the instance scale is [length, 1, 1]. The cable starts at CABLE_HEIGHT.
+ */
 export const CABLE_HEIGHT = 2.3;
 const cableItems: InstancedItem[] = RACKS.map((r) => {
   const dx = CHEST_POS[0] - r.x;
@@ -137,7 +144,7 @@ const cableItems: InstancedItem[] = RACKS.map((r) => {
   const length = Math.hypot(dx, dz);
   return {
     position: [r.x + dx / 2, CABLE_HEIGHT, r.z + dz / 2] as Vec3,
-    scale: [length, 0.04, 0.04] as Vec3,
+    scale: [length, 1, 1] as Vec3,
     yaw: Math.atan2(-dz, dx),
   };
 });
@@ -150,12 +157,24 @@ const rackColliders: ColliderSpec[] = RACKS.map((r) => ({
   maxZ: r.z + RACK_SIZE[2] / 2,
 }));
 
+/**
+ * The lever machine's footprint: 1.0 m wide, from the wall (z = -6.0) out to z = -5.75. The lever prop itself stays a
+ * small non-solid interactable, so the prompt and the hold work as before; this only stops the player walking in.
+ */
+const leverMachineCollider: ColliderSpec = {
+  id: 'exorcism-lever-machine',
+  minX: LEVER_POS[0] - 0.5,
+  maxX: LEVER_POS[0] + 0.5,
+  minZ: -ROOM.depth / 2,
+  maxZ: -ROOM.depth / 2 + 0.25,
+};
+
 export const FINALE_LAYOUT: FloorLayout = {
   id: 'finale',
   room: ROOM,
   spawn: { position: [0, 0, 5], yaw: 0 },
   props,
-  colliders: [...roomWallColliders(ROOM.width, ROOM.depth), ...rackColliders],
+  colliders: [...roomWallColliders(ROOM.width, ROOM.depth), ...rackColliders, leverMachineCollider],
   zones,
   candles: [
     [-5.5, 1.5, 5.2],

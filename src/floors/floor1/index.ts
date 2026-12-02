@@ -1,16 +1,24 @@
 import * as THREE from 'three';
 import type { Door } from '../../engine/door';
-import type { FloorModule } from '../../engine/floorContext';
+import type { FloorContext, FloorModule } from '../../engine/floorContext';
+import { disposeModel } from '../../engine/glbLoader';
+import type { ModelSource } from '../../engine/modelSource';
+import { useVertexColors } from '../finale/clayKit';
 import { BlockBuilder } from '../shared/blocks';
 import type { Vec3 } from '../types';
+import { buildArchwayGeometry, buildPlaqueBoardGeometry } from './archwayMesh';
+import { beamPlacements, buildBeamGeometry } from './ceilingBeamMesh';
 import { Floor1Controller } from './controller';
+import { buildCorridorShellGeometry } from './corridorShellMesh';
+import { buildDoorGeometry, buildDoorSurroundGeometry } from './corridorDoorMesh';
 import type { Floor1Deps } from './deps';
+import { createFloor1ModelSource, FLOOR1_ARCHWAY_FILE, instanceArchways } from './floor1Models';
+import { buildGhostGeometry } from './ghostMesh';
 import {
-  ARCH_LINTEL,
   CORRIDORS,
+  CORRIDOR_WIDTH,
   CORRIDOR_X,
   FLOOR1_COLORS,
-  FLOOR1_EXTENT,
   FLOOR1_LAYOUT,
   HALL_SCONCES,
   LANTERN_NAMES,
@@ -19,7 +27,12 @@ import {
   locate,
   type CorridorLetter,
 } from './layout';
+import { buildRunnerGeometry } from './runnerMesh';
+import { buildSconceGeometry } from './sconceMesh';
+import { BLOCK_FACES } from './shellPlan';
+import { buildClosureGeometry, buildUnitBlockGeometry, fillInstances, layWall } from './stoneWallMesh';
 import { Floor1Visuals } from './visuals';
+import { buildWallCablesGeometry } from './wallCablesMesh';
 
 const ZONE = /^target-zone-([abc])$/;
 
@@ -28,7 +41,12 @@ const ZONE = /^target-zone-([abc])$/;
  * With `deps` the Floor1Controller drives the floor and Floor1Visuals shows the real traceroute.
  * Walls are drawn from the collider list, so what you see is what blocks you.
  */
-export function createFloor1(deps?: Floor1Deps): FloorModule {
+export interface Floor1Options {
+  /** Where the optional archway .glb comes from. Default: the page's own `/assets/models/`, or none outside a browser. */
+  models?: ModelSource | null;
+}
+
+export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): FloorModule {
   let scope: { disposeAll(): void } | null = null;
   let clock: { time: number } | null = null;
   let camera: THREE.PerspectiveCamera | null = null;
@@ -36,6 +54,11 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
   let controller: Floor1Controller | null = null;
   let visuals: Floor1Visuals | null = null;
   let offs: Array<() => void> = [];
+  let source: ModelSource | null = null;
+  let disposed = false;
+  let reduced = false;
+  let ghost: THREE.Mesh | null = null;
+  let ghostY = 0;
   const layout = FLOOR1_LAYOUT;
 
   return {
@@ -46,20 +69,74 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
       camera = ctx.camera;
       const b = new BlockBuilder(ctx);
       const c = FLOOR1_COLORS;
-      const e = FLOOR1_EXTENT;
       const h = layout.room.height;
+      reduced = ctx.reducedMotion;
+      disposed = false;
 
-      // One floor and one ceiling box for the whole hall and corridors (few draw calls).
-      const cx = (e.minX + e.maxX) / 2;
-      const cz = (e.minZ + e.maxZ) / 2;
-      const w = e.maxX - e.minX;
-      const d = e.maxZ - e.minZ;
-      b.visualBox('floor', [cx, -0.15, cz], [w, 0.3, d], c.floor);
-      b.visualBox('ceiling', [cx, h + 0.15, cz], [w, 0.3, d], c.ceiling);
+      // One clay material with vertex colours serves the merged models. A second plain one serves the instanced
+      // stone blocks and beams, whose colour comes from each instance. Both are lit like any clay material.
+      const kit = useVertexColors(ctx.clay({ color: 0xffffff }));
+      const plain = ctx.clay({ color: 0xffffff });
+      const own = <G extends THREE.BufferGeometry>(g: G): G => ctx.scope.geometry(g);
+      const skin = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry): THREE.Mesh => {
+        mesh.geometry = geometry;
+        mesh.material = kit;
+        return mesh;
+      };
+      const isEnd = (id: string): boolean => id.startsWith('corridor-end-');
 
       b.registerLayoutBasics(layout);
+
+      // Floor, ceiling, backing walls and trim: one merged mesh. The backing boxes are the collider boxes.
+      const backing = layout.colliders.filter((col) => !isEnd(col.id));
+      const shell = new THREE.Mesh(own(buildCorridorShellGeometry(backing)), kit);
+      shell.name = 'floor1-shell';
+      shell.receiveShadow = true;
+      ctx.scope.object(shell);
+
+      // Stone blocks on every wall face, and wooden beams: one InstancedMesh each.
+      const blockGeo = own(buildUnitBlockGeometry());
+      const blocks = layWall(BLOCK_FACES, h);
+      const blockMesh = new THREE.InstancedMesh(blockGeo, plain, blocks.length);
+      blockMesh.name = 'wall-blocks';
+      fillInstances(blockMesh, blocks);
+      blockMesh.receiveShadow = true;
+      blockMesh.computeBoundingSphere();
+      ctx.scope.object(blockMesh);
+      const beams = beamPlacements();
+      const beamMesh = new THREE.InstancedMesh(own(buildBeamGeometry()), plain, beams.length);
+      beamMesh.name = 'ceiling-beams';
+      fillInstances(beamMesh, beams);
+      beamMesh.receiveShadow = true;
+      beamMesh.computeBoundingSphere();
+      ctx.scope.object(beamMesh);
+      const cables = new THREE.Mesh(own(buildWallCablesGeometry()), kit);
+      cables.name = 'wall-cables';
+      cables.receiveShadow = true;
+      ctx.scope.object(cables);
+
+      // Archways (one carved header with pilasters per corridor), door surrounds and hall sconces: instanced.
+      const archMesh = b.instanced(
+        'archways',
+        own(buildArchwayGeometry()),
+        kit,
+        CORRIDORS.map((letter) => ({ position: [CORRIDOR_X[letter], 0, NORTH_Z] as Vec3 })),
+      );
+      const doorZ = (letter: CorridorLetter): number => layout.props.find((p) => p.name === `target-door-${letter}`)?.position[2] ?? 0;
+      b.instanced(
+        'door-surrounds',
+        own(buildDoorSurroundGeometry()),
+        kit,
+        CORRIDORS.map((letter) => ({ position: [CORRIDOR_X[letter], 0, doorZ(letter)] as Vec3 })),
+      );
+      b.instanced(
+        'hall-sconces',
+        own(buildSconceGeometry()),
+        kit,
+        HALL_SCONCES.map((p) => ({ position: p, yaw: p[0] > 0 ? Math.PI : 0 })),
+      );
+
       // The far end of each corridor has an opening and a dark passage behind its exit door.
-      const isEnd = (id: string): boolean => id.startsWith('corridor-end-');
       b.doorways(
         'corridor-end',
         layout.colliders
@@ -67,27 +144,14 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
           .map((col) => ({ x0: col.minX, x1: col.maxX, z: (col.minZ + col.maxZ) / 2, t: col.maxZ - col.minZ })),
         h,
         layout.props.filter((p) => p.kind === 'door'),
-        c.wall,
+        new THREE.Color(c.wall).multiplyScalar(0.5).getHex(),
       );
-      for (const col of layout.colliders) {
-        if (isEnd(col.id)) continue;
-        b.visualBox(
-          col.id,
-          [(col.minX + col.maxX) / 2, h / 2, (col.minZ + col.maxZ) / 2],
-          [col.maxX - col.minX, h, col.maxZ - col.minZ],
-          c.wall,
-        );
-      }
-      // Lintels close the top of each archway so it reads as an arch, not a gap in the wall.
-      const lintelH = h - ARCH_LINTEL.bottom;
-      for (const letter of CORRIDORS) {
-        b.visualBox(
-          `arch-${letter}`,
-          [CORRIDOR_X[letter], ARCH_LINTEL.bottom + lintelH / 2, NORTH_Z - ARCH_LINTEL.depth / 2],
-          [ARCH_LINTEL.width, lintelH, ARCH_LINTEL.depth],
-          c.wall,
-        );
-      }
+
+      const runnerGeo = own(buildRunnerGeometry());
+      const doorGeo = own(buildDoorGeometry());
+      const plaqueGeo = own(buildPlaqueBoardGeometry());
+      const ghostGeo = own(buildGhostGeometry());
+      const closureGeo = own(buildClosureGeometry(CORRIDOR_WIDTH, h));
 
       const doors = new Map<CorridorLetter, Door>();
       const doorMeshes = new Map<CorridorLetter, THREE.Object3D>();
@@ -99,12 +163,24 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
           // ends the floor through the SceneManager when its target zone is entered.
           const door = b.door(deps ? { ...spec, locked: true } : spec, c.door, { exit: true, zone: `target-zone-${letter}` });
           doors.set(letter, door);
+          // The door model replaces the placeholder box's geometry. The mesh, its collider and its interactable stay.
           const mesh = scene.getObjectByName(spec.name);
-          if (mesh) doorMeshes.set(letter, mesh);
-        } else if (spec.name.startsWith('route-sign')) signs.set(letter, b.block(spec, c.sign).mesh);
-        else if (spec.name === 'packet-ghost') b.block(spec, c.ghost);
+          if (mesh) {
+            skin(mesh as THREE.Mesh, doorGeo);
+            doorMeshes.set(letter, mesh);
+          }
+        } else if (spec.name.startsWith('route-sign')) signs.set(letter, skin(b.block(spec, c.sign).mesh, plaqueGeo));
+        else if (spec.name === 'packet-ghost') {
+          ghost = skin(b.block(spec, c.ghost).mesh, ghostGeo);
+          ghostY = spec.position[1];
+        } else if (spec.name.startsWith('corridor-')) skin(b.block(spec, c.door).mesh, runnerGeo);
         else b.block(spec, c.door);
       }
+
+      // Optional archway .glb: replaces the procedural archways when the file exists.
+      const models = options.models === undefined ? createFloor1ModelSource() : options.models;
+      source = models;
+      if (models) void upgradeArchways(models, () => disposed, ctx, archMesh);
 
       if (!deps) {
         // Lanterns: one InstancedMesh for all corridors, one disabled interactable per instance.
@@ -127,7 +203,7 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
         return;
       }
 
-      const vis = new Floor1Visuals({ ctx, builder: b, doors, signs, doorMeshes, wallHeight: h, scene });
+      const vis = new Floor1Visuals({ ctx, builder: b, doors, signs, doorMeshes, wallHeight: h, scene, closure: { geometry: closureGeo, material: kit } });
       const ctl = new Floor1Controller(deps, vis);
       visuals = vis;
       controller = ctl;
@@ -144,6 +220,8 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
     },
 
     update() {
+      // The packet ghost bobs on the stop-motion clock (12 steps a second), so it moves like stop motion.
+      if (ghost && clock && !reduced) ghost.position.y = ghostY + 0.04 * Math.sin(clock.time * Math.PI);
       if (!controller || !visuals || !clock || !camera || !deps) return;
       // Judge Tour: the script moves the camera on the injected clock. Zone entry then ends the floor as usual.
       controller.tick(deps.now());
@@ -169,6 +247,10 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
     },
 
     dispose() {
+      disposed = true;
+      source?.dispose();
+      source = null;
+      ghost = null;
       controller?.dispose();
       controller = null;
       for (const off of offs) off();
@@ -180,4 +262,27 @@ export function createFloor1(deps?: Floor1Deps): FloorModule {
       scope?.disposeAll();
     },
   };
+}
+
+/**
+ * Loads `floor1-archway.glb` once and, when it exists, draws it for all three archways in place of the procedural one.
+ * A missing file leaves the procedural archways. Never throws.
+ */
+async function upgradeArchways(source: ModelSource, isDisposed: () => boolean, ctx: FloorContext, procedural: THREE.InstancedMesh): Promise<void> {
+  try {
+    const model = await source.load(FLOOR1_ARCHWAY_FILE);
+    if (!model) return;
+    if (isDisposed()) {
+      disposeModel(model);
+      return;
+    }
+    instanceArchways(
+      model,
+      CORRIDORS.map((letter) => ({ x: CORRIDOR_X[letter], z: NORTH_Z })),
+      ctx,
+    );
+    procedural.visible = false;
+  } catch (err) {
+    if (!isDisposed()) console.warn(`[frankenet] floor1 archway: ${err instanceof Error ? err.message : String(err)}, keeping the procedural archways`);
+  }
 }

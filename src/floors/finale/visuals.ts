@@ -8,6 +8,10 @@ import { FINALE_CONFIG } from './config';
 import type { FinaleVisualsPort, FlashMode } from './deps';
 import { chestScale, createGlowState, glowOnPulse, glowStep, targetGlow } from './glow';
 import type { GlowState } from './glow';
+import { bookGlow } from './grimoirePedestalMesh';
+import type { BookRig } from './grimoirePedestalMesh';
+import type { LeverMachine } from './leverMachineMesh';
+import type { RackLeds } from './serverRackMesh';
 import { renderTrace } from './trace';
 import type { TraceMode } from './trace';
 
@@ -37,7 +41,20 @@ export interface FinaleVisualsOptions {
   chest: THREE.Mesh;
   /** The one shared rack-cables material. Its emissive carries the glow. */
   cableMaterial: THREE.MeshStandardMaterial;
+  /** Moving parts of the procedural models. All optional: a part that is missing is simply not animated. */
+  rackLeds?: RackLeds;
+  /** Emissive materials of the amber and green LED rows. Tinted like the cables. */
+  ledMaterials?: readonly THREE.MeshStandardMaterial[];
+  lever?: LeverMachine;
+  book?: BookRig;
+  /** The page block's material. Its emissive is the Grimoire's slight glow. */
+  bookMaterial?: THREE.MeshStandardMaterial;
 }
+
+/** Ticks the lever stays down after a completed pull, so the player sees it land (1.5 s). */
+const LEVER_HOLD_TICKS = 18;
+/** LED row colours at rest: amber candle and verdigris. */
+const LED_REST: readonly number[] = [PALETTE.amberCandle, PALETTE.verdigris];
 
 /**
  * The 3D side of the Finale. All animation runs only when the stop-motion tick changes.
@@ -56,6 +73,14 @@ export class FinaleVisuals implements FinaleVisualsPort {
   private pulseCount = 0;
   private readonly tintColor = new THREE.Color(TINT_COLOR.rest);
   private readonly interactables: ReadonlyArray<FloorContext['registry']['interactables'][number]>;
+  private readonly rackLeds: RackLeds | null;
+  private readonly ledMaterials: readonly THREE.MeshStandardMaterial[];
+  private readonly lever: LeverMachine | null;
+  private readonly book: BookRig | null;
+  private readonly bookMaterial: THREE.MeshStandardMaterial | null;
+  private leverPull = 0;
+  private leverDoneTick = -1;
+  private bookUnlocked = false;
 
   private glow: GlowState = createGlowState();
   private tint: Tint = 'rest';
@@ -108,6 +133,12 @@ export class FinaleVisuals implements FinaleVisualsPort {
     }
 
     this.interactables = ctx.registry.interactables;
+    this.rackLeds = opts.rackLeds ?? null;
+    this.ledMaterials = opts.ledMaterials ?? [];
+    this.lever = opts.lever ?? null;
+    this.book = opts.book ?? null;
+    this.bookMaterial = opts.bookMaterial ?? null;
+    this.applyTint();
   }
 
   // ---- port ----
@@ -150,7 +181,21 @@ export class FinaleVisuals implements FinaleVisualsPort {
   setGlowTint(tint: Tint): void {
     this.tint = tint;
     this.tintColor.set(TINT_COLOR[tint]);
+    this.applyTint();
+  }
+
+  /** Cables, LEDs and the Grimoire glow share the tint: amber at rest, red when possessed, green at the end. */
+  private applyTint(): void {
     this.cable.emissive.copy(this.tintColor);
+    this.ledMaterials.forEach((m, i) => m.emissive.set(this.tint === 'rest' ? (LED_REST[i] ?? PALETTE.amberCandle) : TINT_COLOR[this.tint]));
+    this.bookMaterial?.emissive.set(TINT_COLOR[this.tint === 'green' ? 'green' : this.tint]);
+  }
+
+  /** The lever arm follows the hold. A full pull stays down for a moment, then lets go. */
+  setLeverPull(progress: number): void {
+    const p = Number.isFinite(progress) ? Math.min(1, Math.max(0, progress)) : 0;
+    this.leverPull = p;
+    this.leverDoneTick = p >= 1 ? this.tick : -1;
   }
 
   setBreathing(speed: 'normal' | 'slow'): void {
@@ -178,6 +223,8 @@ export class FinaleVisuals implements FinaleVisualsPort {
   }
 
   lockGrimoire(locked: boolean): void {
+    this.bookUnlocked = !locked;
+    this.book?.setUnlocked(!locked);
     this.setLocked('grimoire', locked);
   }
 
@@ -225,6 +272,22 @@ export class FinaleVisuals implements FinaleVisualsPort {
     this.texture.needsUpdate = true;
 
     this.stepStraps(tick, fps);
+    this.stepModels(tick);
+  }
+
+  /** LEDs blink with the breathing, the lever and the book follow their state. All on the stop-motion tick. */
+  private stepModels(tick: number): void {
+    const { rest, peak } = FINALE_CONFIG.glow;
+    const activity = Math.min(1, Math.max(0, (this.glow.value - rest) / (peak - rest)));
+    // Reduced motion: a fixed LED pattern, no blinking.
+    this.rackLeds?.step(this.ctx.reducedMotion ? 0 : tick, this.ctx.reducedMotion ? 0.5 : activity);
+    if (this.leverDoneTick >= 0 && tick - this.leverDoneTick > LEVER_HOLD_TICKS) {
+      this.leverPull = 0;
+      this.leverDoneTick = -1;
+    }
+    this.lever?.step(this.leverPull, activity);
+    this.book?.step();
+    if (this.bookMaterial) this.bookMaterial.emissiveIntensity = bookGlow(this.ctx.reducedMotion ? 0 : tick, this.bookUnlocked);
   }
 
   private stepStraps(tick: number, fps: number): void {

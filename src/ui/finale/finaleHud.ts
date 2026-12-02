@@ -77,7 +77,10 @@ export class FinaleHud {
     const root = doc.createElement('div');
     root.className = 'fn-finale-hud';
 
-    this.badge = new DataModeBadge(this.feed, doc);
+    // The Finale's stream is RIPE RIS Live, so its live badge names the source.
+    this.badge = new DataModeBadge(this.feed, doc, {
+      label: (s) => (s.kind === 'mode' && s.mode === 'LIVE' ? FINALE_TEXT.hud.liveBadge : null),
+    });
     this.badge.element.classList.add('fn-finale-badge');
 
     this.alertEl = doc.createElement('div');

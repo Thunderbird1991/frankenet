@@ -26,13 +26,20 @@ function iconKey(s: BadgeState): string {
  * accessible name. Reusable: later specs mount it in the in-game HUD with their own source.
  * It uses the body font, never the display font.
  */
+export interface DataModeBadgeOptions {
+  /** Replaces the label for a state. Return null to keep the default text. The tooltip is unchanged. */
+  label?: (s: BadgeState) => string | null;
+}
+
 export class DataModeBadge {
   readonly element: HTMLDivElement;
   private readonly icon: HTMLSpanElement;
   private readonly label: HTMLSpanElement;
   private readonly unsubscribe: () => void;
+  private readonly labelFor: (s: BadgeState) => string | null;
 
-  constructor(source: BadgeSource, doc: Document = document) {
+  constructor(source: BadgeSource, doc: Document = document, options: DataModeBadgeOptions = {}) {
+    this.labelFor = options.label ?? (() => null);
     const el = doc.createElement('div');
     el.className = 'fn-badge';
     el.setAttribute('role', 'status');
@@ -55,7 +62,7 @@ export class DataModeBadge {
   private render(s: BadgeState): void {
     const el = this.element;
     el.dataset['kind'] = s.kind === 'mode' ? s.mode.toLowerCase() : s.kind;
-    this.label.textContent = badgeText(s);
+    this.label.textContent = this.labelFor(s) ?? badgeText(s);
     this.icon.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" focusable="false">${ICONS[iconKey(s)] ?? ''}</svg>`;
     const description = badgeDescription(s);
     el.title = description;

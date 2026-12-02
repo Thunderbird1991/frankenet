@@ -181,17 +181,21 @@ export class FinaleController {
     switch (ev.kind) {
       case 'start':
         this.holdPercent = 0;
+        this.visuals.setLeverPull?.(0);
         break;
       case 'progress': {
         const p = Number.isFinite(ev.progress) ? Math.min(1, Math.max(0, ev.progress ?? 0)) : 0;
         this.holdPercent = Math.round(p * 100);
+        this.visuals.setLeverPull?.(p);
         break;
       }
       case 'cancel':
         this.holdPercent = null;
+        this.visuals.setLeverPull?.(0);
         break;
       case 'complete':
         this.holdPercent = null;
+        this.visuals.setLeverPull?.(1);
         this.completeTry();
         break;
     }
@@ -396,7 +400,7 @@ export class FinaleController {
     this.session.ledger.add(ledgerEntryOf(p.ris.provenance));
     this.visuals.setPossessed(true);
     this.visuals.lockGrimoire(false);
-    this.alert = { text: FINALE_TEXT.hud.alertCause(causeWords(p.cause)), cached: p.origin === 'bundled' };
+    this.alert = { text: FINALE_TEXT.hud.alertCause(causeWords(p.cause), p.beacon), cached: p.origin === 'bundled' };
     this.pushHud();
     this.say(fillTemplate(DOCTOR_LINES.possessionAnnounce, { announcedAsn: p.asn, announcedPrefix: p.prefix }));
     if (p.origin === 'bundled') {
