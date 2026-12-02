@@ -4,7 +4,7 @@ import type { FloorContext, FloorModule } from '../../engine/floorContext';
 import { disposeModel } from '../../engine/glbLoader';
 import { PALETTE } from '../../engine/palette';
 import type { TriggerZone } from '../../engine/registry';
-import { useVertexColors } from '../finale/clayKit';
+import { hash3, useVertexColors } from '../finale/clayKit';
 import { clayify, fitModel } from '../finale/finaleModels';
 import { BlockBuilder } from '../shared/blocks';
 import type { PropSpec } from '../types';
@@ -13,10 +13,24 @@ import { buildCandleGeometry, buildFlameGeometry, CandleFlames } from './candleM
 import { PrologueController } from './controller';
 import type { PrologueDeps } from './deps';
 import { buildDoorGeometry } from './doorMesh';
+import { instanceModel, simplifyModel } from './glbInstances';
+import type { InstancePlacement } from './glbInstances';
 import { PROLOGUE_COLORS, PROLOGUE_LAYOUT, WORKBENCH, WORKBENCH_COLLIDER } from './layout';
-import { createPrologueModelSource, PROLOGUE_MODEL_FILES } from './prologueModels';
-import type { ModelSource } from './prologueModels';
-import { buildRoomGeometry } from './roomMesh';
+import {
+  CABLE_MODEL_SIZE,
+  CABLE_MODEL_TRIANGLES,
+  CANDLE_MODEL_SIZE,
+  CANDLE_MODEL_TRIANGLES,
+  createProloguePropSource,
+  createPrologueModelSource,
+  createPrologueTextureSource,
+  PROLOGUE_MODEL_FILES,
+  PROLOGUE_PROP_FILES,
+  PROLOGUE_TEXTURE_FILES,
+} from './prologueModels';
+import type { ModelSource, TextureSource } from './prologueModels';
+import { BRICK_TILE_M, buildFloorGeometry, buildRoomShellGeometry, buildWallGeometry, FLOOR_TILE_M, tileRepeat } from './roomMesh';
+import type { DoorOpening, RoomSize } from './roomMesh';
 import { PrologueVisuals } from './visuals';
 import { buildWorkbenchGeometry } from './workbenchMesh';
 
@@ -28,6 +42,10 @@ const CEILING_OVERLAP = 0.05;
 export interface PrologueOptions {
   /** Where optional .glb models come from. Default: the page's own `/assets/models/`, or none outside a browser. */
   models?: ModelSource | null;
+  /** Where the existing props (`candles.glb`, `hanging-cables.glb`) come from. Default: the page's `/assets/props/`. */
+  props?: ModelSource | null;
+  /** Where the room textures come from. Default: the page's `/assets/textures/`. */
+  textures?: TextureSource | null;
 }
 
 /**
@@ -44,7 +62,7 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
   let flames: CandleFlames | null = null;
   let heartZone: TriggerZone | null = null;
   let clock: { time: number } | null = null;
-  let source: ModelSource | null = null;
+  let sources: Array<{ dispose(): void } | null> = [];
   let disposed = false;
   let offs: Array<() => void> = [];
   const layout = PROLOGUE_LAYOUT;
@@ -73,10 +91,17 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
         x1: doorSpec.position[0] + doorSpec.size[0] / 2,
         height: doorSpec.size[1],
       };
-      const shell = new THREE.Mesh(own(buildRoomGeometry(layout.room, opening)), kit);
-      shell.name = 'room-shell';
-      shell.receiveShadow = true;
-      ctx.scope.object(shell);
+      // Three meshes: the shell (panels, ceiling, trim, pipes, corridor), the stone walls and the floor. The walls and the
+      // floor stand apart so each can take its own texture. They start as rounded stones in vertex colours.
+      const roomMesh = (name: string, geometry: THREE.BufferGeometry): THREE.Mesh => {
+        const m = new THREE.Mesh(own(geometry), kit);
+        m.name = name;
+        m.receiveShadow = true;
+        return ctx.scope.object(m);
+      };
+      roomMesh('room-shell', buildRoomShellGeometry(layout.room, opening));
+      const walls = roomMesh('room-walls', buildWallGeometry(layout.room, opening, false));
+      const floor = roomMesh('room-floor', buildFloorGeometry(layout.room, false));
 
       // ---- props: the crypt door and the heart machine ----
       const buildDoor = (spec: PropSpec): Door => {
@@ -115,9 +140,11 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
       }
 
       // ---- candles: wax and flames, one InstancedMesh each. The lights come from the rig below ----
+      const proceduralProps: THREE.Object3D[] = [];
       const candleGroup = layout.instanced.find((g) => g.name === 'candles');
+      let candles: THREE.InstancedMesh | null = null;
       if (candleGroup) {
-        b.instanced(
+        candles = b.instanced(
           candleGroup.name,
           own(buildCandleGeometry()),
           kit,
@@ -134,12 +161,14 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
 
       // ---- hanging cables, each with a plug on the end ----
       const cableGroup = layout.instanced.find((g) => g.name === 'hanging-cables');
+      const cableMeshes: THREE.Object3D[] = [];
       if (cableGroup) {
         const cables = b.instanced(cableGroup.name, own(buildCableGeometry()), kit, cableGroup.items);
         cableGroup.items.forEach((_, i) => cables.setColorAt(i, new THREE.Color(CABLE_COLORS[i % CABLE_COLORS.length] as number)));
         if (cables.instanceColor) cables.instanceColor.needsUpdate = true;
-        b.instanced('cable-plugs', own(buildPlugGeometry()), kit, cableGroup.items);
+        cableMeshes.push(cables, b.instanced('cable-plugs', own(buildPlugGeometry()), kit, cableGroup.items));
       }
+      if (candles) proceduralProps.push(candles);
 
       // ---- the workbench: decoration with a collider, and an optional .glb ----
       const benchRoot = new THREE.Group();
@@ -152,9 +181,42 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
       ctx.scope.object(benchRoot);
       ctx.registry.addCollider({ ...WORKBENCH_COLLIDER, enabled: true });
 
+      // ---- optional art, each with the procedural look as its fallback ----
       const models = options.models === undefined ? createPrologueModelSource() : options.models;
-      source = models;
+      const props = options.props === undefined ? createProloguePropSource() : options.props;
+      const textures = options.textures === undefined ? createPrologueTextureSource() : options.textures;
+      sources = [models, props, textures];
       if (models) void upgradeWorkbench(models, () => disposed, ctx, benchRoot, bench);
+      if (props) {
+        const candlePlacements: InstancePlacement[] = (candleGroup?.items ?? []).map((it, i) => ({
+          x: it.position[0],
+          y: 0,
+          z: it.position[2],
+          yaw: i * 2.1,
+        }));
+        // Cables hang from the ceiling: the bottom of each copy is one cable length below it.
+        const cablePlacements: InstancePlacement[] = (cableGroup?.items ?? []).map((it) => ({
+          x: it.position[0],
+          y: layout.room.height - CABLE_MODEL_SIZE[1],
+          z: it.position[2],
+          yaw: hash3(it.position[0], 1, it.position[2]) * Math.PI * 2,
+        }));
+        void upgradeProp(props, PROLOGUE_PROP_FILES.candles, () => disposed, ctx, {
+          placements: candlePlacements,
+          size: CANDLE_MODEL_SIZE,
+          triangles: CANDLE_MODEL_TRIANGLES,
+          name: 'candles-model',
+          replaces: proceduralProps,
+        });
+        void upgradeProp(props, PROLOGUE_PROP_FILES.hangingCables, () => disposed, ctx, {
+          placements: cablePlacements,
+          size: CABLE_MODEL_SIZE,
+          triangles: CABLE_MODEL_TRIANGLES,
+          name: 'hanging-cables-model',
+          replaces: cableMeshes,
+        });
+      }
+      if (textures) void upgradeTextures(textures, () => disposed, ctx, { walls, floor, room: layout.room, door: opening });
 
       ctx.rig.build({ candles: layout.candles, spawn: layout.spawn.position, room: layout.room });
 
@@ -186,8 +248,8 @@ export function createPrologue(deps?: PrologueDeps, options: PrologueOptions = {
 
     dispose() {
       disposed = true;
-      source?.dispose();
-      source = null;
+      for (const s of sources) s?.dispose();
+      sources = [];
       controller?.dispose();
       controller = null;
       for (const off of offs) off();
@@ -231,3 +293,92 @@ async function upgradeWorkbench(
 
 /** The inert factory. Kept for existing callers. */
 export const createPrologueFloor = (): FloorModule => createPrologue();
+
+interface PropUpgrade {
+  placements: InstancePlacement[];
+  /** Box one copy must fit in. */
+  size: readonly [number, number, number];
+  /** Triangles per copy after simplifying. */
+  triangles: number;
+  name: string;
+  /** The procedural objects this model replaces. They are hidden, not removed, when the model arrives. */
+  replaces: THREE.Object3D[];
+}
+
+/**
+ * Loads one existing prop model once, simplifies it and draws one copy per placement with instancing. The procedural
+ * objects it replaces are hidden. A missing or broken file leaves them. Never throws.
+ */
+async function upgradeProp(source: ModelSource, file: string, isDisposed: () => boolean, ctx: FloorContext, up: PropUpgrade): Promise<void> {
+  try {
+    const model = await source.load(file);
+    if (!model) return;
+    if (isDisposed()) {
+      disposeModel(model);
+      return;
+    }
+    await simplifyModel(model, up.triangles);
+    if (isDisposed()) {
+      disposeModel(model);
+      return;
+    }
+    instanceModel(model, up.placements, up.size, ctx, up.name);
+    for (const o of up.replaces) o.visible = false;
+  } catch (err) {
+    if (!isDisposed()) console.warn(`[frankenet] prologue prop "${file}": ${err instanceof Error ? err.message : String(err)}, keeping the procedural model`);
+  }
+}
+
+interface TextureTargets {
+  walls: THREE.Mesh;
+  floor: THREE.Mesh;
+  room: RoomSize;
+  door: DoorOpening;
+}
+
+/**
+ * Material settings for the textured surfaces: a colour gain (above 1 brightens). The textures are clay renders already, so
+ * they only need a gain to sit in the low candle light. The vertex colours still multiply them (damp patches, stains, a purple wash), and the shared clay bump
+ * map still roughens them, so the surface stays clay and never reads as a flat photo.
+ */
+const BRICK_GAIN = 1.3;
+const FLOOR_GAIN = 1.7;
+
+/** Tiles a texture across the room: repeat from its size in metres, sRGB, mipmapped and sharp at a slant. */
+function tune(tex: THREE.Texture, metres: number): THREE.Texture {
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(tileRepeat(metres), tileRepeat(metres));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Loads brick-crypt.jpg and floor-crypt.jpg. Each one that loads swaps its surface from rounded stones to the smooth
+ * version the texture draws on. A texture that fails leaves its surface exactly as it is. Never throws.
+ */
+async function upgradeTextures(source: TextureSource, isDisposed: () => boolean, ctx: FloorContext, t: TextureTargets): Promise<void> {
+  try {
+    const [brick, floor] = await Promise.all([source.load(PROLOGUE_TEXTURE_FILES.brick), source.load(PROLOGUE_TEXTURE_FILES.floor)]);
+    if (isDisposed()) {
+      brick?.dispose();
+      floor?.dispose();
+      return;
+    }
+    const apply = (mesh: THREE.Mesh, tex: THREE.Texture, metres: number, gain: number, build: () => THREE.BufferGeometry): void => {
+      ctx.scope.texture(tune(tex, metres));
+      const old = mesh.geometry;
+      mesh.geometry = ctx.scope.geometry(build());
+      old.dispose();
+      const material = useVertexColors(ctx.clay({ color: 0xffffff, map: tex }));
+      material.color.multiplyScalar(gain);
+      mesh.material = material;
+    };
+    if (brick) apply(t.walls, brick, BRICK_TILE_M, BRICK_GAIN, () => buildWallGeometry(t.room, t.door, true));
+    if (floor) apply(t.floor, floor, FLOOR_TILE_M, FLOOR_GAIN, () => buildFloorGeometry(t.room, true));
+  } catch (err) {
+    if (!isDisposed()) console.warn(`[frankenet] prologue textures: ${err instanceof Error ? err.message : String(err)}, keeping the procedural look`);
+  }
+}

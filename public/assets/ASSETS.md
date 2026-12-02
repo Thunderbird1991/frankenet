@@ -61,10 +61,21 @@ Author the model facing +Z (the glTF default). The floor turns, scales (uniforml
 
 ## Optional Prologue models (`public/assets/models/`)
 
-The Prologue builds its room, crypt door, candles, hanging cables and workbench as procedural clay models. The heart machine and (when it loads) the crypt door still come from `public/assets/props/`, unchanged. If this file exists, it replaces the procedural workbench. A missing file keeps the procedural model, with no error.
+The Prologue builds its room, crypt door, candles, hanging cables and workbench as procedural clay models, and swaps in the existing art when it loads (see below). The heart machine and the crypt door come from `public/assets/props/` through the engine's props loader, unchanged. If this file exists, it replaces the procedural workbench. A missing file keeps the procedural model, with no error.
 
 | File | Replaces | Fitted inside | Faces |
 |---|---|---|---|
 | `prologue-workbench.glb` | the cable workbench along the north wall | 2.0 x 1.4 x 0.7 m (the bench collider) | +Z |
 
 Author the model facing +Z (the glTF default). The floor turns, scales (uniformly) and stands it on the floor, centred on the collider.
+
+## Prologue art that is wired in
+
+| File | Used by | How |
+|---|---|---|
+| `props/candles.glb` | the six Prologue candles | loaded once, simplified to 700 triangles, drawn with one InstancedMesh, fitted inside 0.3 x 0.3 x 0.3 m. The procedural candles are the fallback. The flame meshes and the six candle lights stay. |
+| `props/hanging-cables.glb` | the ten hanging cables | loaded once, simplified to 900 triangles, one InstancedMesh, fitted inside 0.4 x 1.4 x 0.4 m, hanging from the ceiling. The procedural cables are the fallback. |
+| `textures/brick-crypt.jpg` | the stone walls above the panelling | one 2.6 m tile, tinted by vertex colour. Without it the walls are rounded stone blocks. |
+| `textures/floor-crypt.jpg` | the flagstone floor | one 3.0 m tile, tinted by vertex colour. Without it the floor is rounded flagstones. |
+
+The two models keep their own base colour texture but get the clay material like every other .glb. Each file is optional.

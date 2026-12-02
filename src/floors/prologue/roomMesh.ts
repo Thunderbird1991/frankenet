@@ -1,11 +1,14 @@
 // Procedural clay shell of the Cable Crypt (Prologue): pillowy flagstones, wood panelling under stone block walls,
 // a plank ceiling on beams, trim, pipes, cable runs, cables lying on the floor and the dark corridor behind the
-// crypt door. Everything is merged into ONE geometry with vertex colours, so the whole room is one draw call.
+// crypt door. The room is three meshes with vertex colours: the shell (panels, ceiling, trim, pipes, corridor), the
+// stone walls and the floor. The walls and the floor are separate so each can carry its own texture.
+// Without textures they are rounded stones. With brick-crypt.jpg and floor-crypt.jpg they become smooth lumpy
+// surfaces that the textures draw their own bricks and flagstones on, tinted by the vertex colours.
 // Surfaces face inward. The room is centred on the origin with the floor at y = 0 (the layout's ROOM).
 // Stones and planks are small grids pushed outwards in the middle, so each one reads as a lump of pressed clay.
 // Variation is a pure function of position and index: no Math.random, so the room looks the same on every visit.
 import * as THREE from 'three';
-import { hash3, KIT, Parts } from '../finale/clayKit';
+import { hash3, KIT, Parts, triplanarUv } from '../finale/clayKit';
 
 export interface RoomSize {
   readonly width: number;
@@ -22,8 +25,15 @@ export interface DoorOpening {
 
 /** Length of the dark corridor behind the north wall, from the room's inner face. */
 export const PASSAGE_LENGTH = 4.3;
-/** Thickness of the wall around the room (matches the wall colliders). */
-const WALL_T = 0.3;
+
+/** Bump-map uv per metre in clayKit's box projection. The textures are tiled relative to it. */
+const UV_PER_METRE = 1.1;
+/** One brick texture tile covers this many metres: a brick row is about 0.19 m, a chunky clay brick. */
+export const BRICK_TILE_M = 2.6;
+/** One floor texture tile covers this many metres: a flagstone is about 0.6 m across. */
+export const FLOOR_TILE_M = 3.0;
+/** Value for `texture.repeat` so one tile covers `metres`. */
+export const tileRepeat = (metres: number): number => 1 / (metres * UV_PER_METRE);
 
 const GAP = 0.03;
 const PANEL_TOP = 1.0;
@@ -49,6 +59,13 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 const STONE = new THREE.Color(KIT.blood).lerp(new THREE.Color(KIT.purple), 0.4).multiplyScalar(1.15);
 const FLAG = new THREE.Color(KIT.purple).lerp(new THREE.Color(KIT.bone), 0.16);
 const GROUT = col(KIT.black, 1);
+/**
+ * Tints for the textured surfaces. The textures carry the colour (red clay bricks, grey flagstones), so these stay close to
+ * white and only lean toward the palette. They multiply the texture.
+ */
+const WALL_TINT = new THREE.Color(0xffffff).lerp(new THREE.Color(KIT.purple), 0.18);
+const MOSS_TINT = new THREE.Color(0xffffff).lerp(new THREE.Color(KIT.verdigris), 0.7).multiplyScalar(0.7);
+const FLOOR_TINT = new THREE.Color(0xffffff).lerp(new THREE.Color(KIT.purple), 0.55).multiplyScalar(1.5);
 
 /** Splits [0, len] into blocks of 0.7..1.3 m, the first one starting off the edge, so rows break joints. */
 function courseRun(len: number, seed: number, min = 0.7, spread = 0.6): Array<readonly [number, number]> {
@@ -169,14 +186,34 @@ interface Wall {
   readonly id: number;
 }
 
-function wallStone(m: Mesher, w: Wall, H: number, hole: readonly [number, number, number] | null): void {
+/** The four wall frames, with the doorway in the north wall (id 1). */
+function roomWalls(room: RoomSize): Wall[] {
+  const { width: W, depth: D } = room;
+  const hw = W / 2;
+  const hd = D / 2;
+  return [
+    { o: V(-hw, 0, -hd), u: V(W, 0, 0), n: V(0, 0, 1), id: 1 }, // north, with the doorway
+    { o: V(hw, 0, hd), u: V(-W, 0, 0), n: V(0, 0, -1), id: 2 }, // south
+    { o: V(-hw, 0, hd), u: V(0, 0, -D), n: V(1, 0, 0), id: 3 }, // west
+    { o: V(hw, 0, -hd), u: V(0, 0, D), n: V(-1, 0, 0), id: 4 }, // east
+  ];
+}
+
+/** The doorway as a hole in wall-local metres: [from, to, height], or null for the other walls. */
+const holeOf = (w: Wall, room: RoomSize, door: DoorOpening): readonly [number, number, number] | null =>
+  w.id === 1 ? [door.x0 + room.width / 2, door.x1 + room.width / 2, door.height] : null;
+
+const wallAt = (w: Wall, s: number, y: number): THREE.Vector3 => w.o.clone().addScaledVector(w.u.clone().normalize(), s).setY(y);
+
+/** The grout plane behind the walls and the wood panelling below the chair rail. These are part of the shell. */
+function wallShell(m: Mesher, w: Wall, H: number, hole: readonly [number, number, number] | null): void {
   const len = w.u.length();
   const dir = w.u.clone().normalize();
-  const at = (s: number, y: number): THREE.Vector3 => w.o.clone().addScaledVector(dir, s).setY(y);
-  const edges = [...COURSES, H];
 
-  // Grout plane behind everything.
-  m.flat(at(0, 0), w.u.clone(), V(0, H, 0), w.n, GROUT.clone().multiplyScalar(0.8));
+  // Grout plane behind everything, with the doorway left open so the corridor behind it can be seen.
+  const grout = GROUT.clone().multiplyScalar(0.8);
+  const rects: Array<readonly [number, number, number]> = hole ? [[0, hole[0], 0], [hole[1], len, 0], [hole[0], hole[1], hole[2]]] : [[0, len, 0]];
+  for (const [s0, s1, y0] of rects) m.flat(wallAt(w, s0, y0), dir.clone().multiplyScalar(s1 - s0), V(0, H - y0, 0), w.n, grout);
 
   // Wood panelling below the chair rail: vertical planks, one per 0.2 m so the doorway edges fall between planks.
   const planks = Math.round(len / 0.2);
@@ -186,11 +223,16 @@ function wallStone(m: Mesher, w: Wall, H: number, hole: readonly [number, number
     if (hole && s1 > hole[0] && s0 < hole[1]) continue;
     const h = hash3(i, w.id, 3);
     const base = col(KIT.wood, 0.75 + 0.5 * h);
-    const a = at(s0, 0.02);
+    const a = wallAt(w, s0, 0.02);
     m.pillow(a, dir.clone().multiplyScalar(s1 - s0), V(0, PANEL_TOP - 0.02, 0), w.n, 0.018 + 0.012 * h, base);
   }
+}
 
-  // Stone blocks above, in staggered courses.
+/** Stone blocks above the panelling, in staggered courses (the look without a brick texture). */
+function wallBlocks(m: Mesher, w: Wall, H: number, hole: readonly [number, number, number] | null): void {
+  const len = w.u.length();
+  const dir = w.u.clone().normalize();
+  const edges = [...COURSES, H];
   for (let r = 0; r < edges.length - 1; r++) {
     const y0 = edges[r] as number;
     const y1 = edges[r + 1] as number;
@@ -200,55 +242,64 @@ function wallStone(m: Mesher, w: Wall, H: number, hole: readonly [number, number
       for (const [pa, pb] of pieces) {
         const s0 = pa + GAP / 2;
         const s1 = pb - GAP / 2;
-        const mid = at((s0 + s1) / 2, (y0 + y1) / 2);
+        const mid = wallAt(w, (s0 + s1) / 2, (y0 + y1) / 2);
         const h = hash3(mid.x, mid.y, mid.z);
         const base = STONE.clone().multiplyScalar(0.78 + 0.45 * h);
         // Moss in damp patches low on the wall.
         const moss = smooth(0.6, 0.85, patch(mid.x * 1.5, mid.y, mid.z * 1.5)) * (1 - smooth(1.2, 2.4, mid.y));
         base.lerp(col(KIT.verdigrisDark, 0.9), moss * 0.7);
-        m.pillow(at(s0, y0 + GAP / 2), dir.clone().multiplyScalar(s1 - s0), V(0, y1 - y0 - GAP, 0), w.n, 0.03 + 0.025 * h, base);
+        m.pillow(wallAt(w, s0, y0 + GAP / 2), dir.clone().multiplyScalar(s1 - s0), V(0, y1 - y0 - GAP, 0), w.n, 0.03 + 0.025 * h, base);
       }
     }
   }
 }
 
-/** Builds floor, walls, ceiling, the corridor behind the door and everything fixed to them. */
-export function buildRoomGeometry(room: RoomSize, door: DoorOpening): THREE.BufferGeometry {
+/**
+ * The same wall area as smooth, softly lumpy grids, for the brick texture to draw on. The vertex colour is a near-white
+ * tint: brighter and duller patches, a cooler purple wash and damp, darker patches low on the wall.
+ */
+function wallPlain(m: Mesher, w: Wall, H: number, hole: readonly [number, number, number] | null): void {
+  const len = w.u.length();
+  const dir = w.u.clone().normalize();
+  const rects: Array<readonly [number, number, number, number]> = hole
+    ? [[0, hole[0], STONE_FROM, H], [hole[1], len, STONE_FROM, H], [hole[0], hole[1], hole[2], H]]
+    : [[0, len, STONE_FROM, H]];
+  const tint = new THREE.Color();
+  for (const [s0, s1, y0, y1] of rects) {
+    m.surface(
+      wallAt(w, s0, y0),
+      dir.clone().multiplyScalar(s1 - s0),
+      V(0, y1 - y0, 0),
+      w.n,
+      Math.max(1, Math.round((s1 - s0) / 0.4)),
+      Math.max(1, Math.round((y1 - y0) / 0.4)),
+      (_s, _t, p) => 0.012 + 0.02 * (patch(p.x * 2.1, p.y * 1.9, p.z * 2.1) - 0.5) + 0.008 * (hash3(p.x, p.y, p.z) - 0.5),
+      (_s, _t, p) => {
+        const k = (0.85 + 0.35 * patch(p.x * 0.8, p.y * 0.6, p.z * 0.8)) * (0.94 + 0.12 * hash3(p.x, p.y, p.z));
+        tint.copy(WALL_TINT).multiplyScalar(k);
+        const moss = smooth(0.6, 0.85, patch(p.x * 1.5, p.y, p.z * 1.5)) * (1 - smooth(1.2, 2.4, p.y));
+        tint.lerp(MOSS_TINT, moss * 0.6);
+        return tint.clone();
+      },
+    );
+  }
+}
+
+/** The shell: floor grout, wall grout and panelling, ceiling, the corridor behind the door and everything fixed to the room. */
+export function buildRoomShellGeometry(room: RoomSize, door: DoorOpening): THREE.BufferGeometry {
   const { width: W, depth: D, height: H } = room;
   const hw = W / 2;
   const hd = D / 2;
   const m = new Mesher();
   const UP = V(0, 1, 0);
   const DOWN = V(0, -1, 0);
-  const tint = new THREE.Color();
 
-  // ---- floor: dark grout under staggered flagstones, with damp moss at the edges and a few old stains ----
+  // ---- floor: the dark grout the stones (or the floor texture) lie on ----
   m.flat(V(-hw, 0, -hd), V(W, 0, 0), V(0, 0, D), UP, GROUT.clone().multiplyScalar(0.7));
-  const rows = Math.round(D / 0.8);
-  for (let r = 0; r < rows; r++) {
-    const z0 = -hd + r * 0.8 + GAP / 2;
-    for (const [a, b] of courseRun(W, 40 + r, 0.8, 0.7)) {
-      const x0 = -hw + a + GAP / 2;
-      const x1 = -hw + b - GAP / 2;
-      const cx = (x0 + x1) / 2;
-      const cz = z0 + 0.4;
-      const h = hash3(cx, 0.5, cz);
-      const edge = Math.min(hw - Math.abs(cx), hd - Math.abs(cz));
-      tint.copy(FLAG).multiplyScalar(0.8 + 0.5 * h);
-      tint.lerp(col(KIT.verdigrisDark, 0.9), smooth(0.65, 0.85, patch(cx * 1.2, 2, cz * 1.2)) * Math.exp(-edge * 0.6) * 0.6);
-      tint.lerp(col(KIT.blood, 0.9), smooth(0.7, 0.9, patch(cx * 1.9, 5, cz * 1.9)) * 0.7);
-      m.pillow(V(x0, 0, z0), V(x1 - x0, 0, 0), V(0, 0, 0.8 - GAP), UP, 0.014 + 0.014 * h, tint.clone());
-    }
-  }
 
-  // ---- walls ----
-  const walls: Wall[] = [
-    { o: V(-hw, 0, -hd), u: V(W, 0, 0), n: V(0, 0, 1), id: 1 }, // north, with the doorway
-    { o: V(hw, 0, hd), u: V(-W, 0, 0), n: V(0, 0, -1), id: 2 }, // south
-    { o: V(-hw, 0, hd), u: V(0, 0, -D), n: V(1, 0, 0), id: 3 }, // west
-    { o: V(hw, 0, -hd), u: V(0, 0, D), n: V(-1, 0, 0), id: 4 }, // east
-  ];
-  walls.forEach((w, i) => wallStone(m, w, H, i === 0 ? [door.x0 + hw, door.x1 + hw, door.height] : null));
+  // ---- wall grout and panelling ----
+  const walls = roomWalls(room);
+  for (const w of walls) wallShell(m, w, H, holeOf(w, room, door));
 
   // ---- ceiling: dark planks running north to south ----
   m.flat(V(-hw, H, -hd), V(W, 0, 0), V(0, 0, D), DOWN, GROUT.clone().multiplyScalar(0.7));
@@ -365,4 +416,78 @@ export function buildRoomGeometry(room: RoomSize, door: DoorOpening): THREE.Buff
   floorCable([[-0.4, 0.06, 0.2], [-1.6, 0.06, 0.9], [-3.0, 0.06, 0.6], [-4.9, 0.18, 0.4]], 0.028, KIT.amberDark);
 
   return p.build();
+}
+
+/** Adds uv for the bump map (and the textures), normals and bounds. */
+function finish(m: Mesher): THREE.BufferGeometry {
+  const g = m.geometry();
+  triplanarUv(g);
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/**
+ * The stone walls above the panelling. `textured` false gives staggered rounded blocks. True gives smooth lumpy surfaces
+ * for brick-crypt.jpg, tiled with `tileRepeat(BRICK_TILE_M)`.
+ */
+export function buildWallGeometry(room: RoomSize, door: DoorOpening, textured: boolean): THREE.BufferGeometry {
+  const m = new Mesher();
+  for (const w of roomWalls(room)) {
+    const hole = holeOf(w, room, door);
+    if (textured) wallPlain(m, w, room.height, hole);
+    else wallBlocks(m, w, room.height, hole);
+  }
+  return finish(m);
+}
+
+/**
+ * The floor. `textured` false gives staggered rounded flagstones with moss at the edges and old stains. True gives one smooth,
+ * softly lumpy surface for floor-crypt.jpg, tiled with `tileRepeat(FLOOR_TILE_M)`.
+ */
+export function buildFloorGeometry(room: RoomSize, textured: boolean): THREE.BufferGeometry {
+  const { width: W, depth: D } = room;
+  const hw = W / 2;
+  const hd = D / 2;
+  const UP = V(0, 1, 0);
+  const m = new Mesher();
+  const tint = new THREE.Color();
+  if (textured) {
+    m.surface(
+      V(-hw, 0, -hd),
+      V(W, 0, 0),
+      V(0, 0, D),
+      UP,
+      Math.round(W / 0.5),
+      Math.round(D / 0.5),
+      (_s, _t, p) => 0.008 + 0.014 * (patch(p.x * 1.8, 1, p.z * 1.8) - 0.5) + 0.006 * (hash3(p.x, 2, p.z) - 0.5),
+      (_s, _t, p) => {
+        const edge = Math.min(hw - Math.abs(p.x), hd - Math.abs(p.z));
+        const k = (0.85 + 0.3 * patch(p.x * 0.7, 3, p.z * 0.7)) * (0.94 + 0.12 * hash3(p.x, 4, p.z)) * (1 - 0.25 * Math.exp(-edge * 1.4));
+        tint.copy(FLOOR_TINT).multiplyScalar(k);
+        // Damp moss at the edges and a few old stains, as on the stone floor.
+        tint.lerp(MOSS_TINT, smooth(0.65, 0.85, patch(p.x * 1.2, 2, p.z * 1.2)) * Math.exp(-edge * 0.6) * 0.6);
+        tint.lerp(col(KIT.blood, 1.6), smooth(0.7, 0.9, patch(p.x * 1.9, 5, p.z * 1.9)) * 0.55);
+        return tint.clone();
+      },
+    );
+    return finish(m);
+  }
+  const rows = Math.round(D / 0.8);
+  for (let r = 0; r < rows; r++) {
+    const z0 = -hd + r * 0.8 + GAP / 2;
+    for (const [a, b] of courseRun(W, 40 + r, 0.8, 0.7)) {
+      const x0 = -hw + a + GAP / 2;
+      const x1 = -hw + b - GAP / 2;
+      const cx = (x0 + x1) / 2;
+      const cz = z0 + 0.4;
+      const h = hash3(cx, 0.5, cz);
+      const edge = Math.min(hw - Math.abs(cx), hd - Math.abs(cz));
+      tint.copy(FLAG).multiplyScalar(0.8 + 0.5 * h);
+      tint.lerp(col(KIT.verdigrisDark, 0.9), smooth(0.65, 0.85, patch(cx * 1.2, 2, cz * 1.2)) * Math.exp(-edge * 0.6) * 0.6);
+      tint.lerp(col(KIT.blood, 0.9), smooth(0.7, 0.9, patch(cx * 1.9, 5, cz * 1.9)) * 0.7);
+      m.pillow(V(x0, 0, z0), V(x1 - x0, 0, 0), V(0, 0, 0.8 - GAP), UP, 0.014 + 0.014 * h, tint.clone());
+    }
+  }
+  return finish(m);
 }
