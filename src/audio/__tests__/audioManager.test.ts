@@ -293,9 +293,9 @@ describe('AudioManager: loops', () => {
 });
 
 describe('AudioSettingsStore', () => {
-  it('defaults to master 70, ambience 40, effects 80 and not muted', () => {
+  it('defaults to master 70, ambience 70, effects 80 and not muted', () => {
     const s = new AudioSettingsStore(null).get();
-    expect(s).toEqual({ master: 0.7, ambience: 0.4, effects: 0.8, muted: false });
+    expect(s).toEqual({ master: 0.7, ambience: 0.7, effects: 0.8, muted: false });
     expect(s).toEqual(AUDIO_DEFAULTS);
   });
 
@@ -303,7 +303,7 @@ describe('AudioSettingsStore', () => {
     const data = new Map<string, string>();
     const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
     new AudioSettingsStore(storage).set({ master: 0.2, muted: true });
-    expect(new AudioSettingsStore(storage).get()).toEqual({ master: 0.2, ambience: 0.4, effects: 0.8, muted: true });
+    expect(new AudioSettingsStore(storage).get()).toEqual({ master: 0.2, ambience: 0.7, effects: 0.8, muted: true });
   });
 
   it('survives storage that throws on read and write', () => {
@@ -324,7 +324,7 @@ describe('AudioSettingsStore', () => {
   it('ignores bad saved values and clamps new ones', () => {
     expect(parseAudioSettings('{"master":5,"ambience":"loud","effects":0.5,"muted":"yes"}')).toEqual({
       master: 0.7,
-      ambience: 0.4,
+      ambience: 0.7,
       effects: 0.5,
       muted: false,
     });

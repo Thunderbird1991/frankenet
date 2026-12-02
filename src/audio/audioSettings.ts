@@ -12,7 +12,7 @@ export interface AudioSettings {
 
 export const AUDIO_DEFAULTS: Readonly<AudioSettings> = Object.freeze({
   master: 0.7,
-  ambience: 0.4,
+  ambience: 0.7,
   effects: 0.8,
   muted: false,
 });

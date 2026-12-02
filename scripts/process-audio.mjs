@@ -23,8 +23,15 @@ const LOOPS = new Set([
   'breathing-loop.mp3',
 ]);
 /** Integrated loudness targets in LUFS. */
-const LOOP_LUFS = -30;
+const LOOP_LUFS = -24;
 const ONE_SHOT_LUFS = -20;
+/** Quieter one-shots that play often or together with other sounds. */
+const QUIET = new Map([
+  ['crimp.mp3', -30],
+  ['spark-crackle.mp3', -27],
+  ['wire-wrong.mp3', -26],
+  ['strand-drop.mp3', -28],
+]);
 /** The two loudest sounds. The brief caps them at -16 LUFS, so the target keeps a margin. */
 const LOUD = new Map([
   ['possession-sting.mp3', -17],
@@ -32,7 +39,7 @@ const LOUD = new Map([
 ]);
 /** Highest sample peak allowed in the WAV before MP3 encoding (dBFS). MP3 adds a little overshoot. */
 const ONE_SHOT_PEAK_DB = -2;
-const LOOP_PEAK_DB = -6;
+const LOOP_PEAK_DB = -3;
 /** Loops get the 8 kHz low-pass when the band above 8 kHz is closer than this to the whole signal (dB, mean level). */
 const HISS_THRESHOLD_DB = -35;
 const LOOP_FADE_SECONDS = 1.5;
@@ -88,7 +95,7 @@ function toWav(input, output, filter) {
 }
 
 function processOneShot(name, input, tmp) {
-  const target = LOUD.get(name) ?? ONE_SHOT_LUFS;
+  const target = LOUD.get(name) ?? QUIET.get(name) ?? ONE_SHOT_LUFS;
   const trimmed = join(tmp, 'trimmed.wav');
   // Trim silence at the start, then reverse and trim again to cut the end. A few ms of fade removes the click at each cut.
   const silence = 'silenceremove=start_periods=1:start_duration=0:start_threshold=-55dB:detection=peak';
