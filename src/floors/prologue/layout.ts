@@ -1,7 +1,7 @@
 import { PALETTE } from '../../engine/palette';
 import { PROMPTS } from '../../engine/strings';
 import { roomWallColliders } from '../shared/layoutColliders';
-import type { FloorLayout, InstancedItem, PropSpec, Vec3, ZoneSpec } from '../types';
+import type { ColliderSpec, FloorLayout, InstancedItem, PropSpec, Vec3, ZoneSpec } from '../types';
 
 /** Cable Crypt: a 10 m by 8 m cellar, ceiling 3.2 m. Room centred on the origin. */
 const ROOM = { width: 10, depth: 8, height: 3.2 } as const;
@@ -121,6 +121,26 @@ export const HEART_GLB_ANCHORS = {
   /** World metres above the top anchor, as the greybox anchor sits above its box. */
   sparkLift: 0.1,
 } as const;
+
+/**
+ * The cable workbench along the north wall, west of the door. Decoration with a collider, so it is not a prop:
+ * no prompt, no hero shadow and no registration with the props loader (its optional model has its own file).
+ * `size` is the box the model must fit in. The front (+Z) faces the player. The back leans on the wall at z = -4.
+ */
+export const WORKBENCH = {
+  name: 'workbench',
+  position: [-2.2, 0, -3.6] as Vec3,
+  size: [2.0, 1.4, 0.7] as Vec3,
+} as const;
+
+/** The workbench footprint, registered by the floor next to the layout colliders. */
+export const WORKBENCH_COLLIDER: ColliderSpec = {
+  id: WORKBENCH.name,
+  minX: WORKBENCH.position[0] - WORKBENCH.size[0] / 2,
+  maxX: WORKBENCH.position[0] + WORKBENCH.size[0] / 2,
+  minZ: WORKBENCH.position[2] - WORKBENCH.size[2] / 2,
+  maxZ: WORKBENCH.position[2] + WORKBENCH.size[2] / 2,
+};
 
 export const CANDLE_STUB = { radius: 0.05, height: CANDLE_HEIGHT } as const;
 export const CABLE_STUB = { radius: 0.02, height: CABLE_LENGTH } as const;

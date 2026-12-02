@@ -58,6 +58,8 @@ export interface Floor1VisualsOptions {
   wallHeight: number;
   /** The scene the lantern mesh is added to. */
   scene: THREE.Object3D;
+  /** Stone plug model for the closures. Without it they stay plain boxes. */
+  closure?: { geometry: THREE.BufferGeometry; material: THREE.Material };
 }
 
 export class Floor1Visuals implements Floor1VisualsPort {
@@ -177,6 +179,10 @@ export class Floor1Visuals implements Floor1VisualsPort {
         [CORRIDOR_WIDTH, h, CLOSURE_DEPTH],
         FLOOR1_COLORS.wall,
       );
+      if (o.closure) {
+        mesh.geometry = o.closure.geometry;
+        mesh.material = o.closure.material;
+      }
       const collider: Collider = {
         id: `closure-${letter}`,
         minX: x - CORRIDOR_WIDTH / 2,
