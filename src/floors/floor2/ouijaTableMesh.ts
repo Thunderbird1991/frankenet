@@ -94,7 +94,17 @@ function addBoard(p: Parts): void {
   }
 }
 
-/** The table, standing on the floor at the origin, with its lettering. One geometry, one draw call. */
+/**
+ * The raised lettering, numbers and symbols on their own. They stand on the bare wood until the world map loads. Then
+ * the board shows the map with letters drawn around its edge (boardTop.ts) and this geometry is hidden.
+ */
+export function buildOuijaLetteringGeometry(): THREE.BufferGeometry {
+  const p = new Parts();
+  addBoard(p);
+  return p.build();
+}
+
+/** The table, standing on the floor at the origin: top, apron, legs and stretchers. One geometry, one draw call. */
 export function buildOuijaTableGeometry(): THREE.BufferGeometry {
   const p = new Parts();
   // Top and its inlaid border (the border sits in the 0.1 m margin around the 2.8 m map).
@@ -108,7 +118,6 @@ export function buildOuijaTableGeometry(): THREE.BufferGeometry {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) addLeg(p, sx * LEG_X, sz * LEG_Z);
   for (const sz of [-1, 1]) p.box(2.5, 0.05, 0.05, 0, 0.2, sz * LEG_Z, KIT.wood, 0.01);
   for (const sx of [-1, 1]) p.box(0.05, 0.05, 1.5, sx * LEG_X, 0.2, 0, KIT.wood, 0.01);
-  addBoard(p);
   return p.build();
 }
 

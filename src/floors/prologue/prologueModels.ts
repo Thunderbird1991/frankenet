@@ -5,6 +5,7 @@
 import { CONFIG } from '../../engine/config';
 import { createBrowserModelSource } from '../../engine/modelSource';
 import type { ModelSource } from '../../engine/modelSource';
+import { ART_FILES } from '../shared/artTextures';
 import { createBrowserTextureSource } from '../../engine/textureSource';
 import type { TextureSource } from '../../engine/textureSource';
 
@@ -30,7 +31,7 @@ export function createPrologueModelSource(): ModelSource | null {
 export const PROLOGUE_PROP_DIR = CONFIG.glb.propsPath;
 export const PROLOGUE_PROP_FILES = Object.freeze({ candles: 'candles.glb', hangingCables: 'hanging-cables.glb' });
 export const PROLOGUE_TEXTURE_DIR = '/assets/textures/';
-export const PROLOGUE_TEXTURE_FILES = Object.freeze({ brick: 'brick-crypt.jpg', floor: 'floor-crypt.jpg' });
+export const PROLOGUE_TEXTURE_FILES = Object.freeze({ brick: ART_FILES.brick, floor: ART_FILES.flagstone });
 
 /** The browser source for the props folder, or null outside a browser. */
 export function createProloguePropSource(): ModelSource | null {

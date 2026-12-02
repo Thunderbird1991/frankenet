@@ -384,10 +384,22 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 .fn-finale-unavailable .fn-panel-text { font-size: 1.3rem; }
 
 /* Grimoire */
-.fn-finale-grimoire { width: min(94vw, 52rem); max-height: 92vh; overflow: auto; text-align: left; align-items: stretch; }
+.fn-finale-grimoire { width: min(96vw, 64rem); max-height: 94vh; overflow: auto; text-align: left; align-items: stretch; }
 .fn-finale-grimoire .fn-panel-title { text-align: center; }
-.fn-finale-pages { display: flex; flex-wrap: wrap; gap: 1rem; }
-.fn-finale-page { flex: 1 1 14rem; box-sizing: border-box; padding: 0.8rem 1rem; background: var(--fn-charcoal); border: 2px solid var(--fn-bone); border-radius: 12px 16px 10px 14px; }
+.fn-finale-pages {
+  position: relative; flex: none; width: 100%; aspect-ratio: 1336 / 746;
+  background: var(--fn-art-grimoire) center / 100% 100% no-repeat;
+}
+/* The two pages sit exactly on the two pages of grimoire-pages.webp (1336 x 746): left page x 262..640, right page x 700..1085, y 92..625.
+   Each has a dark scrim over the parchment, so the bone text keeps its contrast. A long page scrolls inside itself. */
+.fn-finale-page {
+  position: absolute; top: 12.3%; height: 71.5%; box-sizing: border-box; overflow: auto; padding: 0.5rem 0.7rem;
+  background: rgba(28, 26, 31, 0.84); border-radius: 8px 10px 7px 9px;
+}
+.fn-finale-page:nth-child(1) { left: 19.6%; width: 28.3%; }
+.fn-finale-page:nth-child(2) { left: 52.4%; width: 28.8%; }
+.fn-finale-page .fn-finale-facts { grid-template-columns: 1fr; gap: 0.05rem; font-size: 1rem; }
+.fn-finale-page .fn-finale-facts dd { margin: 0 0 0.45rem; overflow-wrap: anywhere; }
 .fn-finale-page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .fn-finale-page-title { margin: 0; font-size: 1.15rem; color: var(--fn-amber); }
 .fn-finale-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.7rem 0 0; font-size: 1.1rem; }
@@ -417,6 +429,12 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 .fn-finale-dawn { background: #000; }
 .fn-finale-dawn-scene { position: absolute; inset: 0; transform: translateY(calc(var(--fn-dawn-rise, 0) * 6%)); }
 .fn-finale-dawn-backdrop { position: absolute; inset: 0; }
+/* ending-dawn-mansion.webp, with a dark scrim: a little at the top, more at the bottom where the ticker and SKIP sit. */
+.fn-finale-dawn-art {
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.1) 40%, rgba(0, 0, 0, 0.6) 100%),
+    var(--fn-art-ending) center / cover no-repeat #000;
+}
 .fn-finale-cable { position: absolute; left: 0; right: 0; top: 62%; height: 0.7rem; background: var(--fn-verdigris, #4f7d6b); border-top: 2px solid var(--fn-bone); border-bottom: 2px solid #000; }
 .fn-finale-sign { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); display: flex; gap: 0.35rem; }
 .fn-finale-sign-letter {
@@ -458,11 +476,19 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 /* Autopsy */
 .fn-finale-autopsy-layer { background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; overflow: auto; }
 .fn-finale-autopsy {
-  box-sizing: border-box; width: min(94vw, 46rem); max-height: 94vh; overflow: auto; padding: 1.4rem 1.8rem;
-  display: flex; flex-direction: column; gap: 1rem; background: var(--fn-charcoal); color: var(--fn-bone);
-  border: 4px solid var(--fn-amber); border-radius: 16px 20px 14px 18px;
+  position: relative; box-sizing: border-box; flex: none;
+  width: min(96vw, 46rem, calc(96vh * 546 / 730)); aspect-ratio: 546 / 730;
+  background: var(--fn-art-autopsy) center / 100% 100% no-repeat; color: var(--fn-bone);
 }
-.fn-finale-autopsy-title { margin: 0; text-align: center; font-size: 1.8rem; color: var(--fn-amber); letter-spacing: 0.06em; }
+/* The sheet lies on the paper of autopsy-clipboard.webp (546 x 730): x 96..452, y 180..630. A dark scrim keeps the bone text readable. */
+.fn-finale-autopsy-sheet {
+  position: absolute; left: 17.6%; top: 24.7%; width: 65.2%; height: 61.5%; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 0.6rem; padding: 0.6rem 0.8rem;
+  background: rgba(28, 26, 31, 0.86); border-radius: 8px 10px 7px 9px;
+}
+.fn-finale-autopsy-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 0.9rem; }
+.fn-finale-autopsy-sheet .fn-finale-actions { flex: none; gap: 0.4rem; zoom: 0.7; }
+.fn-finale-autopsy-title { margin: 0; text-align: center; font-size: 1.6rem; color: var(--fn-amber); letter-spacing: 0.06em; }
 .fn-finale-data-title { margin: 0 0 0.4rem; font-size: 1.2rem; color: var(--fn-amber); }
 .fn-finale-table { width: 100%; border-collapse: collapse; font-size: 1.05rem; }
 .fn-finale-table caption { text-align: left; font-family: var(--fn-font-display); font-size: 1.2rem; color: var(--fn-amber); padding-bottom: 0.3rem; }
@@ -676,3 +702,11 @@ html, body, .fn-title { overflow: hidden; height: 100vh; }
 }
 .fn-poss-failure { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
 @media (prefers-reduced-motion: reduce) { .fn-possessed * { animation: none !important; transition: none !important; } }
+
+/* Exorcism Scroll: scroll-parchment.webp as a frame (rollers on top and bottom, torn edges at the sides) around the scroll text.
+   The text sits on a dark scrim inside the frame, so the bone and amber text keeps its contrast. */
+#fn-poss-panel-scroll {
+  box-sizing: border-box; border: solid transparent; border-width: 2.95rem 3.5rem 2.8rem;
+  border-image: var(--fn-art-scroll) 118 142 112 142 fill / 2.95rem 3.5rem 2.8rem stretch;
+}
+#fn-poss-panel-scroll .fn-poss-body { padding: 0.8rem 1rem; background: rgba(28, 26, 31, 0.88); border-radius: 8px 10px 7px 9px; }

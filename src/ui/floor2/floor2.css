@@ -70,3 +70,14 @@
   cursor: not-allowed;
   text-decoration: line-through;
 }
+
+/* The art of a card sits above its name. The name stays real text under it, in the card's own colours. */
+.fn-floor2-card-art {
+  display: block; align-self: center; width: 100%; max-width: 9rem; aspect-ratio: 546 / 730; object-fit: contain;
+  border-radius: 6px; background: #1c1a1f;
+}
+/* A burned card keeps its text (dashed border, line-through, the word "burned"). The art also goes dark and grey. */
+.fn-floor2-card[data-burned='true'] .fn-floor2-card-art { filter: grayscale(1) brightness(0.45) contrast(1.2); }
+/* Three cards with art fit on one row. */
+.fn-panel.fn-floor2-cards { width: min(96vw, 46rem); max-height: 96vh; overflow: auto; }
+.fn-floor2-card { flex-basis: 9rem; }

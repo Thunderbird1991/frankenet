@@ -34,21 +34,28 @@ export class AutopsyScreen {
     board.setAttribute('aria-modal', 'true');
     board.setAttribute('aria-labelledby', 'fn-finale-autopsy-title');
 
+    // The clipboard picture is the board's background. The sheet is laid over its paper, on a dark scrim.
+    // The text scrolls inside the sheet and the two buttons stay under it.
+    const sheet = doc.createElement('div');
+    sheet.className = 'fn-finale-autopsy-sheet';
+    const scroll = doc.createElement('div');
+    scroll.className = 'fn-finale-autopsy-scroll';
+
     const h = doc.createElement('h2');
     h.id = 'fn-finale-autopsy-title';
     h.className = 'fn-finale-autopsy-title fn-finale-display';
     h.textContent = FINALE_TEXT.autopsy.heading;
-    board.appendChild(h);
+    scroll.appendChild(h);
 
-    board.appendChild(this.summary(report));
-    board.appendChild(this.mistakes(report));
+    scroll.appendChild(this.summary(report));
+    scroll.appendChild(this.mistakes(report));
     if (report.possessionNote !== null) {
       const note = doc.createElement('p');
       note.className = 'fn-finale-possession-note';
       note.textContent = report.possessionNote;
-      board.appendChild(note);
+      scroll.appendChild(note);
     }
-    board.appendChild(this.data(report));
+    scroll.appendChild(this.data(report));
 
     const actions = doc.createElement('div');
     actions.className = 'fn-finale-actions';
@@ -58,7 +65,8 @@ export class AutopsyScreen {
     );
     const title = new ClayButton({ label: FINALE_TEXT.autopsy.title, onActivate: () => handlers.onTitle() }, doc);
     actions.append(check.element, title.element);
-    board.appendChild(actions);
+    sheet.append(scroll, actions);
+    board.appendChild(sheet);
     this.buttons = [check, title];
 
     root.appendChild(board);

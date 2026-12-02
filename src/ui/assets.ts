@@ -28,6 +28,21 @@ export const ASSETS = Object.freeze({
     title: { narrow: '/assets/bg/title-mansion-1280.jpg', wide: '/assets/bg/title-mansion-1920.jpg' },
     loading: { narrow: '/assets/bg/loading-mansion-1280.jpg', wide: '/assets/bg/loading-mansion-1920.jpg' },
   },
+  /**
+   * Art for overlays, the good ending and the Tarot cards. All WebP, under 300 KB. None of these are in the boot list:
+   * the browser fetches each one only when the overlay that shows it is first drawn.
+   */
+  art: {
+    endingDawn: '/assets/bg/ending-dawn-mansion.webp',
+    autopsy: '/assets/bg/autopsy-clipboard.webp',
+    grimoire: '/assets/bg/grimoire-pages.webp',
+    scroll: '/assets/bg/scroll-parchment.webp',
+    tarot: {
+      'power-cut': '/assets/sprites/tarot-power-cut.webp',
+      firewall: '/assets/sprites/tarot-firewall.webp',
+      'broken-route': '/assets/sprites/tarot-broken-route.webp',
+    },
+  },
 } as const);
 
 export type BackdropName = keyof typeof ASSETS.backdrops;
@@ -42,6 +57,11 @@ export function pickBackdrop(widthPx: number, name: BackdropName): string {
 export function backdropSources(name: BackdropName): { narrow: string; wide: string; narrowMedia: string } {
   const b = ASSETS.backdrops[name];
   return { narrow: b.narrow, wide: b.wide, narrowMedia: `(max-width: ${UI_CONFIG.breakpointPx - 1}px)` };
+}
+
+/** An asset path as a CSS `url()` value. */
+export function cssUrl(path: string): string {
+  return `url(${path})`;
 }
 
 /** CSS `cursor` value for the hand cursor, with the fingertip hotspot. */

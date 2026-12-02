@@ -35,8 +35,9 @@ export const CONFIG = Object.freeze({
   glb: { maxConcurrent: 2, propsPath: '/assets/props/', dracoPath: '/draco/' },
   door: { openSeconds: 1.0, openSecondsReducedMotion: 0.1, fadeSeconds: 0.4 },
   debug: { fpsWindow: 30, updateHz: 4, lowFps: 55 },
-  // maxTexturesPerFloor 7: the Prologue with every .glb loaded has brick, floor, door, heart machine, candle and cable textures, plus the shared bump map.
-  perf: { maxDrawCalls: 80, maxTriangles: 150_000, maxTexturesPerFloor: 7, slowMountMs: 500 },
+  // maxTexturesPerFloor 12: F3 shows 12 on Floor 2 with every image loaded: wood, flagstone, ouija map, the letters canvas, three card faces,
+  // the entity label, the shared bump map and the models' own. The other floors show 6 to 7.
+  perf: { maxDrawCalls: 80, maxTriangles: 150_000, maxTexturesPerFloor: 12, slowMountMs: 500 },
   clay: {
     roughness: 0.88,
     metalness: 0.08,

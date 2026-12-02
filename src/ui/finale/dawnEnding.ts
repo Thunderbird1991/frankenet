@@ -3,7 +3,6 @@ import type { DawnView } from '../../floors/finale/dawn';
 import { FINALE_TEXT } from '../../floors/finale/strings';
 import type { TickerItem } from '../../floors/finale/ticker';
 import { ClayButton } from '../clayButton';
-import { createBackdrop } from '../screens/backdrop';
 import { createModeMark, releasePointer } from './modeMark';
 
 export interface DawnEndingDeps {
@@ -11,7 +10,7 @@ export interface DawnEndingDeps {
 }
 
 /**
- * The dawn: title-mansion backdrop, a green cable strip, the sign letters, a stepped camera rise and the
+ * The dawn: dawn picture, a green cable strip, the sign letters, a stepped camera rise and the
  * ticker of real prefixes. Everything shown comes from the pure `dawnState` view. `update` writes only what
  * changed, and the camera rise has `cameraRiseSteps` steps over the whole dawn, far below 12 writes a second.
  * SKIP stays until `dispose()`.
@@ -40,8 +39,11 @@ export class DawnEnding {
 
     this.scene = doc.createElement('div');
     this.scene.className = 'fn-finale-dawn-scene';
-    const backdrop = createBackdrop(doc, 'title');
-    backdrop.classList.add('fn-finale-dawn-backdrop');
+    // The good-ending picture (ending-dawn-mansion.webp) is a CSS background with a dark scrim over it, so the sign letters,
+    // the ticker and the SKIP button stay readable. If the file is missing the layer stays black.
+    const backdrop = doc.createElement('div');
+    backdrop.className = 'fn-finale-dawn-backdrop fn-finale-dawn-art';
+    backdrop.setAttribute('aria-hidden', 'true');
 
     const cable = doc.createElement('div');
     cable.className = 'fn-finale-cable';

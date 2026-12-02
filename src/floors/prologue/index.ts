@@ -4,6 +4,7 @@ import type { FloorContext, FloorModule } from '../../engine/floorContext';
 import { disposeModel } from '../../engine/glbLoader';
 import { PALETTE } from '../../engine/palette';
 import type { TriggerZone } from '../../engine/registry';
+import { tuneTexture } from '../shared/artTextures';
 import { hash3, useVertexColors } from '../shared/clayKit';
 import { clayify, fitModel } from '../shared/glbFit';
 import { BlockBuilder } from '../shared/blocks';
@@ -29,7 +30,7 @@ import {
   PROLOGUE_TEXTURE_FILES,
 } from './prologueModels';
 import type { ModelSource, TextureSource } from './prologueModels';
-import { BRICK_TILE_M, buildFloorGeometry, buildRoomShellGeometry, buildWallGeometry, FLOOR_TILE_M, tileRepeat } from './roomMesh';
+import { BRICK_TILE_M, buildFloorGeometry, buildRoomShellGeometry, buildWallGeometry, FLOOR_TILE_M } from './roomMesh';
 import type { DoorOpening, RoomSize } from './roomMesh';
 import { PrologueVisuals } from './visuals';
 import { buildWorkbenchGeometry } from './workbenchMesh';
@@ -344,19 +345,8 @@ interface TextureTargets {
 const BRICK_GAIN = 1.3;
 const FLOOR_GAIN = 1.7;
 
-/** Tiles a texture across the room: repeat from its size in metres, sRGB, mipmapped and sharp at a slant. */
-function tune(tex: THREE.Texture, metres: number): THREE.Texture {
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(tileRepeat(metres), tileRepeat(metres));
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 /**
- * Loads brick-crypt.jpg and floor-crypt.jpg. Each one that loads swaps its surface from rounded stones to the smooth
+ * Loads brick-crypt.webp and floor-flagstone.webp. Each one that loads swaps its surface from rounded stones to the smooth
  * version the texture draws on. A texture that fails leaves its surface exactly as it is. Never throws.
  */
 async function upgradeTextures(source: TextureSource, isDisposed: () => boolean, ctx: FloorContext, t: TextureTargets): Promise<void> {
@@ -368,7 +358,7 @@ async function upgradeTextures(source: TextureSource, isDisposed: () => boolean,
       return;
     }
     const apply = (mesh: THREE.Mesh, tex: THREE.Texture, metres: number, gain: number, build: () => THREE.BufferGeometry): void => {
-      ctx.scope.texture(tune(tex, metres));
+      ctx.scope.texture(tuneTexture(tex, metres));
       const old = mesh.geometry;
       mesh.geometry = ctx.scope.geometry(build());
       old.dispose();

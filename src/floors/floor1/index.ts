@@ -3,6 +3,8 @@ import type { Door } from '../../engine/door';
 import type { FloorContext, FloorModule } from '../../engine/floorContext';
 import { disposeModel } from '../../engine/glbLoader';
 import type { ModelSource } from '../../engine/modelSource';
+import { ART_FILES, buildFloorPanel, createArtTextureSource, loadArt, skin } from '../shared/artTextures';
+import type { SkinTarget, TextureSource } from '../shared/artTextures';
 import { useVertexColors } from '../shared/clayKit';
 import { BlockBuilder } from '../shared/blocks';
 import type { Vec3 } from '../types';
@@ -29,7 +31,8 @@ import {
 } from './layout';
 import { buildRunnerGeometry } from './runnerMesh';
 import { buildSconceGeometry } from './sconceMesh';
-import { BLOCK_FACES } from './shellPlan';
+import { buildWallPanelGeometry } from './wallPanelMesh';
+import { BLOCK_FACES, WALKABLE } from './shellPlan';
 import { buildClosureGeometry, buildUnitBlockGeometry, fillInstances, layWall } from './stoneWallMesh';
 import { Floor1Visuals } from './visuals';
 import { buildWallCablesGeometry } from './wallCablesMesh';
@@ -44,6 +47,8 @@ const ZONE = /^target-zone-([abc])$/;
 export interface Floor1Options {
   /** Where the optional archway .glb comes from. Default: the page's own `/assets/models/`, or none outside a browser. */
   models?: ModelSource | null;
+  /** Where the wall and floor textures come from. Default: the page's `/assets/textures/`, or none outside a browser. */
+  textures?: TextureSource | null;
 }
 
 export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): FloorModule {
@@ -55,6 +60,7 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
   let visuals: Floor1Visuals | null = null;
   let offs: Array<() => void> = [];
   let source: ModelSource | null = null;
+  let textureSource: TextureSource | null = null;
   let disposed = false;
   let reduced = false;
   let ghost: THREE.Mesh | null = null;
@@ -77,6 +83,8 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
       // stone blocks and beams, whose colour comes from each instance. Both are lit like any clay material.
       const kit = useVertexColors(ctx.clay({ color: 0xffffff }));
       const plain = ctx.clay({ color: 0xffffff });
+      // The stone surfaces (archways and wall plugs, later the wall panels) share one skin that takes stone-labyrinth.webp.
+      const stoneSkin = useVertexColors(ctx.clay({ color: 0xffffff }));
       const own = <G extends THREE.BufferGeometry>(g: G): G => ctx.scope.geometry(g);
       const skin = (mesh: THREE.Mesh, geometry: THREE.BufferGeometry): THREE.Mesh => {
         mesh.geometry = geometry;
@@ -116,10 +124,11 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
       ctx.scope.object(cables);
 
       // Archways (one carved header with pilasters per corridor), door surrounds and hall sconces: instanced.
+      const archGeo = own(buildArchwayGeometry());
       const archMesh = b.instanced(
         'archways',
-        own(buildArchwayGeometry()),
-        kit,
+        archGeo,
+        stoneSkin,
         CORRIDORS.map((letter) => ({ position: [CORRIDOR_X[letter], 0, NORTH_Z] as Vec3 })),
       );
       const doorZ = (letter: CorridorLetter): number => layout.props.find((p) => p.name === `target-door-${letter}`)?.position[2] ?? 0;
@@ -182,6 +191,11 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
       source = models;
       if (models) void upgradeArchways(models, () => disposed, ctx, archMesh);
 
+      // Wall and floor textures, loaded with this floor and never on the title screen. Without them the blocks and tiles stay.
+      const textures = options.textures === undefined ? createArtTextureSource() : options.textures;
+      textureSource = textures;
+      if (textures) void upgradeTextures(textures, () => disposed, ctx, { stoneSkin, geometries: [archGeo, closureGeo], blocks: blockMesh, height: h });
+
       if (!deps) {
         // Lanterns: one InstancedMesh for all corridors, one disabled interactable per instance.
         const group = layout.instanced.find((g) => g.name === 'lanterns');
@@ -203,7 +217,7 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
         return;
       }
 
-      const vis = new Floor1Visuals({ ctx, builder: b, doors, signs, doorMeshes, wallHeight: h, scene, closure: { geometry: closureGeo, material: kit } });
+      const vis = new Floor1Visuals({ ctx, builder: b, doors, signs, doorMeshes, wallHeight: h, scene, closure: { geometry: closureGeo, material: stoneSkin } });
       const ctl = new Floor1Controller(deps, vis);
       visuals = vis;
       controller = ctl;
@@ -250,6 +264,8 @@ export function createFloor1(deps?: Floor1Deps, options: Floor1Options = {}): Fl
       disposed = true;
       source?.dispose();
       source = null;
+      textureSource?.dispose();
+      textureSource = null;
       ghost = null;
       controller?.dispose();
       controller = null;
@@ -284,5 +300,49 @@ async function upgradeArchways(source: ModelSource, isDisposed: () => boolean, c
     procedural.visible = false;
   } catch (err) {
     if (!isDisposed()) console.warn(`[frankenet] floor1 archway: ${err instanceof Error ? err.message : String(err)}, keeping the procedural archways`);
+  }
+}
+
+interface TextureTargets {
+  stoneSkin: THREE.MeshStandardMaterial;
+  /** Stone geometry that already exists and takes the wall texture: the archways and the wall plugs. */
+  geometries: readonly THREE.BufferGeometry[];
+  blocks: THREE.InstancedMesh;
+  height: number;
+}
+
+/** Colour gains. The textures are darker than the bare clay colours, and the hall is lit by a few candles. */
+const STONE_GAIN = 1.5;
+const FLOOR_GAIN = 1.5;
+/** The floor panel stands this high, above the tallest procedural flagstone (1.6 cm). */
+const FLOOR_PANEL_Y = 0.02;
+
+/**
+ * Loads stone-labyrinth.webp and floor-flagstone.webp. The stone texture goes on the archways and wall plugs, and on flat
+ * wall panels that replace the instanced blocks. The flagstone goes on a floor panel laid over the procedural tiles.
+ * A file that fails leaves its surface as it was. Never throws.
+ */
+async function upgradeTextures(source: TextureSource, isDisposed: () => boolean, ctx: FloorContext, t: TextureTargets): Promise<void> {
+  const loaded = await loadArt(source, isDisposed, 'floor1', [ART_FILES.stone, ART_FILES.flagstone]);
+  if (!loaded) return;
+  const [stone, flagstone] = loaded;
+  if (stone) {
+    const panels = ctx.scope.geometry(buildWallPanelGeometry(BLOCK_FACES, t.height));
+    const wall = new THREE.Mesh(panels, t.stoneSkin);
+    wall.name = 'wall-panels';
+    wall.receiveShadow = true;
+    ctx.scope.object(wall);
+    const target: SkinTarget = { material: t.stoneSkin, geometries: [...t.geometries, panels], gain: STONE_GAIN };
+    skin(ctx, stone, target);
+    t.blocks.visible = false;
+  }
+  if (flagstone) {
+    const geometry = ctx.scope.geometry(buildFloorPanel(WALKABLE, FLOOR_PANEL_Y));
+    const material = ctx.clay({ color: 0xffffff });
+    const floor = new THREE.Mesh(geometry, material);
+    floor.name = 'floor-panel';
+    floor.receiveShadow = true;
+    ctx.scope.object(floor);
+    skin(ctx, flagstone, { material, geometries: [geometry], gain: FLOOR_GAIN });
   }
 }

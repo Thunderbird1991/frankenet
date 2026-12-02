@@ -61,7 +61,7 @@ Author the model facing +Z (the glTF default). The floor turns, scales (uniforml
 
 ## Optional Floor 2 models (`public/assets/models/`)
 
-Floor 2 (Seance Ward) builds every prop as a procedural clay model. If one of these files exists, it replaces the static model. A missing file keeps the procedural model, with no error. Floor 2 also lists `ouija-table.glb`, `side-table.glb` and the other prop names through the engine's `public/assets/props/` loader, as before. There is no Floor 2 art in `public/assets/props/` or `public/assets/textures/` yet: `candles.glb`, `crypt-door.glb`, `brick-crypt.jpg` and `floor-crypt.jpg` belong to the Prologue.
+Floor 2 (Seance Ward) builds every prop as a procedural clay model. If one of these files exists, it replaces the static model. A missing file keeps the procedural model, with no error. Floor 2 also lists `ouija-table.glb`, `side-table.glb` and the other prop names through the engine's `public/assets/props/` loader, as before. `candles.glb` and `crypt-door.glb` in `public/assets/props/` belong to the Prologue. Floor 2's image art is listed under "Art integration" below.
 
 | File | Replaces | Fitted inside | Faces |
 |---|---|---|---|
@@ -86,8 +86,8 @@ Author the model facing +Z (the glTF default). The floor turns, scales (uniforml
 |---|---|---|
 | `props/candles.glb` | the six Prologue candles | loaded once, simplified to 700 triangles, drawn with one InstancedMesh, fitted inside 0.3 x 0.3 x 0.3 m. The procedural candles are the fallback. The flame meshes and the six candle lights stay. |
 | `props/hanging-cables.glb` | the ten hanging cables | loaded once, simplified to 900 triangles, one InstancedMesh, fitted inside 0.4 x 1.4 x 0.4 m, hanging from the ceiling. The procedural cables are the fallback. |
-| `textures/brick-crypt.jpg` | the stone walls above the panelling | one 2.6 m tile, tinted by vertex colour. Without it the walls are rounded stone blocks. |
-| `textures/floor-crypt.jpg` | the flagstone floor | one 3.0 m tile, tinted by vertex colour. Without it the floor is rounded flagstones. |
+| `textures/brick-crypt.webp` | the stone walls above the panelling | one tile every 2 m, tinted by vertex colour. Without it the walls are rounded stone blocks. |
+| `textures/floor-flagstone.webp` | the flagstone floor | one tile every 2 m, tinted by vertex colour. Without it the floor is rounded flagstones. |
 
 The two models keep their own base colour texture but get the clay material like every other .glb. Each file is optional.
 ## Optional Floor 1 model (`public/assets/models/`)
@@ -99,3 +99,31 @@ Floor 1 builds every prop as a procedural clay model. If `floor1-archway.glb` ex
 | `floor1-archway.glb` | the three archways on the hall's north wall | 2.5 x 3.2 x 0.3 m (opening width, wall height, wall thickness) | +Z, toward the hall and the player |
 
 Author the model facing +Z (the glTF default), with the opening in the middle. The floor scales it uniformly, stands it on the floor and centres it on the wall. The wooden plaque board and the target sign text stay procedural on top, at 2.75 m, so leave a clear band there.
+
+
+## Art integration (WebP)
+
+Every file below is WebP, under 300 KB. Textures are 1024 px, backgrounds at most 1920 px wide. `node scripts/convert-art.mjs` makes them from the original JPG and PNG files (it needs `npm install --no-save sharp`). The game loads only the `.webp` files.
+
+Room textures (`public/assets/textures/`) go on the clay material of the surface (`ctx.clay`), so candle light, lantern glow, the possession red and the shared bump map still act on them. Each repeats once every 2 m, is sRGB, mipmapped and anisotropic. Each floor loads its own files when it mounts, never on the title screen. A file that is missing keeps the procedural look.
+
+| File | Floor | Used for |
+|---|---|---|
+| `brick-crypt.webp` | Prologue | the stone walls |
+| `stone-labyrinth.webp` | Floor 1 | the hall and corridor walls (flat panels over the collider faces, the instanced blocks are hidden), the three archways and the closure plugs |
+| `wood-ouija.webp` | Floor 2 | the walls and the wainscot panels |
+| `tile-theater.webp` | Finale | the walls |
+| `floor-flagstone.webp` | all four | the floor (a flat panel laid just over the procedural floor on Floors 1, 2 and the Finale, the room mesh on the Prologue) |
+| `ouija-world-map.webp` | Floor 2 | the top of the ouija board only (the `map-plane`, 2.8 m by 1.8 m), where the planchette slides. The letters A to Z, YES and NO are drawn in code on a second transparent plane along the map's border. |
+
+Card faces, overlays and the ending:
+
+| File | Used for |
+|---|---|
+| `sprites/tarot-power-cut.webp`, `tarot-firewall.webp`, `tarot-broken-route.webp` | the art of each Tarot card: on the 3D card (art with the card name under it, drawn in code) and in the card overlay (the art above the card name text) |
+| `bg/ending-dawn-mansion.webp` | the good ending (dawn), with a dark scrim |
+| `bg/autopsy-clipboard.webp` | the Autopsy Report. The text sits on a dark scrim over the clipboard's paper. |
+| `bg/grimoire-pages.webp` | the open Grimoire. The two page boxes sit on the two pages of the image. |
+| `bg/scroll-parchment.webp` | the Exorcism Scroll tab, as a frame around the text |
+
+`textures/floor-crypt.jpg` is no longer used by the game.
