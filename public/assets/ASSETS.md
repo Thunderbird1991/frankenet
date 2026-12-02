@@ -58,3 +58,13 @@ The Finale builds every prop as a procedural clay model. If one of these files e
 | `finale-grimoire-pedestal.glb` | the pedestal and the closed book | 0.8 x 1.2 x 0.6 m | +Z |
 
 Author the model facing +Z (the glTF default). The floor turns, scales (uniformly) and stands it on the floor. The lever arm and needles, the book cover, the CRT screen and the rack LEDs stay procedural on top of the model, so leave them out of the file.
+
+## Optional Floor 1 model (`public/assets/models/`)
+
+Floor 1 builds every prop as a procedural clay model. If `floor1-archway.glb` exists, it replaces the carved archway (header, arch stones and pilasters) at all three corridor entrances. One loaded copy is drawn three times. A missing file keeps the procedural archway, with no error.
+
+| File | Replaces | Fitted inside | Faces |
+|---|---|---|---|
+| `floor1-archway.glb` | the three archways on the hall's north wall | 2.5 x 3.2 x 0.3 m (opening width, wall height, wall thickness) | +Z, toward the hall and the player |
+
+Author the model facing +Z (the glTF default), with the opening in the middle. The floor scales it uniformly, stands it on the floor and centres it on the wall. The wooden plaque board and the target sign text stay procedural on top, at 2.75 m, so leave a clear band there.
