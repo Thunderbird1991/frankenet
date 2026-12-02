@@ -58,3 +58,13 @@ The Finale builds every prop as a procedural clay model. If one of these files e
 | `finale-grimoire-pedestal.glb` | the pedestal and the closed book | 0.8 x 1.2 x 0.6 m | +Z |
 
 Author the model facing +Z (the glTF default). The floor turns, scales (uniformly) and stands it on the floor. The lever arm and needles, the book cover, the CRT screen and the rack LEDs stay procedural on top of the model, so leave them out of the file.
+
+## Optional Prologue models (`public/assets/models/`)
+
+The Prologue builds its room, crypt door, candles, hanging cables and workbench as procedural clay models. The heart machine and (when it loads) the crypt door still come from `public/assets/props/`, unchanged. If this file exists, it replaces the procedural workbench. A missing file keeps the procedural model, with no error.
+
+| File | Replaces | Fitted inside | Faces |
+|---|---|---|---|
+| `prologue-workbench.glb` | the cable workbench along the north wall | 2.0 x 1.4 x 0.7 m (the bench collider) | +Z |
+
+Author the model facing +Z (the glTF default). The floor turns, scales (uniformly) and stands it on the floor, centred on the collider.
