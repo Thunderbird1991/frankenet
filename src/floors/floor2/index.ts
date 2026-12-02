@@ -1,11 +1,26 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../engine/config';
-import type { FloorModule } from '../../engine/floorContext';
-import { PALETTE } from '../../engine/palette';
 import type { Door } from '../../engine/door';
+import type { FloorContext, FloorModule } from '../../engine/floorContext';
+import { flickerFactor, tickOf } from '../../engine/flicker';
+import { disposeModel } from '../../engine/glbLoader';
+import { PALETTE } from '../../engine/palette';
+import type { Collider } from '../../engine/registry';
+import { KIT, useVertexColors } from '../finale/clayKit';
 import { BlockBuilder } from '../shared/blocks';
+import { propCollider } from '../shared/layoutColliders';
+import type { PropSpec, Vec3 } from '../types';
+import { buildCandleStandGeometry, buildFlameGeometry, buildSignalCandleGeometry } from './candleMesh';
 import { Floor2Controller } from './controller';
 import type { CardId, Floor2Deps } from './deps';
+import { buildDoorGeometry } from './doorMesh';
+import { clayify, createFloor2ModelSource, FLOOR2_MODEL_FILES, fitModel, instanceCandleModel } from './floor2Models';
+import type { CandlePlacement, ModelSource } from './floor2Models';
+import { buildOuijaTableGeometry, buildPlanchetteGeometry } from './ouijaTableMesh';
+import { buildPlaqueGeometry, PLAQUE_SIZE } from './plaqueMesh';
+import { buildRoomGeometry } from './roomMesh';
+import { buildCardGeometry, buildSideTableGeometry } from './sideTableMesh';
+import type { CardSymbol } from './sideTableMesh';
 import { Floor2Visuals } from './visuals';
 import {
   CANDLE_BODY,
@@ -15,7 +30,9 @@ import {
   PLANCHETTE_BASE,
   ROOM_CANDLES,
   SIGNAL_CANDLE_NAMES,
+  SIGNAL_CANDLE_POS,
   SIGNAL_FLAME_POS,
+  SIGN_POS,
   flameHeightMetres,
   type SignalCandleName,
 } from './layout';
@@ -56,11 +73,27 @@ const CARD_OF_MESH: Readonly<Record<string, CardId>> = {
   'tarot-firewall': 'firewall',
 };
 
+const CARD_SYMBOL: Readonly<Record<string, CardSymbol>> = {
+  'tarot-power': 'bolt',
+  'tarot-bgp': 'route',
+  'tarot-firewall': 'wall',
+};
+
+export interface Floor2Options {
+  /** Where optional .glb models come from. Default: the page's own `/assets/models/`, or none outside a browser. */
+  models?: ModelSource | null;
+}
+
+/** Flame glow at a flicker factor of 1. */
+const FLAME_EMISSIVE = 1.3;
+
 /**
- * Floor 2 (Seance Ward). Without `deps` it is the inert greybox: no IODA call, verdict or card placement.
+ * Floor 2 (Seance Ward). Without `deps` it is the inert scene: no IODA call, verdict or card placement.
  * With `deps` the Floor2Controller drives the floor and Floor2Visuals shows the real outage case.
+ * Every prop is a procedural clay model (one file each, next to this one). A matching .glb in
+ * `public/assets/models/` replaces the static model of the ouija table, the side table and the candles when it exists.
  */
-export function createFloor2(deps?: Floor2Deps): FloorModule {
+export function createFloor2(deps?: Floor2Deps, options: Floor2Options = {}): FloorModule {
   let scope: { disposeAll(): void } | null = null;
   let planchette: THREE.Object3D | null = null;
   let clock: { time: number } | null = null;
@@ -68,6 +101,11 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
   let controller: Floor2Controller | null = null;
   let visuals: Floor2Visuals | null = null;
   let offInteract: (() => void) | null = null;
+  let source: ModelSource | null = null;
+  let disposed = false;
+  let flameMaterial: THREE.MeshStandardMaterial | null = null;
+  let flickerTick = Number.NaN;
+  let calm = false;
   const layout = FLOOR2_LAYOUT;
 
   return {
@@ -76,42 +114,121 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
       scope = ctx.scope;
       clock = ctx.clock;
       camera = ctx.camera;
+      disposed = false;
+      flickerTick = Number.NaN;
+      calm = ctx.reducedMotion;
       flames.clear();
       const b = new BlockBuilder(ctx);
       const c = FLOOR2_COLORS;
       let door: Door | null = null;
       const cards = new Map<CardId, THREE.Object3D>();
 
-      b.roomShell(
-        layout.room,
-        { floor: c.floor, wall: c.wall, ceiling: c.ceiling },
-        layout.props.filter((p) => p.kind === 'door'),
-      );
+      // One clay material with vertex colours serves every static model.
+      const kit = useVertexColors(ctx.clay({ color: 0xffffff }));
+      const own = <G extends THREE.BufferGeometry>(g: G): G => ctx.scope.geometry(g);
+      const mesh = (name: string, geometry: THREE.BufferGeometry, at: Vec3, cast = false): THREE.Mesh => {
+        const m = new THREE.Mesh(geometry, kit);
+        m.name = name;
+        m.position.set(at[0], at[1], at[2]);
+        m.castShadow = cast;
+        m.receiveShadow = true;
+        return ctx.scope.object(m);
+      };
+      const solid = (spec: PropSpec): void => {
+        if (spec.solid) ctx.registry.addCollider({ ...propCollider(spec), enabled: true } satisfies Collider);
+      };
+      const interactable = (spec: PropSpec, object: THREE.Object3D): void => {
+        if (spec.prompt === undefined) return;
+        ctx.registry.addInteractable({ name: spec.name, object, prompt: spec.prompt, locked: false, enabled: true });
+      };
+      /** A prop that is one merged clay mesh, with its collider, prompt and place in the .glb loader. */
+      const prop = (spec: PropSpec, geometry: THREE.BufferGeometry, at: Vec3): THREE.Mesh => {
+        const m = mesh(spec.name, own(geometry), at, spec.hero);
+        ctx.glb.register({ name: spec.name, object: m, hero: spec.hero });
+        solid(spec);
+        interactable(spec, m);
+        return m;
+      };
+
       b.registerLayoutBasics(layout);
 
-      for (const spec of layout.props) {
-        if (spec.kind === 'door') door = b.door(spec, c.door, { exit: true, zone: 'finale-door-zone' });
-        else if (spec.name === 'planchette') planchette = b.block(spec, c.planchette).mesh;
-        else if (spec.name.startsWith('tarot')) {
-          const mesh = b.block(spec, c.tarot).mesh;
-          const id = CARD_OF_MESH[spec.name];
-          if (id) cards.set(id, mesh);
-        } else if (spec.name.startsWith('candle')) b.block(spec, c.candle);
-        else b.block(spec, c.table);
+      // ---- the room: floor, rug, walls, trim, fireplace, windows, frames and the doorway ----
+      const doorSpec = layout.props.find((p) => p.kind === 'door');
+      if (doorSpec) {
+        mesh('room-shell', own(buildRoomGeometry(layout.room, { x: doorSpec.position[0], width: doorSpec.size[0], height: doorSpec.size[1] })), [0, 0, 0]);
       }
 
-      // One flame per signal candle, with its own point light registered with the rig.
-      const flameGeo = ctx.scope.geometry(new THREE.ConeGeometry(0.05, 1, 8));
-      const flameMat = b.material(PALETTE.amberCandle);
+      // ---- props ----
+      let tableBody: THREE.Mesh | null = null;
+      let sideTableBody: THREE.Mesh | null = null;
+      for (const spec of layout.props) {
+        const [px, , pz] = spec.position;
+        if (spec.kind === 'door') {
+          // The door keeps its state machine, collider and prompt from the shared builder. Only its shape changes.
+          door = b.door(spec, c.door, { exit: true, zone: 'finale-door-zone' });
+          const doorMesh = scene.getObjectByName(spec.name) as THREE.Mesh | undefined;
+          if (doorMesh) {
+            doorMesh.geometry = own(buildDoorGeometry());
+            doorMesh.material = kit;
+          }
+        } else if (spec.name === 'ouija-table') {
+          tableBody = prop(spec, buildOuijaTableGeometry(), [0, 0, 0]);
+        } else if (spec.name === 'planchette') {
+          planchette = mesh(spec.name, own(buildPlanchetteGeometry()), spec.position, spec.hero);
+          ctx.glb.register({ name: spec.name, object: planchette, hero: spec.hero });
+        } else if (spec.name === 'side-table') {
+          sideTableBody = prop(spec, buildSideTableGeometry(), [px, 0, pz]);
+        } else if (spec.name.startsWith('tarot')) {
+          const symbol = CARD_SYMBOL[spec.name] ?? 'bolt';
+          const m = prop(spec, buildCardGeometry(symbol), spec.position);
+          const id = CARD_OF_MESH[spec.name];
+          if (id) cards.set(id, m);
+        } else if (spec.name.startsWith('candle')) {
+          // The signal candles are drawn together below as one InstancedMesh.
+        } else {
+          // A prop this file has no model for stays a plain box, so it is never invisible.
+          b.block(spec, c.table);
+        }
+      }
+
+      // ---- candles: three signal candles and four stands, each one InstancedMesh with one shared geometry ----
+      const candleGeo = own(buildSignalCandleGeometry());
+      const signalItems = SIGNAL_CANDLE_NAMES.map((n) => ({ position: [SIGNAL_CANDLE_POS[n][0], 0, SIGNAL_CANDLE_POS[n][2]] as Vec3 }));
+      const signalCandles = b.instanced('signal-candles', candleGeo, kit, signalItems);
+      b.instanced(
+        'candle-stands',
+        own(buildCandleStandGeometry()),
+        kit,
+        ROOM_CANDLES.map((p) => ({ position: [p[0], 0, p[2]] as Vec3 })),
+      );
+
+      // ---- the entity sign: an oak plaque in a brass frame, hung from the ceiling. The text plate is drawn in front of it ----
+      const chain = layout.room.height - (SIGN_POS[1] + PLAQUE_SIZE[1] / 2) + 0.05;
+      mesh('entity-sign', own(buildPlaqueGeometry(chain)), SIGN_POS);
+
+      // ---- flames: one shared teardrop geometry and one shared emissive material, so one flicker drives all of them ----
+      const flameGeo = own(buildFlameGeometry());
+      const flameMat = ctx.clay({ color: KIT.amberDark, emissive: PALETTE.amberCandle });
+      flameMat.emissiveIntensity = FLAME_EMISSIVE;
+      flameMaterial = flameMat;
+      // Room candle flames: one InstancedMesh, one draw call, short and still. The rig lights them.
+      b.instanced(
+        'room-flames',
+        flameGeo,
+        flameMat,
+        ROOM_CANDLES.map((p) => ({ position: [p[0], p[1] + 0.02, p[2]] as Vec3, scale: [1, 0.12, 1] as Vec3 })),
+      );
+
+      // One flame per signal candle. Each has a point light registered with the rig, which flickers them.
       for (const name of SIGNAL_CANDLE_NAMES) {
         const pos = SIGNAL_FLAME_POS[name];
         const baseY = CANDLE_BODY[1];
-        const mesh = new THREE.Mesh(flameGeo, flameMat);
-        mesh.name = `flame-${name.slice('candle-'.length)}`;
-        mesh.position.set(pos[0], baseY + FLAME_MAX_HEIGHT / 2, pos[2]);
-        mesh.scale.y = FLAME_MAX_HEIGHT;
-        ctx.scope.object(mesh);
-        flames.set(name, { mesh, baseY });
+        const flame = new THREE.Mesh(flameGeo, flameMat);
+        flame.name = `flame-${name.slice('candle-'.length)}`;
+        flame.position.set(pos[0], baseY + FLAME_MAX_HEIGHT / 2, pos[2]);
+        flame.scale.y = FLAME_MAX_HEIGHT;
+        ctx.scope.object(flame);
+        flames.set(name, { mesh: flame, baseY });
 
         const light = new THREE.PointLight(
           PALETTE.amberCandle,
@@ -127,6 +244,20 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
       // Room candles light through the rig. With the three signal lights the floor stays at
       // 7 point lights, under the limit of 8.
       ctx.rig.build({ candles: ROOM_CANDLES, spawn: layout.spawn.position, room: layout.room });
+
+      // ---- optional .glb art: replaces the static model, never the planchette, cards or flames ----
+      const models = options.models === undefined ? createFloor2ModelSource() : options.models;
+      source = models;
+      if (models) {
+        const sideSpec = layout.props.find((p) => p.name === 'side-table');
+        const tableSpec = layout.props.find((p) => p.name === 'ouija-table');
+        void upgradeFromModels(models, () => disposed, ctx, {
+          table: tableBody && tableSpec ? { body: tableBody, spec: tableSpec } : null,
+          side: sideTableBody && sideSpec ? { body: sideTableBody, spec: sideSpec } : null,
+          candles: signalCandles,
+          placements: signalItems.map((i) => ({ x: i.position[0], z: i.position[2] })),
+        });
+      }
 
       if (deps && planchette && door) {
         const vis = new Floor2Visuals({
@@ -152,6 +283,11 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
     /** Planchette idle sway until a case is shown. Reads the stepped Stop_Motion_Clock, never raw frame time. */
     update() {
       if (!planchette || !clock) return;
+      const tick = tickOf(clock.time);
+      if (tick !== flickerTick) {
+        flickerTick = tick;
+        flickFlames(tick, calm, flameMaterial);
+      }
       if (controller && visuals && deps) {
         controller.tick(deps.now());
         // Judge Tour: the script walks the camera to the Finale door zone on the injected clock.
@@ -170,16 +306,82 @@ export function createFloor2(deps?: Floor2Deps): FloorModule {
     },
 
     dispose() {
+      disposed = true;
+      source?.dispose();
+      source = null;
       offInteract?.();
       offInteract = null;
       controller?.dispose();
       controller = null;
       visuals = null;
       flames.clear();
+      flameMaterial = null;
       planchette = null;
       clock = null;
       camera = null;
       scope?.disposeAll();
     },
   };
+}
+
+/**
+ * One flicker for every flame: the same stepped factor the rig uses for its first light, so all flames dim and
+ * brighten together, 12 times a second. With reduced motion the flames hold still.
+ */
+function flickFlames(tick: number, calm: boolean, material: THREE.MeshStandardMaterial | null): void {
+  if (!material) return;
+  const k = calm ? 1 : flickerFactor(tick, 0);
+  material.emissiveIntensity = FLAME_EMISSIVE * k;
+  for (const f of flames.values()) {
+    // Width follows the flame's height, so an ember stays slim. Height is left to setFlameHeight.
+    const w = (0.55 + 0.45 * (f.mesh.scale.y / FLAME_MAX_HEIGHT)) * k;
+    f.mesh.scale.x = w;
+    f.mesh.scale.z = w;
+  }
+}
+
+interface UpgradeInput {
+  table: { body: THREE.Mesh; spec: PropSpec } | null;
+  side: { body: THREE.Mesh; spec: PropSpec } | null;
+  candles: THREE.InstancedMesh;
+  placements: CandlePlacement[];
+}
+
+/**
+ * Loads the three optional models once each and swaps them in. A missing file leaves the procedural model.
+ * The loaded candle is reused for all three signal candles through `instanceCandleModel`. Never throws.
+ */
+async function upgradeFromModels(source: ModelSource, isDisposed: () => boolean, ctx: FloorContext, input: UpgradeInput): Promise<void> {
+  try {
+    const [tableModel, sideModel, candleModel] = await Promise.all([
+      source.load(FLOOR2_MODEL_FILES.ouijaTable),
+      source.load(FLOOR2_MODEL_FILES.sideTable),
+      source.load(FLOOR2_MODEL_FILES.candle),
+    ]);
+    if (isDisposed()) {
+      for (const m of [tableModel, sideModel, candleModel]) if (m) disposeModel(m);
+      return;
+    }
+    /** Fits a model inside the collider of `target` (facing the room), stands it on the floor and hides the clay body. */
+    const swap = (model: THREE.Object3D | null, target: UpgradeInput['table'], facing: readonly [number, number], shadow: boolean): void => {
+      if (!model) return;
+      if (!target) {
+        disposeModel(model);
+        return;
+      }
+      clayify(model, ctx, shadow);
+      const [x, , z] = target.spec.position;
+      fitModel(model, { x, z, bottomY: 0, size: target.spec.size, facing });
+      ctx.scope.object(model);
+      target.body.visible = false; // the body stays in the scene so the prompt ray and the .glb loader still find it
+    };
+    swap(tableModel, input.table, [0, 1], true); // the player stands south of the table
+    swap(sideModel, input.side, [1, 0], false); // the side table's drawers face east, into the room
+    if (candleModel) {
+      instanceCandleModel(candleModel, input.placements, CANDLE_BODY, ctx);
+      input.candles.visible = false;
+    }
+  } catch (err) {
+    if (!isDisposed()) console.warn(`[frankenet] floor 2 models: ${err instanceof Error ? err.message : String(err)}, keeping the procedural models`);
+  }
 }

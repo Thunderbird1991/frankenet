@@ -8,13 +8,13 @@ import { PALETTE } from '../../engine/palette';
 import type { BlockBuilder } from '../shared/blocks';
 import type { CardId, Floor2VisualsPort } from './deps';
 import { FLOOR2_CONFIG } from './config';
-import { PLANCHETTE_BASE, type SignalCandleName } from './layout';
+import { PLANCHETTE_BASE, SIGN_POS, type SignalCandleName } from './layout';
 
 /** The ouija table top is 3 m by 2 m, 0.9 m high. The map sits just above it. */
 const TABLE_TOP_Y = 0.9;
 const MAP_SIZE: readonly [number, number] = [2.8, 1.8];
 const LABEL_SIZE: readonly [number, number] = [2.4, 0.6];
-const LABEL_POS: readonly [number, number, number] = [0, 1.6, -1.35];
+const LABEL_POS: readonly [number, number, number] = SIGN_POS;
 const GLOW_RADIUS = 0.28;
 const CANVAS: readonly [number, number] = [768, 192];
 
