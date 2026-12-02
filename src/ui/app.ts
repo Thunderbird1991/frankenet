@@ -6,6 +6,7 @@ import type { Floor2Deps } from '../floors/floor2/deps';
 import type { PrologueDeps } from '../floors/prologue/deps';
 import type { FloorId } from '../floors/types';
 import type { FloorModule } from '../engine/floorContext';
+import { getAudio, playSfx, preloadSounds, setAmbience, unlockOnFirstGesture } from '../audio';
 import { BrightnessStore } from '../engine/brightness';
 import { SensitivityStore } from '../engine/sensitivity';
 import { safeLocalStorage } from '../engine/storage';
@@ -63,6 +64,8 @@ export class App {
   readonly smear: ClaySmear;
   readonly monitor: DataModeMonitor;
   readonly host: GameHost;
+  /** The page's AudioManager. Its settings sit next to the Brightness slider. */
+  private readonly audio: ReturnType<typeof getAudio>;
 
   private readonly doc: Document;
   private readonly win: Window;
@@ -117,6 +120,17 @@ export class App {
     applyFlashing();
     this.offs.push(this.settings.subscribe(applyFlashing));
 
+    // Audio: nothing plays before the first click. Every button press plays ui-click.
+    this.audio = getAudio();
+    this.offs.push(unlockOnFirstGesture(this.doc));
+    const onButtonClick = (e: Event): void => {
+      const button = (e.target as Element | null)?.closest?.('button');
+      if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
+      playSfx('ui-click');
+    };
+    this.doc.addEventListener('click', onButtonClick, true);
+    this.offs.push(() => this.doc.removeEventListener('click', onButtonClick, true));
+
     this.smear = new ClaySmear(this.doc);
     this.monitor = new DataModeMonitor(defaultProbe());
     this.floorOverrides = opts.floors ?? {};
@@ -137,7 +151,14 @@ export class App {
         canvas: opts.canvas,
         sensitivity: this.sensitivity,
         brightness: this.brightness,
-        fader: this.smear,
+        // The clay wipe between floors, with its whoosh.
+        fader: {
+          fadeOut: (seconds) => {
+            playSfx('transition-whoosh');
+            return this.smear.fadeOut(seconds);
+          },
+          fadeIn: (seconds) => this.smear.fadeIn(seconds),
+        },
         floors,
         prepareFloor: (id) => this.prepareFloor(id),
       });
@@ -178,6 +199,7 @@ export class App {
     const list = bootAssetList(this.win.innerWidth);
     const counter = new PreloadCounter(list);
     let covered = false;
+    void preloadSounds('title'); // the title loop and ui-click only. Each floor loads its own sounds with its chunk.
     await this.flow.boot(async () => {
       this.bootScreen?.setProgress(counter.settled, counter.total);
       const plate = probePlate().then(setPlateImage); // optional art, never counted
@@ -227,6 +249,7 @@ export class App {
   }
 
   private async importFloor(id: FloorId): Promise<void> {
+    void preloadSounds(id); // this floor's sounds load next to its code chunk. A missing file is skipped.
     switch (id) {
       case 'prologue': {
         const [floor, deps, f1] = await Promise.all([import('../floors/prologue'), import('./prologueDeps'), import('./floor1Deps')]);
@@ -375,7 +398,7 @@ export class App {
     if (s.settingsOpen && !this.panel) {
       const opener = this.doc.activeElement as HTMLElement | null;
       this.panel = new SettingsPanel(
-        { settings: this.settings, sensitivity: this.sensitivity, brightness: this.brightness, onClose: () => this.flow.dispatch({ type: 'close-settings' }) },
+        { settings: this.settings, sensitivity: this.sensitivity, brightness: this.brightness, audio: this.audio.settings, onClose: () => this.flow.dispatch({ type: 'close-settings' }) },
         this.doc,
       );
       this.root.appendChild(this.panel.element);
@@ -391,6 +414,8 @@ export class App {
     if (this.screenId === 'title' && id !== 'title') this.monitor.stop();
     this.dropScreen();
     this.screenId = id;
+    // The title loop plays on the boot, title and intro screens. In the game, the floor sets its own loop.
+    if (id !== 'game') setAmbience('title');
 
     if (id === 'game') {
       this.mountOverlay();

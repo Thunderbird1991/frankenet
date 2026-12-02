@@ -1,6 +1,7 @@
 // Floor 2 controller: phases, event selection with a request token, card choice, Mistakes, Doctor lines and the Judge Tour.
 // No DOM and no Three.js. Every network call goes through the injected ports (src/adapters/). The verdict comes from rules.ts.
 import type { ProvenanceBadge } from '../../adapters/types';
+import { playSfx } from '../../audio';
 import { FLOOR2_CONFIG } from './config';
 import type { SelectionConfig } from './selection';
 import type {
@@ -137,6 +138,7 @@ export class Floor2Controller {
 
     this.burned.add(id);
     this._mistakes++;
+    playSfx('card-burn');
     this.visuals.burnCard(id);
     this.pushHud();
     this.showCards();

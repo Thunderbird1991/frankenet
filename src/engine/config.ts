@@ -53,6 +53,8 @@ export const CONFIG = Object.freeze({
   renderer: { maxPixelRatio: 2 },
   glb: { maxConcurrent: 2, propsPath: '/assets/props/', dracoPath: '/draco/' },
   door: { openSeconds: 1.0, openSecondsReducedMotion: 0.1, fadeSeconds: 0.4 },
+  // Footsteps: one footstep-1 every footstepSeconds while walking, at a pitch between footstepPitch.min and max.
+  audio: { footstepSeconds: 0.45, footstepPitch: { min: 0.9, max: 1.1 }, footstepSeed: 0x57e9 },
   debug: { fpsWindow: 30, updateHz: 4, lowFps: 55 },
   // maxTexturesPerFloor 12: F3 shows 12 on Floor 2 with every image loaded: wood, flagstone, ouija map, the letters canvas, three card faces,
   // the entity label, the shared bump map and the models' own. The other floors show 6 to 7.

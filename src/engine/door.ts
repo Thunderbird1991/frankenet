@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { playSfx } from '../audio';
 import { CONFIG } from './config';
 import type { Collider, DoorHandle, Interactable } from './registry';
 
@@ -102,6 +103,7 @@ export class Door implements DoorHandle {
     if (this.state === 'pending') {
       this.startTime = clockTime;
       this.state = 'opening';
+      if (this.opts.direction === 'up') playSfx('door-rise');
     }
     if (this.state !== 'opening') return;
 

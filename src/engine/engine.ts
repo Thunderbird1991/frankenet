@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setAmbience } from '../audio';
 import type { FloorId } from '../floors/types';
 import { CONFIG } from './config';
 import { EngineEvents } from './events';
@@ -109,7 +110,11 @@ export class Engine {
       ...(opts.prepareFloor ? { prepareFloor: opts.prepareFloor } : {}),
       glb: this.glb,
       fader: opts.fader ?? this.fader,
-      onFloorChange: (id) => this.applyExposure(id),
+      onFloorChange: (id) => {
+        this.applyExposure(id);
+        // Each floor has its own ambience loop. It crossfades from the loop of the floor before.
+        if (id) setAmbience(id);
+      },
       precompile: () => this.renderer?.gl.compile(this.scene, this.camera),
       setInputEnabled: (enabled) => this.setEnabled(enabled),
       reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,

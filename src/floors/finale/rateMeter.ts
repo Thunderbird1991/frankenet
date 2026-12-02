@@ -20,6 +20,16 @@ export function updatesPerMinute(a: RateSample, b: RateSample, windowSeconds: nu
   return Math.max(0, Math.round((Math.max(0, delta) * 60) / windowSeconds));
 }
 
+/**
+ * Playback speed of the breathing loop for a measured update rate: 1 at or below `slow`, `maxSpeed` at or above
+ * `fast`, a straight line between. A bad number gives 1.
+ */
+export function breathingSpeed(updatesPerMin: number, slow: number, fast: number, maxSpeed: number): number {
+  if (!Number.isFinite(updatesPerMin) || !(fast > slow)) return 1;
+  const t = Math.min(1, Math.max(0, (updatesPerMin - slow) / (fast - slow)));
+  return 1 + t * (maxSpeed - 1);
+}
+
 export class UpdateRateMeter {
   private start: RateSample | null = null;
   private last: number | null = null;

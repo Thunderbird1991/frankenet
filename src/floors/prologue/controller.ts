@@ -1,3 +1,4 @@
+import { playSfx } from '../../audio';
 import { buildBoardView, strandLabel, type BoardView } from './boardViewModel';
 import { PROLOGUE_CONFIG } from './config';
 import { CrimpHold } from './crimpHold';
@@ -138,6 +139,7 @@ export class PrologueController {
     const next = place(this.state, id, slot);
     if (next === this.state) return false;
     this.applyChange(next);
+    playSfx('strand-drop');
     this.deps.ui.announce(PROLOGUE_TEXT.placed(strandLabel(id), slot));
     return true;
   }
@@ -256,6 +258,8 @@ export class PrologueController {
     this.holdPercent = null;
     if (result.correct) {
       if (!this.machine.request('solved')) return;
+      playSfx('crimp');
+      playSfx('heart-thump'); // the heart wakes
       this.tour?.solvedAt(this.lastNow);
       this.wrongPins = [];
       this.selection = null;
@@ -273,6 +277,9 @@ export class PrologueController {
     }
 
     if (!this.machine.request('failed')) return;
+    playSfx('crimp');
+    playSfx('wire-wrong');
+    playSfx('spark-crackle'); // sparks fly from the heart machine
     if (this.tour === null) this.mistakeCount += 1;
     this.wrongPins = result.wrongPins;
     this.selection = null;

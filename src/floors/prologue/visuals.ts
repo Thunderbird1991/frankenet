@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { playSfx } from '../../audio';
 import type { Door } from '../../engine/door';
 import { tickOf } from '../../engine/flicker';
 import type { FloorContext } from '../../engine/floorContext';
@@ -148,6 +149,7 @@ export class PrologueVisuals implements PrologueVisualsPort {
     this.ledMaterial.emissive.set(on ? PALETTE.verdigris : 0x000000);
     this.ledMaterial.emissiveIntensity = on ? 1.4 : 0;
     // The heart's link light is the signal the patient is wired in: its eyes glow the same soft green.
+    if (on && !this.patientAwake) playSfx('spark-crackle'); // the eyes light up
     this.patientAwake = on;
     this.eyeMaterial.emissiveIntensity = on ? 1 : 0;
   }

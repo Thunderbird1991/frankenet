@@ -1,6 +1,7 @@
 // The FinaleController (design 3.12). Tick-driven: every time comes from the injected clock.
 // Pure: no DOM global, no Three.js, no timers. Network access only through the ports of FinaleDeps.
 import type { RisLiveStream, RisPulse } from '../../adapters';
+import { playSfx, setBreathingRate } from '../../audio';
 import type { HoldEvent } from '../../engine/hold';
 import { streamBadgeState } from '../../ui/finale/streamBadge';
 import { buildAutopsyReport } from './autopsy';
@@ -16,7 +17,7 @@ import type { FinalePhase, FinderSettled } from './phase';
 import { beaconDoctorLine, buildPossession, choiceOfCause, grimoirePages, judgeCause } from './possession';
 import type { CauseChoice, Possession } from './possession';
 import type { FinaleSession } from './session';
-import { UpdateRateMeter } from './rateMeter';
+import { UpdateRateMeter, breathingSpeed } from './rateMeter';
 import { chooseSnapshot, loadPossessionSnapshots } from './snapshot';
 import type { PossessionSnapshot } from './snapshot';
 import { DOCTOR_LINES, FINALE_TEXT, PHASE_ANNOUNCEMENTS } from './strings';
@@ -44,6 +45,7 @@ export class FinaleController {
   private minMs = FINALE_CONFIG.calm.minSeconds * 1000;
   private tickIndex = 0;
   private lastSampleMs: number | null = null;
+  private lastThumpMs: number | null = null;
   private lastPulse: RisPulse | null = null;
 
   private snapshots: readonly PossessionSnapshot[] | null = null;
@@ -138,6 +140,7 @@ export class FinaleController {
     this.tickIndex += 1;
     if (this.machine.phase !== 'autopsy') this.readPulseOnce(nowMs);
     this.sampleRate(nowMs);
+    this.thumpHeart(nowMs);
     this.finder?.tick(nowMs);
     this.showCalmLines(nowMs);
     this.tickTour(nowMs);
@@ -181,6 +184,7 @@ export class FinaleController {
     switch (ev.kind) {
       case 'start':
         this.holdPercent = 0;
+        playSfx('lever-pull'); // the Exorcism Lever moves
         this.visuals.setLeverPull?.(0);
         break;
       case 'progress': {
@@ -398,6 +402,7 @@ export class FinaleController {
     if (p.origin === 'bundled') this.session.lastBundledCause = p.cause;
     this.session.ledger.add(ledgerEntryOf(p.rpkiProvenance));
     this.session.ledger.add(ledgerEntryOf(p.ris.provenance));
+    playSfx('possession-sting');
     this.visuals.setPossessed(true);
     this.visuals.lockGrimoire(false);
     this.alert = { text: FINALE_TEXT.hud.alertCause(causeWords(p.cause), p.beacon), cached: p.origin === 'bundled' };
@@ -426,6 +431,7 @@ export class FinaleController {
     if (this.grimoireOpen) this.closeGrimoire();
     if (judgeCause(p, this.chosen)) {
       this.machine.request('exorcised');
+      playSfx('exorcism-chime'); // the route is rejected by ROV and the room calms down
       const drain = this.deps.judgeTour() ? 0 : FINALE_CONFIG.exorcism.seconds;
       this.visuals.drainToCalm(drain);
       this.visuals.setEyes(false);
@@ -443,6 +449,7 @@ export class FinaleController {
     this.session.mistakes += 1;
     this.attemptMistakes += 1;
     const index = Math.min(3, this.attemptMistakes) as 1 | 2 | 3;
+    playSfx('wire-wrong');
     this.visuals.breakStrap(index);
     this.chosen = null;
     this.visuals.lockLever(true);
@@ -526,6 +533,10 @@ export class FinaleController {
     this.lastSampleMs = nowMs;
     const stats = stream.stats();
     this.meter.sample({ atMs: nowMs, received: stats.received, status, reconnects: stats.reconnects });
+    // The breathing quickens a little when the real update rate rises. No rate (not live) leaves it at normal speed.
+    const rate = this.meter.value();
+    const b = FINALE_CONFIG.breathing;
+    setBreathingRate(rate === null ? 1 : breathingSpeed(rate, b.slowUpdatesPerMinute, b.fastUpdatesPerMinute, b.maxSpeed));
     if (this.lastPulse !== null) this.session.ledger.add(ledgerEntryOf(this.lastPulse.provenance));
     this.pushHud();
   }
@@ -537,6 +548,14 @@ export class FinaleController {
     this.lastTourTickMs = nowMs;
     if (this.machine.phase === 'possession') runner.tick(nowMs, dt);
     if (runner.done) this.tourRunner = null;
+  }
+
+  /** A heartbeat every few seconds while the room is calm. */
+  private thumpHeart(nowMs: number): void {
+    if (this.machine.phase !== 'calm') return;
+    if (this.lastThumpMs !== null && nowMs - this.lastThumpMs < FINALE_CONFIG.calm.heartThumpSeconds * 1000) return;
+    this.lastThumpMs = nowMs;
+    playSfx('heart-thump');
   }
 
   /** Calm lines without a scheduler class: explain once, then one of the two rate lines, never both. */

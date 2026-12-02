@@ -1,9 +1,11 @@
 import type * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
+import { playSfx } from '../audio';
 import type { Aabb, Circle } from './collision';
 import { resolveMove } from './collision';
 import { CONFIG } from './config';
 import { clampDelta, clampPitch, computeMove, type KeyState, type Move2 } from './movement';
+import { mulberry32 } from './prng';
 import type { Registry } from './registry';
 import type { SensitivityStore } from './sensitivity';
 
@@ -31,6 +33,10 @@ export class Controller {
   private readonly pos: Circle = { x: 0, z: 0 };
   private readonly out: Circle = { x: 0, z: 0 };
   private readonly active: Aabb[] = [];
+  /** Seconds since the last footstep. Starts full, so the first step sounds as soon as the player walks. */
+  private stepClock: number = CONFIG.audio.footstepSeconds;
+  /** Seeded, like all engine noise: the pitch of each step varies, but never from Math.random. */
+  private readonly stepNoise = mulberry32(CONFIG.audio.footstepSeed);
 
   constructor(
     private readonly camera: THREE.PerspectiveCamera,
@@ -105,10 +111,16 @@ export class Controller {
     const cam = this.camera;
     cam.position.y = CONFIG.player.eyeHeight;
     cam.rotation.x = clampPitch(cam.rotation.x);
-    if (!this.enabled || !this.controls.isLocked) return;
+    if (!this.enabled || !this.controls.isLocked) {
+      this.stepSound(false, 0);
+      return;
+    }
 
     computeMove(this.keys, cam.rotation.y, clampDelta(dt), this.move);
-    if (this.move.x === 0 && this.move.z === 0) return;
+    if (this.move.x === 0 && this.move.z === 0) {
+      this.stepSound(false, 0);
+      return;
+    }
 
     this.active.length = 0;
     const list = this.registry.colliders;
@@ -119,8 +131,23 @@ export class Controller {
     this.pos.x = cam.position.x;
     this.pos.z = cam.position.z;
     resolveMove(this.pos, this.move.x, this.move.z, this.active, CONFIG.player.radius, this.out);
+    const moved = this.out.x !== this.pos.x || this.out.z !== this.pos.z;
     cam.position.x = this.out.x;
     cam.position.z = this.out.z;
+    this.stepSound(moved, clampDelta(dt));
+  }
+
+  /** One footstep every `footstepSeconds` while the player really moves, at a pitch between 0.9 and 1.1. */
+  private stepSound(moved: boolean, dt: number): void {
+    if (!moved) {
+      this.stepClock = CONFIG.audio.footstepSeconds; // the next step sounds at once when walking starts again
+      return;
+    }
+    this.stepClock += dt;
+    if (this.stepClock < CONFIG.audio.footstepSeconds) return;
+    this.stepClock -= CONFIG.audio.footstepSeconds;
+    const { min, max } = CONFIG.audio.footstepPitch;
+    playSfx('footstep-1', { rate: min + this.stepNoise() * (max - min) });
   }
 
   dispose(): void {

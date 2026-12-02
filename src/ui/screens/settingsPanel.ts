@@ -1,3 +1,4 @@
+import type { AudioSettings, AudioSettingsStore } from '../../audio';
 import { CONFIG } from '../../engine/config';
 import type { BrightnessStore } from '../../engine/brightness';
 import type { SensitivityStore } from '../../engine/sensitivity';
@@ -8,11 +9,15 @@ import { ClaySwitch } from './switch';
 
 const FOCUSABLE = 'button, input, [href], select, textarea, [tabindex]:not([tabindex="-1"])';
 
+type VolumeKey = 'master' | 'ambience' | 'effects';
+
 export interface SettingsPanelDeps {
   settings: SettingsStore;
   sensitivity: SensitivityStore;
   /** The Brightness slider shows only when given. */
   brightness?: BrightnessStore;
+  /** The master, ambience and effects volume sliders and the mute switch show only when given. */
+  audio?: AudioSettingsStore;
   onClose(): void;
 }
 
@@ -32,6 +37,9 @@ export class SettingsPanel {
   private brightRange: HTMLInputElement | null = null;
   private brightValue: HTMLOutputElement | null = null;
   private opener: HTMLElement | null = null;
+  private muteSwitch: ClaySwitch | null = null;
+  private readonly volumes: Array<{ key: VolumeKey; range: HTMLInputElement; value: HTMLOutputElement }> = [];
+  private unsubscribeAudio: (() => void) | null = null;
   private readonly unsubscribe: () => void;
   private readonly onKey: (e: KeyboardEvent) => void;
 
@@ -80,6 +88,18 @@ export class SettingsPanel {
 
     dialog.append(h, this.subtitles.element, this.flashing.element, row);
     if (brightRow) dialog.append(brightRow);
+    if (deps.audio) {
+      const audio = deps.audio;
+      dialog.append(
+        this.buildVolumeRow(doc, 'master', SETTINGS.masterVolume),
+        this.buildVolumeRow(doc, 'ambience', SETTINGS.ambienceVolume),
+        this.buildVolumeRow(doc, 'effects', SETTINGS.effectsVolume),
+      );
+      const mute = new ClaySwitch(doc, SETTINGS.mute, audio.get().muted, (next) => audio.set({ muted: next }));
+      this.muteSwitch = mute;
+      dialog.append(mute.element);
+      this.unsubscribeAudio = audio.subscribe((now) => this.renderAudio(now));
+    }
     dialog.append(this.close.element);
     wrap.appendChild(dialog);
     this.element = wrap;
@@ -113,6 +133,9 @@ export class SettingsPanel {
     this.doc.removeEventListener('keydown', this.onKey, true);
     this.range.removeEventListener('input', this.onInput);
     this.brightRange?.removeEventListener('input', this.onBrightInput);
+    for (const v of this.volumes) v.range.removeEventListener('input', this.onVolumeInput);
+    this.unsubscribeAudio?.();
+    this.muteSwitch?.dispose();
     this.unsubscribe();
     this.subtitles.dispose();
     this.flashing.dispose();
@@ -157,6 +180,52 @@ export class SettingsPanel {
     this.deps.brightness.set(Number.parseFloat(this.brightRange.value));
     this.renderBrightness();
   };
+
+  /** One volume row: a slider from 0 to 100 percent. The store keeps 0 to 1 and saves it in localStorage. */
+  private buildVolumeRow(doc: Document, key: VolumeKey, text: string): HTMLElement {
+    const id = `fn-volume-${key}`;
+    const row = doc.createElement('div');
+    row.className = 'fn-row';
+    const label = doc.createElement('label');
+    label.textContent = text;
+    label.htmlFor = id;
+    const range = doc.createElement('input');
+    range.id = id;
+    range.type = 'range';
+    range.min = '0';
+    range.max = '100';
+    range.step = '5';
+    range.dataset['volume'] = key;
+    const value = doc.createElement('output');
+    value.htmlFor.add(id);
+    value.className = 'fn-range-value';
+    row.append(label, range, value);
+    this.volumes.push({ key, range, value });
+    range.addEventListener('input', this.onVolumeInput);
+    this.renderAudio(this.deps.audio?.get());
+    return row;
+  }
+
+  private readonly onVolumeInput = (e: Event): void => {
+    const audio = this.deps.audio;
+    const target = e.target as HTMLInputElement | null;
+    const key = target?.dataset['volume'] as VolumeKey | undefined;
+    if (!audio || !target || !key) return;
+    const patch: Partial<AudioSettings> = {};
+    patch[key] = Number.parseFloat(target.value) / 100;
+    audio.set(patch);
+  };
+
+  private renderAudio(now: Readonly<AudioSettings> | undefined): void {
+    if (!now) return;
+    for (const v of this.volumes) {
+      const percent = Math.round(now[v.key] * 100);
+      v.range.value = String(percent);
+      v.range.setAttribute('aria-valuetext', `${percent}%`);
+      v.value.textContent = `${percent}%`;
+    }
+    this.muteSwitch?.set(now.muted);
+  }
 
   private renderBrightness(): void {
     const store = this.deps.brightness;

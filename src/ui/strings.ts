@@ -37,6 +37,10 @@ export const SETTINGS = Object.freeze({
   reduceFlashing: 'Reduce flashing',
   sensitivity: 'Mouse sensitivity',
   brightness: 'Brightness',
+  masterVolume: 'Master volume',
+  ambienceVolume: 'Ambience volume',
+  effectsVolume: 'Effects volume',
+  mute: 'Mute sound',
 } as const);
 
 export const BADGE = Object.freeze({

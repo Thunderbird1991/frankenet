@@ -4,7 +4,12 @@ import { TITLE } from '../../ui/strings';
 export const FINALE_CONFIG = Object.freeze({
   // No calmSeconds. The possession starts at the later of calm.minSeconds and the finder settling.
   // Calm is at least calm.minSeconds and at most finder.deadlineSeconds.
-  calm: { minSeconds: 8, explainAtSeconds: 0, notLiveRateLineAtSeconds: 5 },
+  calm: { minSeconds: 8, explainAtSeconds: 0, notLiveRateLineAtSeconds: 5, heartThumpSeconds: 4 },
+  /**
+   * The breathing loop speeds up with the RIS Live update rate: normal speed at `slowUpdatesPerMinute` or below,
+   * 1.25 times at `fastUpdatesPerMinute` or above, in a straight line between. Starting values, to tune by ear.
+   */
+  breathing: { slowUpdatesPerMinute: 300, fastUpdatesPerMinute: 1800, maxSpeed: 1.25 },
   finder: {
     deadlineSeconds: 30,
     callIntervalSeconds: 1,
