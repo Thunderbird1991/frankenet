@@ -157,12 +157,24 @@ const rackColliders: ColliderSpec[] = RACKS.map((r) => ({
   maxZ: r.z + RACK_SIZE[2] / 2,
 }));
 
+/**
+ * The lever machine's footprint: 1.0 m wide, from the wall (z = -6.0) out to z = -5.75. The lever prop itself stays a
+ * small non-solid interactable, so the prompt and the hold work as before; this only stops the player walking in.
+ */
+const leverMachineCollider: ColliderSpec = {
+  id: 'exorcism-lever-machine',
+  minX: LEVER_POS[0] - 0.5,
+  maxX: LEVER_POS[0] + 0.5,
+  minZ: -ROOM.depth / 2,
+  maxZ: -ROOM.depth / 2 + 0.25,
+};
+
 export const FINALE_LAYOUT: FloorLayout = {
   id: 'finale',
   room: ROOM,
   spawn: { position: [0, 0, 5], yaw: 0 },
   props,
-  colliders: [...roomWallColliders(ROOM.width, ROOM.depth), ...rackColliders],
+  colliders: [...roomWallColliders(ROOM.width, ROOM.depth), ...rackColliders, leverMachineCollider],
   zones,
   candles: [
     [-5.5, 1.5, 5.2],
