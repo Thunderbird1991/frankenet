@@ -5,7 +5,7 @@ A clay horror game where the monster is stitched together from the live internet
 Demo video: https://youtu.be/rFmHXiJfHvQ
 Live site: https://frankenet.netlify.app
 
-Judges: add ?tour=1 for the 25-second Judge Tour.
+Judges: add ?tour=1 for the Judge Tour, a quick automatic run to the end.
 
 ## What it is
 
