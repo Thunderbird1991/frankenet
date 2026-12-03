@@ -3,7 +3,9 @@
 A clay horror game where the monster is stitched together from the live internet.
 
 Demo video: coming soon
-Live site: coming soon
+Live site: https://frankenet.netlify.app
+
+Judges: add ?tour=1 for the 25-second Judge Tour.
 
 ## What it is
 
@@ -145,6 +147,20 @@ No third-party stock art, stock music or sound packs are used.
 - [IODA](https://ioda.inetintel.cc.gatech.edu/about), by Georgia Tech.
 
 The bundled snapshots in [`data/cache`](data/cache) are real captures from these services. Each snapshot file stores its `source` and `capturedAt`.
+
+## Credits
+
+Created by Adrian Tiamson: game design, code and art direction.
+
+Art made with Google Gemini, Google Flow and Tripo, edited in Photoshop.
+
+Voiceover generated with ElevenLabs from my own voice.
+
+Motion graphics and transitions licensed from Envato.
+
+Fonts: Creepster, Chewy, Inter and JetBrains Mono via Fontsource (OFL).
+
+Data: RIPEstat, RIPE RIS Live, Globalping and IODA.
 
 ## License
 
