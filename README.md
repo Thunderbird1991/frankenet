@@ -15,6 +15,58 @@ The same data powers **Possessed mode** ("Is your network possessed?"). You type
 
 Built with Kiro for Kiroween 2026 (Frankenstein category).
 
+## How it works
+
+### Game flow
+Four rooms, one real networking lesson each, plus Possessed mode for your own network.
+
+```mermaid
+flowchart LR
+  T["Title screen"] --> P["Prologue: The Cable Crypt (T568B)"]
+  P --> F1["Floor 1: The Routing Labyrinth (Globalping)"]
+  F1 --> F2["Floor 2: The Seance Ward (IODA)"]
+  F2 --> FI["Finale: The Operating Theater (RPKI, ROV)"]
+  FI --> A["Autopsy report"]
+  T --> PM["Possessed mode: domain, prefix or ASN"]
+  PM --> FIX["ROA to create, ROV templates, share link"]
+  T -. "?tour=1" .-> JT["Judge Tour: automatic run"]
+  JT -.-> A
+```
+
+### Data flow
+All network calls go through the adapters, and every value carries a badge.
+
+```mermaid
+flowchart LR
+  RS["RIPEstat"] --> AD["src/adapters"]
+  RIS["RIPE RIS Live"] --> AD
+  GP["Globalping"] --> AD
+  IO["IODA via Netlify Function"] --> AD
+  AD --> Q{"Live call OK?"}
+  Q -- "yes" --> L["LIVE_STREAM"]
+  Q -- "no" --> C["CACHED_SNAPSHOT from data/cache"]
+  AD --> G["HISTORICAL_GHOST: real past events"]
+  L --> GAME["Floors and Possessed mode"]
+  C --> GAME
+  G --> GAME
+  AD --> MCP["MCP server: frankenet-telemetry"]
+  MCP --> K["Kiro chat tools"]
+```
+
+### Built with Kiro
+Specs and steering shaped the code; hooks and read-only agents checked it.
+
+```mermaid
+flowchart LR
+  S["Specs: requirements, design, tasks"] --> CODE["Code"]
+  ST["Steering: network accuracy, product, workflow, Three.js, art"] --> CODE
+  MT["MCP tools: live RPKI, BGP, traceroute, outages"] --> CODE
+  KW["Kiro Web: parallel floor sessions and PRs"] --> CODE
+  CODE --> H["Hooks: adapter tests on save, submission audit"]
+  CODE --> RA["Read-only reviewer agents"]
+  RA -- "real bugs found" --> S
+```
+
 ## The floors
 
 - **Prologue, The Cable Crypt:** wire an RJ45 connector in T568B order and crimp it to wake the Heart Machine. No live data is shown.
@@ -148,19 +200,11 @@ No third-party stock art, stock music or sound packs are used.
 
 The bundled snapshots in [`data/cache`](data/cache) are real captures from these services. Each snapshot file stores its `source` and `capturedAt`.
 
-## Credits
-
-Created by Adrian Tiamson: game design, code and art direction.
-
-Art made with Google Gemini, Google Flow and Tripo, edited in Photoshop.
+## Demo video credits
 
 Voiceover generated with ElevenLabs from my own voice.
 
-Motion graphics and transitions licensed from Envato.
-
-Fonts: Creepster, Chewy, Inter and JetBrains Mono via Fontsource (OFL).
-
-Data: RIPEstat, RIPE RIS Live, Globalping and IODA.
+Motion graphics and transitions in the demo video licensed from Envato.
 
 ## License
 
